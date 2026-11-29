@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1768.
 
 **Input**: Owner decision, 2026-11-29: everything stays live (wagers, pools, Predict, perps,
 collectibles and the rest of the DeFi surfaces), and each feature stays switchable per tenant, so

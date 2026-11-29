@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1764.
 
 **Input**: Owner direction, 2026-11-29: split the admin control plane from the user panel so the
 admin console never ships to users.

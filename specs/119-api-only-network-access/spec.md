@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1765.
 
 **Input**: Owner direction, 2026-11-28: all RPC and third-party calls move behind the FairWins API;
 no direct calls from the app.

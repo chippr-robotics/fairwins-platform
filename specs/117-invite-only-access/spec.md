@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1763.
 
 **Input**: Owner direction, 2026-11-29: FairWins runs as an invite-only hosted platform for
 institutional tenants. There is no public sign-up. Before the open app closes, existing members

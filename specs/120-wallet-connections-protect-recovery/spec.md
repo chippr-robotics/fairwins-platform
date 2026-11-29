@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1766.
 
 **Input**: Owner decisions, 2026-11-29: browser extension wallets and WalletConnect move out of
 sign-in and into Protect (custody) and Recovery, so a member can import or verify a wallet they

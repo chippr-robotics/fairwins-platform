@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Draft. Tracking issue #1767.
 
 **Input**: Owner direction, 2026-11-28: KYC and KYB as pluggable hooks; the tenant brings its own
 provider; the platform holds no personal data.

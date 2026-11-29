@@ -3680,7 +3680,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1763"
         },
         {
           "id": "access.request-landing",
@@ -3690,7 +3691,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1763"
         },
         {
           "id": "access.closing-notice",
@@ -3700,7 +3702,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "custody",
-          "tests": []
+          "tests": [],
+          "issue": "#1763"
         }
       ]
     },
@@ -3717,7 +3720,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1764"
         },
         {
           "id": "console.operator-origin",
@@ -3727,7 +3731,8 @@
           "proposedTier": "on-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1764"
         }
       ]
     },
@@ -3744,7 +3749,8 @@
           "proposedTier": "on-chain",
           "depth": "none",
           "risk": "custody",
-          "tests": []
+          "tests": [],
+          "issue": "#1765"
         },
         {
           "id": "api.third-parties-through-api",
@@ -3754,7 +3760,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "information",
-          "tests": []
+          "tests": [],
+          "issue": "#1765"
         },
         {
           "id": "api.locked-policy",
@@ -3764,7 +3771,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "disclosure",
-          "tests": []
+          "tests": [],
+          "issue": "#1765"
         }
       ]
     },
@@ -3781,7 +3789,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1766"
         },
         {
           "id": "wallets.connect-and-verify",
@@ -3791,7 +3800,8 @@
           "proposedTier": "on-chain",
           "depth": "none",
           "risk": "custody",
-          "tests": []
+          "tests": [],
+          "issue": "#1766"
         },
         {
           "id": "wallets.offchain-vault-approval",
@@ -3801,7 +3811,8 @@
           "proposedTier": "on-chain",
           "depth": "none",
           "risk": "custody",
-          "tests": []
+          "tests": [],
+          "issue": "#1766"
         },
         {
           "id": "wallets.open-owner-risk",
@@ -3811,7 +3822,8 @@
           "proposedTier": "on-chain",
           "depth": "none",
           "risk": "custody",
-          "tests": []
+          "tests": [],
+          "issue": "#1766"
         }
       ]
     },
@@ -3828,7 +3840,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1767"
         },
         {
           "id": "identity.kyb-before-kyc",
@@ -3838,7 +3851,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1767"
         },
         {
           "id": "identity.credential-after-kyc",
@@ -3848,7 +3862,8 @@
           "proposedTier": "account-native",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1767"
         },
         {
           "id": "identity.revocation",
@@ -3858,7 +3873,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1767"
         }
       ]
     },
@@ -3875,7 +3891,8 @@
           "proposedTier": "no-chain",
           "depth": "none",
           "risk": "access",
-          "tests": []
+          "tests": [],
+          "issue": "#1768"
         }
       ]
     },

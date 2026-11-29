@@ -361,21 +361,21 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `access.closing-notice` | During the notice window every member sees the closing date, a withdraw action and the self-submit exit guide | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `access.closing-notice` | During the notice window every member sees the closing date, a withdraw action and the self-submit exit guide | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
 
 ### `119-api-only-network-access` — Every network call through the FairWins API
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `api.rpc-through-api` | Reads and a signed send on each supported chain go only to the API's RPC endpoint; a member's old RPC override is gone | 🔴 absent | none | — (proposed: on-chain) | — |  |
+| `api.rpc-through-api` | Reads and a signed send on each supported chain go only to the API's RPC endpoint; a member's old RPC override is gone | 🔴 absent | none | — (proposed: on-chain) | #1765 |  |
 
 ### `120-wallet-connections-protect-recovery` — Wallet connections under Protect and Recovery
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `wallets.connect-and-verify` | A member connects a wallet under Protect, verifies it with a signed message and names it as a vault owner | 🔴 absent | none | — (proposed: on-chain) | — |  |
-| `wallets.offchain-vault-approval` | Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction | 🔴 absent | none | — (proposed: on-chain) | — |  |
-| `wallets.open-owner-risk` | Loading a Safe with an outside owner screens each owner and raises the vault's risk score | 🔴 absent | none | — (proposed: on-chain) | — |  |
+| `wallets.connect-and-verify` | A member connects a wallet under Protect, verifies it with a signed message and names it as a vault owner | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
+| `wallets.offchain-vault-approval` | Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
+| `wallets.open-owner-risk` | Loading a Safe with an outside owner screens each owner and raises the vault's risk score | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
 
 ## Disclosure — a member consents to a cost
 
@@ -477,7 +477,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `api.locked-policy` | A full session reaches no origin outside the app, the API and the two named exceptions | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `api.locked-policy` | A full session reaches no origin outside the app, the API and the two named exceptions | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
 
 ## Access — gating, identity and permission
 
@@ -674,36 +674,36 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `access.edge-gate` | A request with no edge session to any app route or asset gets nothing from the app origin; an invited person signs in at the edge and lands in the app | 🔴 absent | none | — (proposed: no-chain) | — |  |
-| `access.request-landing` | A visitor with no invite sees the public landing page and submits Request access; no route creates an account | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `access.edge-gate` | A request with no edge session to any app route or asset gets nothing from the app origin; an invited person signs in at the edge and lands in the app | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
+| `access.request-landing` | A visitor with no invite sees the public landing page and submits Request access; no route creates an account | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
 
 ### `118-admin-console-split` — Admin console as its own deployable
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `console.user-app-has-no-admin` | /admin on the user origin is not-found and the user build carries no admin module | 🔴 absent | none | — (proposed: no-chain) | — |  |
-| `console.operator-origin` | An operator signs in at the console origin and each admin app completes a role-gated read and write | 🔴 absent | none | — (proposed: on-chain) | — |  |
+| `console.user-app-has-no-admin` | /admin on the user origin is not-found and the user build carries no admin module | 🔴 absent | none | — (proposed: no-chain) | #1764 |  |
+| `console.operator-origin` | An operator signs in at the console origin and each admin app completes a role-gated read and write | 🔴 absent | none | — (proposed: on-chain) | #1764 |  |
 
 ### `120-wallet-connections-protect-recovery` — Wallet connections under Protect and Recovery
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `wallets.signin-three-methods` | Sign-in offers passkey, hardware and Sigil only, and loads no WalletConnect code | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `wallets.signin-three-methods` | Sign-in offers passkey, hardware and Sigil only, and loads no WalletConnect code | 🔴 absent | none | — (proposed: no-chain) | #1766 |  |
 
 ### `121-identity-verification-hooks` — Identity verification hooks (KYB and KYC through the tenant's provider)
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `identity.kyc-hosted-flow` | An invited person completes the provider's hosted flow and the stored verdict holds no personal field | 🔴 absent | none | — (proposed: no-chain) | — |  |
-| `identity.kyb-before-kyc` | A person from an organisation without a KYB pass cannot start KYC | 🔴 absent | none | — (proposed: no-chain) | — |  |
-| `identity.credential-after-kyc` | A passkey account can be created only after a KYC pass and is bound to the subject reference | 🔴 absent | none | — (proposed: account-native) | — |  |
-| `identity.revocation` | A provider expiry or watchlist push refuses the next request from that subject | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `identity.kyc-hosted-flow` | An invited person completes the provider's hosted flow and the stored verdict holds no personal field | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
+| `identity.kyb-before-kyc` | A person from an organisation without a KYB pass cannot start KYC | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
+| `identity.credential-after-kyc` | A passkey account can be created only after a KYC pass and is bound to the subject reference | 🔴 absent | none | — (proposed: account-native) | #1767 |  |
+| `identity.revocation` | A provider expiry or watchlist push refuses the next request from that subject | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
 
 ### `122-institutional-tenant-manifest` — Institutional tenant manifest
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `tenant.feature-off-absent` | A build with a feature off has none of its routes, nav entries or outside hosts | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `tenant.feature-off-absent` | A build with a feature off has none of its routes, nav entries or outside hosts | 🔴 absent | none | — (proposed: no-chain) | #1768 |  |
 
 ## Information — read-only surfaces
 
@@ -966,7 +966,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `api.third-parties-through-api` | Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins | 🔴 absent | none | — (proposed: no-chain) | — |  |
+| `api.third-parties-through-api` | Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
 
 ## No member consequence
 
