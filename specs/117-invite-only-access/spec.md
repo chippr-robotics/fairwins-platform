@@ -113,7 +113,10 @@ completes a withdrawal; after the window, the landing page links to the self-sub
 - **FR-006**: An exit guide MUST describe the self-submit paths for every value-holding surface
   members used on the open app (wagers, pools, challenges, passkey accounts), and MUST work
   without any FairWins service.
-- **FR-007**: The notice window's length MUST be set by the owner before the notice ships.
+- **FR-007**: The notice window's length MUST be set by the owner before the notice ships. The owner
+  set it on 2026-11-29: **7 days**, counted from the day the notice ships to production. It is short
+  because the 2026-11-29 value census found no member funds on any chain, and the exit guide
+  covers anything a member still holds, with no FairWins service needed.
 - **FR-008**: The app MUST be served from `app.fairwins.app` and the landing page from the apex
   `fairwins.app`; an old app path on the apex MUST redirect to the same path on the app host.
 - **FR-009**: The passkey relying-party ID MUST be pinned to the registrable domain (`fairwins.app`
@@ -143,7 +146,7 @@ completes a withdrawal; after the window, the landing page links to the self-sub
 |---|---|
 | Plan step | 4 (with the member notice from step 3) |
 | Depends on | The value census of the open app, which says who holds what and therefore what the notice and exit guide must cover |
-| Waits on | The owner setting the notice window; the edge access setup; review |
+| Waits on | The edge access setup; review (notice window set: 7 days, FR-007) |
 | Agent build | About 0.5 day (landing page, notice, exit guide) |
 | Calendar | 1 to 2 days after the notice window ends |
 
