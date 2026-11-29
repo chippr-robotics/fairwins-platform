@@ -174,8 +174,8 @@ rounds, two KEEP A in a row, or the budget.
    - Suite, retro and ledger row → branch from `main` in chippr-tf-modules, PR titled
      `evals(fairwins): sprint <W> retro`. It holds gold answers; it never goes to the public repo.
 5. **Refresh the private copies** once the agent PR merges: in chippr-tf-modules run
-   `agent-kit/sync-fairwins.sh <path to fairwins-platform clone>` and include the result in the evals PR (or a
-   follow-up). `agent-kit/sync-fairwins.sh --check` fails while the copies differ from `staging`.
+   `agent-kit/sync.sh fairwins <path to fairwins-platform clone>` and include the result in the evals PR (or a
+   follow-up). `agent-kit/sync.sh --check fairwins` fails while the copies differ from `staging`.
 
 ## Phase 7 — the backlog, so the next sprint starts clean
 

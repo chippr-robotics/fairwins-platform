@@ -30,7 +30,7 @@ fairwins-sprint-plan ──work──▶ fairwins-sprint-close ─────�
 | Close the week through the release train | `.claude/skills/fairwins-sprint-close/`, procedure of record `docs/runbooks/release-and-promotion.md` | `conductor` |
 | Tell people what shipped | `.claude/skills/fairwins-release-announcement/` | `crier` |
 | Improve the agents from the week's work | `.claude/skills/fairwins-sprint-retro/`; the eval suites and ledger are internal and live in the private `chippr-tf-modules` under `evals/fairwins/` | main session |
-| Private copies of the agents and skills | `chippr-tf-modules/agent-kit/fairwins/` (kept in step by `agent-kit/sync-fairwins.sh`), for reuse on other projects | main session, at each retro |
+| Private copies of the agents and skills | `chippr-tf-modules/agent-kit/fairwins/` (kept in step by `agent-kit/sync.sh fairwins`), for reuse on other projects | main session, at each retro |
 | Coordination protocol | `docs/developer-guide/multi-agent-workflow.md` | everyone |
 
 ## Rules that make the cadence work
