@@ -55,7 +55,9 @@ private goes into an agent file or skill, which are public.
    the figure and get the user's go-ahead. Trials are headless `claude -p` runs under the session's
    auth (`claude auth status`): on a subscription the dollar figure is an estimate but the runs draw
    down the plan's usage window, which a big round can exhaust for the user's other sessions; on an
-   API key they are real charges.
+   API key they are real charges. **An exported `ANTHROPIC_API_KEY` wins over the subscription
+   login**: check `claude auth status`, and on a subscription run `run_trial.py` and `grade.py` under
+   `env -u ANTHROPIC_API_KEY` (2026-W48: a credit-less key refused every trial).
 
 ## Phase 1 — review the sprint's PRs
 
