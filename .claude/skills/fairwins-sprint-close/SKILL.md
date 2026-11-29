@@ -33,6 +33,11 @@ either conflicts or ships a stale record.
 - PRs still open against `staging` stay open and ride the next sprint; their backlog items move with
   `backlog sprint <id> <next W> --reason "missed freeze"`.
 - Check what the freeze contains: `git log --first-parent --oneline origin/main..<freeze SHA>`.
+- **Every feat/fix PR in the freeze had a review before it merged**: a `witness` pass in the PR
+  body (its commands and results) or a review on the PR
+  (`gh pr view N --json reviews,comments`). List the PRs that had neither, in the promotion body,
+  so the promotion review knows they are first reads. In 2026-W47 and W48, six defects across three
+  PRs (#1699's gap, #1721, #1738) were first seen by the promotion review, one sprint late.
 
 ## 2. Predict the version (🟢)
 
