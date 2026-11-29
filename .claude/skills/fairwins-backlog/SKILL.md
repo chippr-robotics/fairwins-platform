@@ -20,6 +20,23 @@ The CLI is `.claude/skills/fairwins-backlog/scripts/backlog.py` (Python stdlib +
 or `pip install pyyaml`). It is deliberately not an npm package: adding an npm dependency re-resolves
 the root lockfile (spec 075).
 
+**It is a vendored copy of the org's shared backlog CLI**, whose source of truth is
+`ways-of-working/tools/backlog/` in chippr-tf-modules (one CLI for every project; fukuii uses the same
+one on `tracker-fukuii`). Never edit `backlog.py`, `test_backlog.py` or `README.md` in this skill: change
+them there, merge, then refresh. `SOURCE_SHA` records the commit the copy came from.
+
+```bash
+S=.claude/skills/fairwins-backlog/scripts
+$S/vendor.sh ../chippr-tf-modules            # refresh from origin/main
+$S/vendor.sh --check ../chippr-tf-modules    # exit 1 if the copy has drifted
+python3 -I $S/test_backlog.py                 # its tests (not `-m unittest`)
+```
+
+It infers the project (`fairwins`) from this clone's `origin`; pass `--project fairwins` (or set
+`BACKLOG_PROJECT=fairwins`) when running it from anywhere else. It refuses to write when the `tracker`
+remote does not point at chippr-tf-modules, unless you name the remote explicitly (`--remote` or
+`FAIRWINS_TRACKER_REMOTE`). Cross-project references are written `fukuii:B-596`.
+
 ## Setup, once per clone and host
 
 ```bash
