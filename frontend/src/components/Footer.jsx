@@ -81,7 +81,7 @@ export default function Footer({ variant = 'full' }) {
               <ul>
                 <li><a href={`${brand.docsUrl}/user-guide/getting-started/`} target="_blank" rel="noopener noreferrer">User Guide</a></li>
                 <li><a href={`${brand.docsUrl}/developer-guide/setup/`} target="_blank" rel="noopener noreferrer">Developer Docs</a></li>
-                <li><a href={`${brand.docsUrl}/security/`} target="_blank" rel="noopener noreferrer">Security Audits</a></li>
+                <li><a href={`${brand.docsUrl}/security/`} target="_blank" rel="noopener noreferrer">Security</a></li>
               </ul>
             </div>
           )}
