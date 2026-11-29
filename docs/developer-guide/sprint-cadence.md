@@ -25,7 +25,7 @@ fairwins-sprint-plan ──work──▶ fairwins-sprint-close ─────�
 
 | Piece | Where | Who |
 |---|---|---|
-| Shared backlog — claims, priority, sprint | `backlog.yaml` on `chippr-robotics/chippr-tf-modules@tracker` (private); CLI + rules in `.claude/skills/fairwins-backlog/` | everyone |
+| Shared backlog — claims, priority, sprint | `backlog.yaml` on `chippr-robotics/chippr-tf-modules@tracker-fairwins` (private); CLI + rules in `.claude/skills/fairwins-backlog/` | everyone |
 | Plan the week | `.claude/skills/fairwins-sprint-plan/` | main session + `conductor` |
 | Close the week through the release train | `.claude/skills/fairwins-sprint-close/`, procedure of record `docs/runbooks/release-and-promotion.md` | `conductor` |
 | Tell people what shipped | `.claude/skills/fairwins-release-announcement/` | `crier` |

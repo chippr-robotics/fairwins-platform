@@ -18,7 +18,7 @@ written for one. Two things broke as a result, and this document is the fix for 
   one had started ten minutes earlier.
 
 > **Amended 2026-11-29: the shared backlog owns claims, priority and sprint.** Work runs in weekly
-> sprints (`sprint-cadence.md`) and is coordinated through `backlog.yaml` on the `tracker` branch of the
+> sprints (`sprint-cadence.md`) and is coordinated through `backlog.yaml` on the `tracker-fairwins` branch of the
 > private `chippr-robotics/chippr-tf-modules` repo — the model fukuii already runs. A claim there carries
 > a **heartbeat** and turns visibly **STALE** after 24 h, which is what the rejected `status:*` label
 > lacked: a stopped agent's claim expires in plain view instead of reading "in progress" forever.

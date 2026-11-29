@@ -63,7 +63,8 @@ class GitCase(unittest.TestCase):
         self.env.update(GIT_CONFIG_GLOBAL=str(self.tmp / "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
                         GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid",
-                        FAIRWINS_TRACKER_REMOTE="origin")  # the fixture's clones reach the tracker as `origin`
+                        FAIRWINS_TRACKER_REMOTE="origin",  # the fixture's clones reach the tracker as `origin`
+                        FAIRWINS_TRACKER_BRANCH="tracker")  # the fixture names its branch `tracker`
         self.origin = self.tmp / "origin.git"
         self.git("init", "-q", "--bare", "-b", "main", str(self.origin))
         self.seed = self.tmp / "seed"

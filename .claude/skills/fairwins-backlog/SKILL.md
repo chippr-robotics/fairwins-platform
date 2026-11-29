@@ -1,11 +1,11 @@
 ---
 name: fairwins-backlog
-description: The shared FairWins backlog — find, claim, heartbeat, update and close work items in `backlog.yaml` on the `tracker` branch of the private chippr-robotics/chippr-tf-modules repo, which is how agents and hosts coordinate who is doing what, at what priority, in which weekly sprint. Use before starting any work item (claim it), at every status change, when you find follow-up work (add it), when asked "what should I work on" or "what's in this sprint", and at sprint plan/close/retro. Covers the CLI, the claim rules, privacy, and the compare-and-swap lock.
+description: The shared FairWins backlog — find, claim, heartbeat, update and close work items in `backlog.yaml` on the `tracker-fairwins` branch of the private chippr-robotics/chippr-tf-modules repo, which is how agents and hosts coordinate who is doing what, at what priority, in which weekly sprint. Use before starting any work item (claim it), at every status change, when you find follow-up work (add it), when asked "what should I work on" or "what's in this sprint", and at sprint plan/close/retro. Covers the CLI, the claim rules, privacy, and the compare-and-swap lock.
 ---
 
 # The shared backlog
 
-All engineering work lives in one backlog: `backlog.yaml` (+ `archive.yaml`) on the `tracker` branch of
+All engineering work lives in one backlog: `backlog.yaml` (+ `archive.yaml`) on the `tracker-fairwins` branch of
 **chippr-robotics/chippr-tf-modules** — a PRIVATE repo, so items may name private work, but see
 §Privacy. **Claim an item before you start it, keep its status current at each transition, heartbeat
 while you hold it, and add what you find before your task ends.**
@@ -32,7 +32,7 @@ alias backlog='python3 -I .claude/skills/fairwins-backlog/scripts/backlog.py'
 
 The CLI never touches your checkout: it reads with `git cat-file` and writes with plumbing
 (`hash-object`, `mktree`, `commit-tree`), so your working tree, index, HEAD and branches stay as they
-are. Only `refs/remotes/tracker/tracker` moves.
+are. Only `refs/remotes/tracker/tracker-fairwins` moves.
 
 ## The cycle
 
@@ -93,7 +93,7 @@ push. A rejected push means someone moved first, so the CLI fetches and checks a
 with backoff. It never force-pushes. Exit codes: 0 done; 1 error (git, network, invalid backlog);
 2 usage; 3 refused (another holder, not the holder, a forbidden transition).
 
-Hand edits in the GitHub web UI on `chippr-tf-modules@tracker` are fine — keep the schema (run
+Hand edits in the GitHub web UI on `chippr-tf-modules@tracker-fairwins` are fine — keep the schema (run
 `backlog check` after), keep ids, keep notes short.
 
 ## Views

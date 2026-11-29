@@ -36,7 +36,7 @@ and two of its rules change what you do on step 2:
   fails a spec dir with no row) — label it `spec-reservation`, merge it, then plan.
   `npm run check:specs` (CI job *Spec Registry*) fails the second claimant.
 - **Work is claimed in the shared BACKLOG, not by an issue assignee** (amended 2026-11-29). All
-  engineering work lives in `backlog.yaml` on the `tracker` branch of the private
+  engineering work lives in `backlog.yaml` on the `tracker-fairwins` branch of the private
   `chippr-robotics/chippr-tf-modules` repo — claims, status, priority and weekly sprint — driven by
   the `fairwins-backlog` skill (`.claude/skills/fairwins-backlog/`). **Claim before you start**
   (`backlog claim B-NNN --agent <who>`; exit 3 = someone else holds it, stop), keep the status
