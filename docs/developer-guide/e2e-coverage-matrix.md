@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 116 |
-| With a member-facing flow | 91 |
-| Member-facing flows | 214 |
-| 🟢 covered | 193 |
+| Spec directories | 126 |
+| With a member-facing flow | 100 |
+| Member-facing flows | 243 |
+| 🟢 covered | 201 |
 | 🟡 partial | 5 |
-| 🔴 absent | 7 |
+| 🔴 absent | 28 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-89 flows — 🟢 72 · 🟡 5 · 🔴 4 · ⚪ 8 · covered-but-not-proven 0
+95 flows — 🟢 72 · 🟡 5 · 🔴 10 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -351,9 +351,35 @@ establish the outcome. They are listed in full at the end of this document.
 | `sigil.sign-message` | Acting as the Sigil account, Protect ▸ Verify signs a message through the deferred ceremony and the app's own offline check verifies it to the Sigil address | 🟢 covered | settled | `no-chain` | `51-protect-sigil.cy.js` (SIG-03) |  |
 | `sigil.operate-as-send` | Operating as the Sigil account, a send settles on chain, the Sigil account (not the connected wallet) pays, the chain recovers Sigil as the sender, and the broadcast hash is written back to the disk usage log | 🟢 covered | settled | `on-chain` | `46-sigil-operate-as-send.cy.js` (SGO-01) |  |
 
+### `116-multi-naming-services` — Multi-service name resolution (ENS + HENS)
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `naming.hens-forward` | A .etc name in an EVM recipient field resolves via HENS on ETC mainnet (61) on every build, the record it came from is disclosed, and the address is shown in full and re-resolved at confirm | 🔴 absent | none | — (proposed: no-chain) | #1760 |  |
+
+### `117-invite-only-access` — Invite-only access and closing the open app
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `access.closing-notice` | During the notice window every member sees the closing date, a withdraw action and the self-submit exit guide | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
+
+### `119-api-only-network-access` — Every network call through the FairWins API
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `api.rpc-through-api` | Reads and a signed send on each supported chain go only to the API's RPC endpoint; a member's old RPC override is gone | 🔴 absent | none | — (proposed: on-chain) | #1765 |  |
+
+### `120-wallet-connections-protect-recovery` — Wallet connections under Protect and Recovery
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `wallets.connect-and-verify` | A member connects a wallet under Protect, verifies it with a signed message and names it as a vault owner | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
+| `wallets.offchain-vault-approval` | Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
+| `wallets.open-owner-risk` | Loading a Safe with an outside owner screens each owner and raises the vault's risk score | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
+
 ## Disclosure — a member consents to a cost
 
-20 flows — 🟢 19 · 🟡 0 · 🔴 0 · ⚪ 1 · covered-but-not-proven 0
+23 flows — 🟢 20 · 🟡 0 · 🔴 2 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -377,7 +403,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `predict.builder-fee-disclosed` | See the additive builder fee as its own line before signing an order | 🟢 covered | settled | `no-chain` | `37-predict-and-collect.cy.js` (PR-02, PR-04) |  |
+| `predict.builder-fee-disclosed` | See the additive builder fee as its own line before signing an order | 🟢 covered | settled | `no-chain` | `37-predict-and-collect.cy.js` (PR-02, PR-02b, PR-04, PR-04b, PR-05) |  |
 
 ### `058-send-request-home` — Send and request from home
 
@@ -435,9 +461,27 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `sigil.failure-vocabulary` | An unpaired bridge, a missing disk, no bridge at all, and an exhausted disk each render a named state and sign nothing | 🟢 covered | flow | `no-chain` | `51-protect-sigil.cy.js` (SIG-02, SIG-04) |  |
 
+### `114-predict-live-markets` — Predict — live markets, market pages and an amount-first ticket
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `predict.amount-first-ticket` | Enter an amount and see average price, shares, payout, maximum loss and every fee before signing; a non-live price yields no figures | 🟢 covered | flow | `no-chain` | `52-predict-live.cy.js` (PL-09, PL-10, PL-11, PL-12) |  |
+
+### `116-multi-naming-services` — Multi-service name resolution (ENS + HENS)
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `naming.reverse-prefers-ens` | An address with a forward-verified HENS primary name shows it; an address holding both an ENS and a HENS name shows the ENS name | 🔴 absent | none | — (proposed: no-chain) | #1760 |  |
+
+### `119-api-only-network-access` — Every network call through the FairWins API
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `api.locked-policy` | A full session reaches no origin outside the app, the API and the two named exceptions | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
+
 ## Access — gating, identity and permission
 
-51 flows — 🟢 49 · 🟡 0 · 🔴 2 · ⚪ 0 · covered-but-not-proven 1
+62 flows — 🟢 49 · 🟡 0 · 🔴 13 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -620,9 +664,50 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `multichain.rail-unavailable-before-tap` | An acting identity whose rail cannot reach the target chain (passkey on bundlerless ETC/Mordor; vault signer elsewhere) sees the unavailability stated BEFORE the tap, naming the chain and the way out — never a submit-time chain-support error | 🔴 absent | none | — (proposed: account-native) | #1552 |  |
 
+### `114-predict-live-markets` — Predict — live markets, market pages and an amount-first ticket
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `predict.self-limit` | An order past a self-set spending limit is declined at review; relaxing a limit waits out its period | 🔴 absent | none | — (proposed: no-chain) | #1747 |  |
+
+### `117-invite-only-access` — Invite-only access and closing the open app
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `access.edge-gate` | A request with no edge session to any app route or asset gets nothing from the app origin; an invited person signs in at the edge and lands in the app | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
+| `access.request-landing` | A visitor with no invite sees the public landing page and submits Request access; no route creates an account | 🔴 absent | none | — (proposed: no-chain) | #1763 |  |
+
+### `118-admin-console-split` — Admin console as its own deployable
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `console.user-app-has-no-admin` | /admin on the user origin is not-found and the user build carries no admin module | 🔴 absent | none | — (proposed: no-chain) | #1764 |  |
+| `console.operator-origin` | An operator signs in at the console origin and each admin app completes a role-gated read and write | 🔴 absent | none | — (proposed: on-chain) | #1764 |  |
+
+### `120-wallet-connections-protect-recovery` — Wallet connections under Protect and Recovery
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `wallets.signin-three-methods` | Sign-in offers passkey, hardware and Sigil only, and loads no WalletConnect code | 🔴 absent | none | — (proposed: no-chain) | #1766 |  |
+
+### `121-identity-verification-hooks` — Identity verification hooks (KYB and KYC through the tenant's provider)
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `identity.kyc-hosted-flow` | An invited person completes the provider's hosted flow and the stored verdict holds no personal field | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
+| `identity.kyb-before-kyc` | A person from an organisation without a KYB pass cannot start KYC | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
+| `identity.credential-after-kyc` | A passkey account can be created only after a KYC pass and is bound to the subject reference | 🔴 absent | none | — (proposed: account-native) | #1767 |  |
+| `identity.revocation` | A provider expiry or watchlist push refuses the next request from that subject | 🔴 absent | none | — (proposed: no-chain) | #1767 |  |
+
+### `122-institutional-tenant-manifest` — Institutional tenant manifest
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `tenant.feature-off-absent` | A build with a feature off has none of its routes, nav entries or outside hosts | 🔴 absent | none | — (proposed: no-chain) | #1768 |  |
+
 ## Information — read-only surfaces
 
-50 flows — 🟢 50 · 🟡 0 · 🔴 0 · ⚪ 0 · covered-but-not-proven 12
+59 flows — 🟢 57 · 🟡 0 · 🔴 2 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -854,6 +939,35 @@ establish the outcome. They are listed in full at the end of this document.
 | `news.portfolio-token-card` | Selecting a portfolio token shows that asset's latest news with link-out attribution; an unreadable feed renders a sentence + retry (never an empty feed pretending to be no news), an unmapped asset renders honest absence, and the module off hides the card | 🟢 covered | flow | `no-chain` | `49-token-news.cy.js` (TN-01, TN-03, TN-04, TN-04b, TN-06) |  |
 | `news.trade-pair-feed` | Selecting a trade pair shows the pair's token news below the amount entry under the same three-state honesty; items are text with attribution, never rendered HTML | 🟢 covered | flow | `no-chain` | `49-token-news.cy.js` (TN-05, TN-05b) |  |
 
+### `114-predict-live-markets` — Predict — live markets, market pages and an amount-first ticket
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `predict.browse-by-event` | Find a market by category, search or sort, with the markets of one event on one card | 🟢 covered | flow | `no-chain` | `52-predict-live.cy.js` (PL-01, PL-02, PL-03, PL-04, PL-04b, PL-04c) |  |
+| `predict.market-page` | Open an event by its address and see every outcome, its history, depth, volume, closing time and resolution source | 🟢 covered | flow | `no-chain` | `52-predict-live.cy.js` (PL-05, PL-06, PL-07) |  |
+| `predict.price-trust-state` | A price that stops being confirmed is marked delayed with its age, then last known, and is never drawn as live | 🟢 covered | flow | `no-chain` | `52-predict-live.cy.js` (PL-08) |  |
+| `predict.order-progress` | Follow an order from signed to settled without refreshing, with unconfirmed distinct from failed, surviving a reload | 🟢 covered | flow | `no-chain` | `52-predict-live.cy.js` (PL-13, PL-14, PL-15) |  |
+
+### `115-predict-live-game-views` — Predict — live game views for sports markets
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `predict.game-scoreboard` | A live game's score, period and clock beside its market, marked delayed or last known when it stops being confirmed | 🟢 covered | flow | `no-chain` | `53-predict-game-view.cy.js` (PG-01, PG-02, PG-03, PG-04, PG-05, PG-06) |  |
+| `predict.game-field-and-plays` | A football game's field position, down and distance and last plays, absent with a stated reason when play detail cannot be read | 🟢 covered | flow | `no-chain` | `53-predict-game-view.cy.js` (PG-01, PG-03) |  |
+| `predict.fight-view` | A fight's card, round and clock, per-round figures and official result, with unreported figures absent and never zero | 🟢 covered | flow | `no-chain` | `53-predict-game-view.cy.js` (PG-07, PG-08, PG-09, PG-10) |  |
+
+### `116-multi-naming-services` — Multi-service name resolution (ENS + HENS)
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `naming.unreadable-not-notfound` | An unreachable ETC RPC renders the name as could-not-be-checked, never 'name not found', and yields no address | 🔴 absent | none | — (proposed: no-chain) | #1760 |  |
+
+### `119-api-only-network-access` — Every network call through the FairWins API
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `api.third-parties-through-api` | Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
+
 ## No member consequence
 
 4 flows — 🟢 3 · 🟡 0 · 🔴 1 · ⚪ 0 · covered-but-not-proven 0
@@ -903,6 +1017,7 @@ Listed so the gate can tell "correctly omitted" from "forgotten".
 | `106-gateway-caller-auth` — Gateway caller authentication | Gateway-side caller-identity tiers, quota re-keying and enforcement — server behaviour with no member surface of its own, covered by 34 gateway vitest files (test/identity/). The one member-visible artifact today is the invisible, silently-degrading Turnstile widget (aria-hidden until a surface opts into interactive escalation); member-facing flows arrive when a surface adopts it and when IDENTITY_ENFORCE changes refusal paths on the Predict/Collect/BTC write flows already rowed under specs 055-057/061. |
 | `107-keyed-rpc-access` — Keyed RPC access | Runtime-issued read-only RPC credentials. Dormant end to end until an issuance endpoint is configured (#1438 runbook); every client failure mode falls back to the public default the app uses today, so there is no member-distinguishable flow yet. Covered by gateway vitest (test/access.test.js) and frontend vitest (src/test/network/issuedAccess.test.js); a member-facing degradation-disclosure flow gets a row when the disclosure surface ships. |
 | `112-contract-negative-path-testing` — Contract negative-path test hardening | A contract test-infrastructure spec (coverage policy, revert-assertion gates, fuzz harnesses, adversarial unit tests). It adds no member-facing flow and changes no production bytecode. |
+| `123-hosted-platform-docs` — Docs, blog and principles for the hosted platform | A documentation and constitution spec (README, docs site, blog, constitution amendment). It adds no member-facing flow and changes no app or contract code. |
 
 ## Covered but not proven
 

@@ -1,10 +1,11 @@
-previous: v1.19.0
-commits:  5
-  [unclassified] Merge pull request #1645 from chippr-robotics/hotfix/dependency-alerts
-  [fix -> patch] drop the cdp-sdk axios acceptance the override resolves
-  [fix -> patch] patch decompress, axios and grpc-js advisories
-  [unclassified] Merge pull request #1639 from chippr-robotics/release/v1.19.0-changelog
-  [skipped] chore(release): v1.19.0 [skip release]
+previous: v1.21.2
+commits:  6
+  [unclassified] Merge pull request #1744 from chippr-robotics/staging
+  [unclassified] Merge pull request #1740 from chippr-robotics/chore/import-bundler-rpc-secret
+  [unclassified] Merge pull request #1742 from chippr-robotics/chore/backmerge-v1.21.2
+  [unclassified] Merge pull request #1741 from chippr-robotics/release/v1.21.2-changelog
+  [skipped] chore(release): v1.21.2 [skip release]
+  [chore -> patch] import the hand-made bundler RPC secret container
 bump:     patch
 reason:   computed
-next:     v1.19.1
+next:     v1.21.3

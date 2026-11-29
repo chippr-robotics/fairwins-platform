@@ -42,6 +42,12 @@ describe('PositionsList', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('prints a bid in cents, rounded down (what a seller receives), never a raw decimal', () => {
+    render(<PositionsList />)
+    expect(document.querySelector('.predict-position-value').textContent).toMatch(/^bid \d+(\.\d+)?¢$/)
+    expect(document.body.textContent).not.toMatch(/USDC/)
+  })
+
   it('is hidden entirely when disconnected', () => {
     positionsState.current = make({ status: 'disconnected', positions: [] })
     const { container } = render(<PositionsList />)
@@ -52,5 +58,13 @@ describe('PositionsList', () => {
     positionsState.current = make({ status: 'empty', positions: [] })
     render(<PositionsList />)
     expect(screen.getByText(/don't hold any/i)).toBeInTheDocument()
+  })
+
+  it('has no Refresh button — the list refreshes itself — and says so when a refresh failed', () => {
+    render(<PositionsList />)
+    expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull()
+    positionsState.current = make({ stale: true })
+    render(<PositionsList />)
+    expect(screen.getByText(/Couldn.t refresh your positions just now/)).toBeInTheDocument()
   })
 })
