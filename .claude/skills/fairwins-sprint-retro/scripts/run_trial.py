@@ -147,7 +147,9 @@ def main():
     # An API error (no credit, bad auth, rate limit) is not a trial: the agent never ran. Writing a
     # record would score it as an arm that answered nothing (seen in the 2026-W48 retro, where every
     # trial "succeeded" at $0 with "Credit balance is too low"). Refuse, and keep the transcript.
-    if res.get("is_error") or res.get("api_error_status") or not res:
+    # Only an API refusal: a trial that ran and hit its budget or turn cap (subtype error_max_*) is a
+    # real result and is recorded (no RESULT block, so it scores as a failure).
+    if res.get("api_error_status") or not res:
         shutil.rmtree(work, ignore_errors=True)
         sys.exit(f"{key}: NOT RUN, the API refused the session ({res.get('api_error_status')}: "
                  f"{text or 'no result event'}); no trial record written. Transcript: {tpath}")
