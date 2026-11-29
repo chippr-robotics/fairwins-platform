@@ -17,7 +17,9 @@ surface. The platform is moving to invite-only access for institutional tenants 
 cover the rest of that move). This spec covers the front door: who can load the app, what a
 visitor without an invite sees, and how members of the open app are told and can leave.
 
-Access control happens before the app loads, at the edge in front of the app origin. The hosted
+The app moves to its own host, `app.fairwins.app`, and the public landing page takes the apex
+`fairwins.app`. Access control happens before the app loads, at the edge in front of the app
+origin. The hosted
 demo uses an edge access service; a tenant that runs its own deployment uses its own single
 sign-on. The app itself enforces nothing about invites, so it carries no list of who is invited.
 
@@ -25,7 +27,7 @@ sign-on. The app itself enforces nothing about invites, so it carries no list of
 
 ### User Story 1 - An invited person reaches the app (Priority: P1)
 
-A person who received an invite opens fairwins.app, passes the edge sign-in, and lands in the app
+A person who received an invite opens app.fairwins.app, passes the edge sign-in, and lands in the app
 as today.
 
 **Why this priority**: Without it, nobody can use the platform once the gate is on.
@@ -88,6 +90,7 @@ completes a withdrawal; after the window, the landing page links to the self-sub
   and the notice says so.
 - A stake that cannot settle before the window closes (an unresolved wager or challenge): the exit
   guide covers the self-submit path, which needs no FairWins service.
+- A passkey made on the apex before the move: FR-009 keeps it usable on the app host.
 - Native shells: they load the same origin, so they hit the same gate; a native build with no
   edge session shows the landing page's text and the request link.
 - Invites for staff of a tenant on its own deployment: out of scope; the tenant's own SSO decides.
@@ -111,6 +114,12 @@ completes a withdrawal; after the window, the landing page links to the self-sub
   members used on the open app (wagers, pools, challenges, passkey accounts), and MUST work
   without any FairWins service.
 - **FR-007**: The notice window's length MUST be set by the owner before the notice ships.
+- **FR-008**: The app MUST be served from `app.fairwins.app` and the landing page from the apex
+  `fairwins.app`; an old app path on the apex MUST redirect to the same path on the app host.
+- **FR-009**: The passkey relying-party ID MUST be pinned to the registrable domain (`fairwins.app`
+  on the hosted demo, the tenant's domain elsewhere) rather than taken from the page's hostname
+  (`frontend/src/lib/passkey/credentials.js` defaults to `location.hostname` today), so passkeys made
+  on the apex keep working on the app host.
 
 ### Key Entities
 
