@@ -3,14 +3,16 @@
 history-free snapshot of the repo at the task's base commit.
 
   python3 -I .claude/skills/fairwins-sprint-retro/scripts/run_trial.py \
-      --task .claude/evals/suites/2026-W49/tasks/diagnose-1769.json \
-      --agent-file .claude/evals/runs/2026-W49/r1/A/glass.md \
-      --arm A --rep 1 --out .claude/evals/runs/2026-W49/r1
+      --task $FAIRWINS_EVALS_DIR/suites/2026-W49/tasks/diagnose-1769.json \
+      --agent-file $RUNS/2026-W49/r1/A/glass.md \
+      --arm A --rep 1 --out $RUNS/2026-W49/r1
 
 Writes <out>/trials/<task-id>.<arm>.<rep>.json (the record score.py reads) and
 <out>/transcripts/<task-id>.<arm>.<rep>.jsonl. The snapshot carries no git
 history, so the agent cannot read the fix out of a later commit, and
-.claude/evals/ is removed from it, so it cannot read a gold answer either.
+.claude/evals/ is removed from it if present. The eval suites (gold answers) live in the PRIVATE
+repo (chippr-tf-modules evals/fairwins/), and $RUNS must be OUTSIDE that clone (default
+~/.cache/fairwins-evals/runs) so a trial cannot walk up from its snapshot into the gold.
 
 Implement tasks: `expected.check_cmd` runs in the snapshot after the agent is
 done. It MUST be scoped (a single Hardhat test file, `npx vitest run <file>`,

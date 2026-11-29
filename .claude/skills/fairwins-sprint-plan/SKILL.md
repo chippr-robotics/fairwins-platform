@@ -15,7 +15,7 @@ Backlog CLI and rules: `.claude/skills/fairwins-backlog/SKILL.md` (alias `backlo
 ## Inputs
 
 - `W` — the sprint id. Default: the current ISO week (`date -u +%G-W%V`).
-- The previous sprint's retro (`.claude/evals/suites/<prev>/retro.md` § Carry-over) if one ran.
+- The previous sprint's retro (`$FAIRWINS_EVALS_DIR/suites/<prev>/retro.md` § Carry-over, in the private chippr-tf-modules `evals/fairwins/`) if one ran.
 - Anything the user names as this week's goal. Their goal outranks backlog order.
 
 ## 1. Read the state (🟢 read-only)

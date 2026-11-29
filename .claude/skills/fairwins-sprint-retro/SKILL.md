@@ -20,19 +20,28 @@ scripts and decision rule are the same, the routing and gates are FairWins'.
   lint                           with evidence          blind     ≤3 rounds        edits, PR         carry-over
 ```
 
-Everything runs from the repo root. Scripts: `.claude/skills/fairwins-sprint-retro/scripts/` (call
-with `python3 -I`). Layout and task schema: `.claude/evals/README.md`.
+Everything runs from the fairwins-platform repo root. Scripts: `.claude/skills/fairwins-sprint-retro/scripts/`
+(call with `python3 -I`).
+
+**The evals are internal admin and live in the PRIVATE repo**, `chippr-robotics/chippr-tf-modules`, under
+`evals/fairwins/` (layout and task schema: its `README.md`). Point the scripts at a local clone, and keep
+trial runs OUTSIDE it — a trial that can walk up from its snapshot into the suites can read the gold:
+
+```bash
+export FAIRWINS_EVALS_DIR=../chippr-tf-modules/evals/fairwins     # suites, ledger (the sibling clone is the default)
+export RUNS=${FAIRWINS_EVALS_RUNS:-$HOME/.cache/fairwins-evals/runs}  # never inside either repo
+```
 
 | Path | Tracked | Holds |
 |---|---|---|
-| `.claude/evals/suites/<W>/tasks/*.json` | yes | the sprint's tasks, with gold answers |
-| `.claude/evals/suites/<W>/retro.md` | yes | findings, proposals, A/B tables, verdicts, carry-over |
-| `.claude/evals/ledger.tsv` | yes | one row per retro; its `to_sha` is the next retro's `--from` |
-| `.claude/evals/runs/<W>/` | no (gitignored) | snapshots, transcripts, trials, grades, candidates |
+| `$FAIRWINS_EVALS_DIR/suites/<W>/tasks/*.json` | private repo | the sprint's tasks, with gold answers |
+| `$FAIRWINS_EVALS_DIR/suites/<W>/retro.md` | private repo | findings, proposals, A/B tables, verdicts, carry-over |
+| `$FAIRWINS_EVALS_DIR/ledger.tsv` | private repo | one row per retro; its `to_sha` is the next retro's `--from` |
+| `$RUNS/<W>/` | nowhere (local cache) | snapshots, transcripts, trials, grades, candidates |
 
-**This repo is public.** Suites and retros are published. A task may only draw on public PRs and
-public specs; never on the private tracker's notes, the private specs in chippr-tf-modules, the private
-backend, or an undisclosed security issue. Gold answers name code, not people.
+Because the evals are private, a retro may cite the private tracker and private specs where they explain a
+finding. Tasks are still built from fairwins-platform PRs (that is the code the agents work on), and nothing
+private goes into an agent file or skill, which are public.
 
 ## Phase 0 — scope and budget (ask before spending)
 
@@ -51,8 +60,8 @@ backend, or an undisclosed security issue. Gold answers name code, not people.
 ## Phase 1 — review the sprint's PRs
 
 ```bash
-S=.claude/skills/fairwins-sprint-retro/scripts; mkdir -p .claude/evals/runs/$W
-python3 -I $S/sprint_prs.py --from <from> --to <freeze> --json > .claude/evals/runs/$W/prs.json
+S=.claude/skills/fairwins-sprint-retro/scripts; mkdir -p $RUNS/$W $FAIRWINS_EVALS_DIR/suites/$W/tasks
+python3 -I $S/sprint_prs.py --from <from> --to <freeze> --json > $RUNS/$W/prs.json
 python3 -I $S/sprint_prs.py --from <from> --to <freeze> | less      # the table
 python3 -I $S/agent_lint.py                                          # stale refs in agent files
 ```
@@ -68,7 +77,7 @@ Read the work, not titles: `gh pr view N --json body,reviews,comments`, and the 
 lineage originators, fix PRs, reverts and the largest PRs — a reviewer's correction is a rule an agent
 missed. With > 30 PRs, split by spec/area across ≤ 3 `Explore` agents, asking for a table.
 
-Write the first half of `suites/$W/retro.md`:
+Write the first half of `$FAIRWINS_EVALS_DIR/suites/$W/retro.md`:
 1. **At a glance** — range, PRs by kind, agent load, money-path PRs.
 2. **Shipped defects** — each DEFECT pair: what went wrong, how it was found (test, review, live,
    follow-up), the owning agent, and whether its file has a rule that should have caught it.
@@ -82,7 +91,7 @@ Write the first half of `suites/$W/retro.md`:
 ## Phase 2 — generalize the sprint into tasks
 
 One task = one agent, one capability, at the commit **before** the work (`base_sha` = the PR's parent),
-with gold from what merged. Schema: `.claude/evals/README.md`.
+with gold from what merged. Schema: `$FAIRWINS_EVALS_DIR/README.md`.
 
 | Type | Source | The agent is asked to | Gold |
 |---|---|---|---|
@@ -110,7 +119,7 @@ prompt give the answer away? is the gold what merged? Fix or drop.
 ## Phase 3 — probe the baseline, then propose edits
 
 ```bash
-R=.claude/evals/runs/$W/r1; mkdir -p $R/A $R/B
+R=$RUNS/$W/r1; mkdir -p $R/A $R/B
 for f in .claude/agents/*.md; do git show HEAD:$f > $R/A/$(basename $f); done
 python3 -I $S/make_router.py --agents $R/A > $R/A/router.md      # route tasks run as the router
 python3 -I $S/run_trial.py --task <task.json> --agent-file $R/A/<agent>.md --arm A --rep 1 --out $R
@@ -137,7 +146,7 @@ first) — the regression suite.
 python3 -I $S/run_trial.py --task T --agent-file $R/A/<agent>.md --arm A --rep N --out $R
 python3 -I $S/run_trial.py --task T --agent-file $R/B/<agent>.md --arm B --rep N --out $R
 python3 -I $S/grade.py --task T --run $R --rep N                 # blind, once both arms exist
-python3 -I $S/score.py --run $R --tasks .claude/evals/suites --current-sprint $W
+python3 -I $S/score.py --run $R --tasks $FAIRWINS_EVALS_DIR/suites --current-sprint $W
 ```
 
 `score.py` prints `VERDICT: ACCEPT B | KEEP A` with its checks (margin, no new hard failures, no
@@ -158,9 +167,15 @@ rounds, two KEEP A in a row, or the budget.
 2. Finish `retro.md`: per agent, rounds, score tables, accepted/rejected, total cost, open items.
 3. Append the ledger row: sprint, date, from_sha, to_sha, version, PRs, tasks, accepted agents,
    rejected count, cost.
-4. Branch from `staging`, add files individually (suite, retro, ledger, agent files), PR titled
-   `chore(retro): agent updates from sprint <W>` with the verdict table. `.claude/**` is inert to the
-   e2e tiers, so this PR runs fast. The user reviews agent edits; merge only on their yes.
+4. **Two PRs, two repos.**
+   - Agent files → branch from `staging` in fairwins-platform, add files individually, PR titled
+     `chore(retro): agent updates from sprint <W>` with the verdict table. `.claude/**` is inert to the e2e
+     tiers, so it runs fast. The user reviews agent edits; merge only on their yes.
+   - Suite, retro and ledger row → branch from `main` in chippr-tf-modules, PR titled
+     `evals(fairwins): sprint <W> retro`. It holds gold answers; it never goes to the public repo.
+5. **Refresh the private copies** once the agent PR merges: in chippr-tf-modules run
+   `agent-kit/sync-fairwins.sh <path to fairwins-platform clone>` and include the result in the evals PR (or a
+   follow-up). `agent-kit/sync-fairwins.sh --check` fails while the copies differ from `staging`.
 
 ## Phase 7 — the backlog, so the next sprint starts clean
 
@@ -170,7 +185,7 @@ rounds, two KEEP A in a row, or the budget.
 2. Apply what evidence settles: `backlog done <id> --pr N`; note PARTIALs. Drops, priority changes and
    other holders' stale claims are the user's call — list them.
 3. `backlog prune --dry-run`, then `backlog prune`.
-4. `retro.md` § Carry-over: counts by priority/area before and after, the P0/P1 list, blocked items
+4. `$FAIRWINS_EVALS_DIR/suites/$W/retro.md` § Carry-over: counts by priority/area before and after, the P0/P1 list, blocked items
    and what they wait for, stale claims, and the decisions left to the user — this is
    `fairwins-sprint-plan`'s input.
 

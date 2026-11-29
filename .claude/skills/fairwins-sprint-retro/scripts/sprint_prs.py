@@ -7,7 +7,10 @@ Usage (from the repo root):
       [--from REF] [--to REF] [--json] [--no-lineage]
 
 A sprint is one week of work on `staging`, ending in a staging->main promotion.
---from defaults to the `to_sha` of the last row in .claude/evals/ledger.tsv.
+--from defaults to the `to_sha` of the last row of the eval ledger, which lives
+in the PRIVATE repo (chippr-robotics/chippr-tf-modules, evals/fairwins/ledger.tsv):
+--ledger PATH, else $FAIRWINS_EVALS_DIR/ledger.tsv, else the sibling clone
+../chippr-tf-modules/evals/fairwins/ledger.tsv.
 With no ledger row (the FIRST retro) --from is required: pass the previous
 promotion's merge base, e.g. `git merge-base origin/main origin/staging` taken
 before this sprint's promotion. --to defaults to origin/staging.
@@ -86,8 +89,14 @@ def git(*a, check=True):
     return r.stdout
 
 
-def default_from():
-    led = ".claude/evals/ledger.tsv"
+def ledger_path(explicit=None):
+    if explicit:
+        return explicit
+    d = os.environ.get("FAIRWINS_EVALS_DIR") or os.path.join("..", "chippr-tf-modules", "evals", "fairwins")
+    return os.path.join(d, "ledger.tsv")
+
+
+def default_from(led):
     if os.path.exists(led):
         rows = [l.rstrip("\n").split("\t") for l in open(led) if l.strip() and not l.startswith("#")]
         if rows and len(rows[-1]) > 3 and rows[-1][3]:
@@ -161,8 +170,9 @@ def main():
     ap.add_argument("--to", default="origin/staging")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-lineage", action="store_true")
+    ap.add_argument("--ledger", help="eval ledger (default: $FAIRWINS_EVALS_DIR/ledger.tsv)")
     a = ap.parse_args()
-    frm = a.frm or default_from()
+    frm = a.frm or default_from(ledger_path(a.ledger))
     log = git("log", "--first-parent", "--reverse", "--format=%H%x1f%P%x1f%s%x1f%b%x1e", f"{frm}..{a.to}")
     rows, in_range, skipped = [], {}, 0
     for rec in log.split("\x1e"):

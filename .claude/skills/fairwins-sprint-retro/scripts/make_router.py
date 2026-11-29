@@ -7,7 +7,7 @@ README.md in that directory (if the edit changes the routing table too) wins
 over the repo's.
 
   python3 -I .claude/skills/fairwins-sprint-retro/scripts/make_router.py \
-      --agents .claude/evals/runs/2026-W49/r1/B > .claude/evals/runs/2026-W49/r1/B/router.md
+      --agents $RUNS/2026-W49/r1/B > $RUNS/2026-W49/r1/B/router.md
 """
 import argparse, glob, os, re
 

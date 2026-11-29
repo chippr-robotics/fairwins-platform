@@ -29,7 +29,8 @@ fairwins-sprint-plan ──work──▶ fairwins-sprint-close ─────�
 | Plan the week | `.claude/skills/fairwins-sprint-plan/` | main session + `conductor` |
 | Close the week through the release train | `.claude/skills/fairwins-sprint-close/`, procedure of record `docs/runbooks/release-and-promotion.md` | `conductor` |
 | Tell people what shipped | `.claude/skills/fairwins-release-announcement/` | `crier` |
-| Improve the agents from the week's work | `.claude/skills/fairwins-sprint-retro/`, suites in `.claude/evals/` | main session |
+| Improve the agents from the week's work | `.claude/skills/fairwins-sprint-retro/`; the eval suites and ledger are internal and live in the private `chippr-tf-modules` under `evals/fairwins/` | main session |
+| Private copies of the agents and skills | `chippr-tf-modules/agent-kit/fairwins/` (kept in step by `agent-kit/sync-fairwins.sh`), for reuse on other projects | main session, at each retro |
 | Coordination protocol | `docs/developer-guide/multi-agent-workflow.md` | everyone |
 
 ## Rules that make the cadence work
@@ -44,9 +45,11 @@ fairwins-sprint-plan ──work──▶ fairwins-sprint-close ─────�
   dispatches, and anything published or posted. Standing permission to merge green feature PRs does
   not extend to them.
 - **The retro changes agents only through a blind A/B win**, and changes skills when the cadence
-  itself went wrong. Both land as a PR to `staging`.
-- **Public repo, private tracker.** Code, skills, agent files and eval suites are public; the backlog
-  is private. A public PR names a backlog id, never its notes. Nothing anywhere describes the private
+  itself went wrong. Agent and skill edits land as a PR to `staging`; the suite and retro land in the
+  private repo.
+- **Public code and agents, private admin.** Code, skills and agent files are public here, and also
+  copied to the private repo for reuse elsewhere; the backlog and the eval suites (gold answers,
+  retros) are internal and private. A public PR names a backlog id, never its notes. Nothing anywhere describes the private
   backend or an undisclosed security issue.
 
 ## Starting the cadence
