@@ -146,6 +146,7 @@ nav:
     - Testing: developer-guide/testing.md
     - Coverage & Audit Gates: developer-guide/coverage-and-audit-gates.md
     - Multi-Agent Development Flow: developer-guide/multi-agent-workflow.md
+    - Sprint Cadence: developer-guide/sprint-cadence.md
     - Contributing: developer-guide/contributing.md
   - Security Testing:
     - Overview: security/index.md
