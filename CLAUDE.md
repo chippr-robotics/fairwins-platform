@@ -35,18 +35,22 @@ and two of its rules change what you do on step 2:
   regenerated `e2e-coverage-matrix.md` (`npm run e2e:matrix`; `check:e2e-matrix`
   fails a spec dir with no row) — label it `spec-reservation`, merge it, then plan.
   `npm run check:specs` (CI job *Spec Registry*) fails the second claimant.
-- **An issue's state is its ASSIGNEE, its linked PRs and whether it is closed** —
-  never a status label. There is no Projects v2 write tool (`issue_write` reaches
-  Type, Priority, Effort and the dates; Status lives on the project item), and this
-  repo deliberately does NOT paper over that with a mirrored `status:*` label: that
-  is a second copy of state GitHub already holds, and it reads as "in progress"
-  forever once an agent stops mid-task. Claim by **assigning yourself**, release it
-  by unassigning if you walk away, and close by putting **`Closes #N`** in the PR
-  body. GitHub itself honours closing keywords only on the DEFAULT branch (`main`)
-  and every feature PR here targets `staging`, so `close-linked-issues.yml` does it
-  on the staging merge instead — **read the issue back afterwards** to confirm it
-  actually closed. The project board moves itself — GitHub's built-in *item closed* /
-  *PR merged* workflows set Done — so never claim you moved a card.
+- **Work is claimed in the shared BACKLOG, not by an issue assignee** (amended 2026-11-29). All
+  engineering work lives in `backlog.yaml` on the `tracker-fairwins` branch of the private
+  `chippr-robotics/chippr-tf-modules` repo — claims, status, priority and weekly sprint — driven by
+  the `fairwins-backlog` skill (`.claude/skills/fairwins-backlog/`). **Claim before you start**
+  (`backlog claim B-NNN --agent <who>`; exit 3 = someone else holds it, stop), keep the status
+  current, **heartbeat daily**, add the follow-ups you find, and release what you abandon. A claim
+  with no heartbeat in 24 h turns STALE in plain view — that expiry is what the rejected `status:*`
+  label lacked, so it is not a mirror: there is still NO status label, and nothing copies the
+  backlog onto issues or the board. GitHub issues stay the place for discussion, bug reports and
+  **`Closes #N`**: GitHub honours closing keywords only on `main`, so `close-linked-issues.yml`
+  closes on the `staging` merge — **read the issue back afterwards**. Never claim you moved a card.
+- **Work runs in weekly sprints** (`docs/developer-guide/sprint-cadence.md`): `fairwins-sprint-plan`
+  at the start, `fairwins-sprint-close` (the `conductor` agent) promotes `staging` → `main` at the
+  end, `fairwins-release-announcement` (`crier`, drafts only) and `fairwins-sprint-retro` follow.
+  Merging a promotion or release-record PR, tags, release dispatches and anything published are
+  one-way doors that wait for the user's explicit yes, whatever standing merge permission exists.
 
 Branch from `staging`, never from `main`. Delegated work gets a **sub-issue**, and a
 subagent's report is a claim — read the diff and run the gates before accepting it.
@@ -118,12 +122,13 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   in `ci-manager.yml`: it had none, so a PR that only reserved a number ran ZERO
   jobs — and with required checks in force `skipped` satisfies them, so the one PR
   type whose entire purpose is claiming a number was the one type the gate could
-  never see. **There is NO status mirror, on purpose.** An agent cannot
+  never see. **There is NO status mirror, on purpose** (and since 2026-11-29 the claim itself lives in the
+  heartbeated backlog, not the assignee — see the top of this file). An agent cannot
   write the project's Status field, and the fix is not a `status:*` label copied onto
   the board by a workflow — that was built for this feature and deliberately removed.
   A mirror is a second copy of state the repo already holds and it drifts the instant
   an agent stops mid-task, leaving the board confidently wrong. State is read from
-  the **assignee** (the claim — release it if you abandon the work), the **linked
+  the **backlog claim** (heartbeated — release it if you abandon the work), the **linked
   PRs**, and **open/closed**. Note the MCP server exposes no Projects v2 tool, but the
   GraphQL API does (`updateProjectV2ItemFieldValue`, `project` scope, **classic PAT or
   GitHub App token — never `GITHUB_TOKEN`**); we deliberately drive nothing with it,
@@ -566,7 +571,7 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
 - **The admin console is NINE HOST-BUNDLED MINI-APPS behind a Control Room (spec 093), and
   `adminApps.js` is the ONLY app/view/role matrix.** `/admin` is the launcher; each group of
   admin controls is a lazily-loaded app at `/admin/<appId>` with `?view=` addressing
-  (`components/admin/adminApps.js`, `AdminAppShell`, `AdminAppRoute`). Five rules: (1) never
+  (`components/admin/adminApps.js`, `AdminAppShell`, `AdminAppRoute`). Six rules: (1) never
   introduce a second app→view→gate mapping — the Control Room tiles, per-app rails, route guard
   and least-privilege tests all read `adminApps.js`, and its gates are the retired
   `buildAdminNavGroups` matrix verbatim (changing one is a role-model change, not a nav tweak);
@@ -580,7 +585,11 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   (5) entry keeps the three-way granted / denied / "Could Not Verify Access" distinction
   (`useAdminAccess`), all data hooks mount BEHIND the gate, and write plumbing (`useAdminTx`,
   `useScopedChain`, membership reference-chain pinning, single-chain incident controls) moved
-  unchanged. Discovery: the Apps store lists the operator's own tools ("Operator tools",
+  unchanged; (6) admin apps take `account`/`signer` from `adminActing/useAdminWeb3`, NEVER bare
+  `useWeb3()` — the estate's roles are held by the admin Safe, so the console acts AS the Safe
+  (writes become simulate-then-propose-then-approve via `lib/admin/safeProposingSigner.js`, and
+  `useAdminTx` says "proposed", never "updated") signed by an owner's wallet or Ledger/Trezor,
+  and finishes proposals in the in-console Safe queue. Discovery: the Apps store lists the operator's own tools ("Operator tools",
   `adminToolCatalog.js` + `useOperatorFlags` — role-derived client-side, NEVER a registry
   record, never under the verified badge, no curator read added to the member path) and they
   pin to Quick Access under the reserved `admin-tool:<appId>` favorite namespace. See
@@ -1200,9 +1209,101 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   `docs/developer-guide/token-news.md` + `specs/109-token-news/` (research.md carries the probe
   evidence).
 
+- **Predict's live surface (spec 114) is built on ONE price type, and the order path NEVER sends twice.**
+  Browse (events, quick filters), the event page, the amount-first ticket and order progress sit in
+  front of the spec-057 signing path, which is unchanged in what it signs. Seven rules, each of which
+  was got wrong once here:
+  (1) **Every price is a `PriceReading`** (`lib/markets/priceReading.js`): `live` (confirmed ≤ 5 s
+  ago), `delayed` (≤ 30 s), `last-known`, `unknown`. Only `live` is `plannable`. Age is measured on
+  the SERVER's clock (`lib/markets/serverClock.js`, monotonic) — never the device's, which a member
+  can set. A reading that is not live draws NO figure: `planForTicket` returns `{ status: 'not-live' }`
+  and nothing else, and Review is disabled.
+  (2) **One poller, ten keys.** `lib/markets/feed.js` is the single seam every reading comes through
+  (≤ 10 tokens a request, 2 s, inside the gateway's 60/min Predict quota). A surface subscribes; it
+  never fetches books itself. An optional FairWins-operated market feed can replace the poll behind
+  that seam later; nothing above it changes.
+  (3) **What is shown is what is signed.** Money is decimal strings and BigInt up to ONE boundary,
+  `toSdkNumber` in `lib/predict/clobSession.js`, which refuses a value that does not print back the
+  same. The amount the member GIVES is exact; the derived minimum they receive is exact below 100,000
+  units and shown as "about" — that bound is measured in `signedAmounts.test.js` against the real SDK.
+  A fuzz there once "proved" exactness over 240 orders that were all sells on one tick: assert that
+  every branch of a fuzz ran.
+  (4) **The limit is the guarantee.** A marketable order is fill-and-kill (`FAK`, never `FOK`) at the
+  REVIEWED limit; Sign re-plans against the current reading twice and signs the reviewed limit or
+  nothing. A named price rests (`GTC`) on the tick it was reviewed on.
+  (5) **An answer that never arrived is not a failure.** `readPostFailure` is the one reading of the
+  venue's answer: a 4xx or `success: false` is a refusal; a 5xx, a 408 or no HTTP status is
+  `outcomeUnknown` — a terminal state with NO way back to Sign, on both tickets. Never route it to an
+  error with a retry: the same fill-and-kill order sent twice can fill twice. `signAndPost` and
+  `confirm` hold ref locks because state cannot stop two calls made in one render.
+  (6) **The exchange is stated or asked, never guessed.** `negRisk` picks the contract that verifies
+  the signature. A boolean from the listing is used; anything else is asked of the venue
+  (`resolveNegRisk`), and an answer that is not a boolean signs nothing. A position's `false` is not
+  a statement.
+  (7) **The tracker reads, and concludes only what the venue said.** Build → hash → post makes the
+  order's id known before the post, so an unconfirmed order is LOOKED UP (`lookupOrder`) and never
+  re-sent; `usePredictOrders` takes no submit function, holds a signer that refuses to sign, and
+  never prompts. It never says "filled" or "settled" beyond the venue's "matched", and it NEVER
+  concludes "not delivered" from absence — "not found, no trade names it" also describes an order
+  that filled, and that has not been checked against a funded account (T036a). `predict_orders_v1`
+  is device-only, public facts only, and **deliberately absent from `lib/backup/syncedObjects.js`**.
+  Fees follow spec 057: the builder fee is its own line; a buy's fee lines and total come from ONE
+  quote so the column adds up; every figure names USDC; Polymarket's own fee is in no figure and is
+  named beside each figure it would change unless its rate was READ as zero (an unread rate is not a
+  zero). The gateway routes (`/events`, `/books`, `/prices-history`, `/discover`) deploy separately
+  from the app, so every surface falls back to the spec-057 list and fixed-price ticket on a 404 —
+  and that fallback follows rules (5)–(7) too. See `docs/developer-guide/predict-polymarket.md` +
+  `specs/114-predict-live-markets/`.
+
+- **Live game views (spec 115) are INFORMATION BESIDE A MARKET, and the freshest source leads.**
+  The Predict event page shows a scoreboard, and for football a field and the last plays, from the
+  fifth read proxy (`services/relay-gateway/src/sports/`, `SPORTS_ENABLED`, default off ⇒
+  `503 sports_unconfigured`). Six rules, each measured or got wrong once:
+  (1) **The play source leads where it is read; a venue reading is NEVER live.** Polymarket's game
+  feed speaks about a game only when it changes, on whole-minute ticks, and ran a median 34 s and up
+  to 203 s BEHIND ESPN, never ahead (research.md R1). FR-008 originally put the venue's score on top
+  and called the plays "possibly behind" — the wrong way round — and was amended. `TRUST_BOUNDS`
+  (`sports/bounds.js`, mirrored in `lib/sports/gameReading.js`) is the one statement: plays live
+  ≤ 30 s, delayed ≤ 120 s; venue `liveMs: null`, delayed ≤ 75 s. Do not give the venue a live bound.
+  (2) **A venue reading has two times.** `changedAt` is the game's last frame; `confirmedAt` is the
+  connection's last frame of any kind (a bare `null` about every 15 s), and only when the game's
+  frame arrived on the connection that is open now — a reconnect re-sends nothing. The chip for a
+  venue reading shows no age: "Delayed · 6 s" would say the score is 6 s late, which nobody measured.
+  (3) **A number exists only where a source gave one.** `Number('')` is 0; go through
+  `normalize.js#intOrNull`. A venue score is `{home, away}` only for a league in `leagues.js` whose
+  ordering was measured (NFL is away-home); everything else is `scoreText`, shown unparsed.
+  (4) **"Ended" needs the play source's own `completed`.** ESPN files a postponed or cancelled game
+  under the same `post` state as a finished one. And ended is the GAME's state — no surface says
+  anything about the market's resolution.
+  (5) **A device's claim never outlives its request.** The detail route takes `league/home/away/start`
+  so the play source can be matched before the venue speaks (it sends nothing on connect). Nothing is
+  keyed by `gameId` from a claim — that would let one request decide what everyone sees for a game.
+  A partial claim is a 400, so the app sends all three or none.
+  (6) **Module off costs ONE request, ever.** `lib/sports/gameFeed.js` shares an in-flight read and
+  remembers a missing module (404, `sports_unconfigured`) until reload; a pause is not remembered.
+  Found by running the Cypress spec, not by the unit tests: StrictMode mounts an effect twice.
+  Nothing under `lib/sports/` or `components/predict/game/` may be imported by a ticket, plan or
+  trade module (`src/test/sports/gameBoundary.test.js`), and the view has no control to press, no
+  motion on a score and no call to action. Neither source is under a service agreement: each fails
+  alone, is named, and has an off-switch (`SPORTS_PLAYS_ENABLED`, `SPORTS_KILLSWITCH`). Adding a
+  league means verifying its score order AND its team codes against the play source at the same
+  moment.
+  **The fight view (slice 3) is BUILT AND OFF** — its own flag (`SPORTS_FIGHT_ENABLED`, off ⇒
+  `503 sports_fight_unconfigured` on the fight route only), remembered separately by the app so the
+  fight view being absent never stops a game view asking. It was built from COMPLETED cards: nothing
+  about a live fight (round, clock, mid-round figures, the venue's live frame) has been observed, and
+  research R3 decides when it is switched on. Three sources: the card source leads status, round and
+  clock; the figures source alone knows a draw or a no contest (the card source marks a draw, a no
+  contest and a fight not yet fought identically — never infer "no winner, so a draw"); the venue's
+  word is its own (it lists as cancelled a fight both other sources record as fought, so `cancelled`
+  is always attributed, never stated). Figures are sixteen keys of ours, a number the source reported
+  or `null`, side by side — no total, no percentage, no highlight of the larger number, no "leading".
+  A finished game or fight inside its bounds reads "Up to date", not "Delayed". See
+  `docs/developer-guide/live-game-views.md` + `specs/115-predict-live-game-views/`.
+
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/109-token-news/plan.md
+at specs/115-predict-live-game-views/plan.md
 <!-- SPECKIT END -->
 - **Workstation credentials live in Secret Manager, never in `.env` (spec 097).** The machine the
   platform is administered FROM is a production surface — it can read a funded deploy key that also

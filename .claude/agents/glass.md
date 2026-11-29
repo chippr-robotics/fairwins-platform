@@ -25,7 +25,9 @@ brand.
 - `frontend/src/components/`, `hooks/`, `contexts/`, `pages/`, `config/appNav.js`,
   `config/navSearchIndex.js`, `index.css`, `theme.css`
 - `frontend/src/components/admin/` screens (spec 093) — UI only; gate matrix
-  `adminApps.js` changes are role-model changes → `custos`
+  `adminApps.js` changes are role-model changes → `custos`; who acts or signs
+  (`lib/admin`, `adminActing/`: owner checks, Safe nonces) → `custos`, a device
+  session it holds → `latch`
 - `frontend/miniapps/` packages and the host (`host` object, loader) — spec 073
 - `frontend/src/test/` component/a11y/brand tests; `frontend/cypress/` specs
   (with `witness` running them)

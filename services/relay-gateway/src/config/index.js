@@ -57,6 +57,10 @@
  *   POLYMARKET_TIMEOUT_MS      upstream request timeout (default 5000)
  *   POLYMARKET_RETRIES         upstream retries on 5xx/transport for reads (default 1; writes never retry)
  *   POLYMARKET_CACHE_TTL_MS    market/fee read cache TTL (default 15000 — prices move fast)
+ *   POLYMARKET_BOOK_TTL_MS     per-token order-book cache TTL (spec 114; default 2000, floor 1000 —
+ *                              a lower value is clamped with one boot log line, never a boot failure)
+ *   POLYMARKET_HISTORY_TTL_MS  price-history cache TTL (spec 114; default 60000)
+ *   POLYMARKET_DISCOVER_TTL_MS /discover quick-filter cache TTL, per half (spec 114; default 60000)
  *   POLYMARKET_QUOTA_PER_ADDRESS reads/min counted per requested address (default 60)
  *   POLYMARKET_QUOTA_GLOBAL    reads/min across all callers (default 300)
  *   POLYMARKET_QUOTA_WINDOW_MS quota window (default 60000)
@@ -115,6 +119,30 @@
  *   NEWS_BASE_URL              Alphaday API host (keyless — no credential exists for this module)
  *   NEWS_CACHE_TTL_MS          per-slug cache TTL, clamped >= 300000 (the vendor's own cache floor)
  *   NEWS_TIMEOUT_MS / NEWS_RETRIES / NEWS_QUOTA_* / NEWS_KILLSWITCH   read plumbing (perps defaults)
+ *   SPORTS_ENABLED             'true' enables the /v1/sports/* live game proxy (spec 115; default false).
+ *                              Off => every route answers 503 sports_unconfigured. KEYLESS: both sources are
+ *                              public, neither is under a service agreement, so there is no credential here.
+ *   SPORTS_PLAYS_ENABLED       the ESPN plays source (situation + plays + score cross-check). Default true
+ *                              WHEN the module is on; 'false' => detail.state "off", nothing is fetched from ESPN.
+ *   SPORTS_KILLSWITCH          'true' => /v1/sports/* answers 503 sports_paused (ops kill)
+ *   SPORTS_VENUE_WS_URL        the venue's sports WebSocket (ws/wss; default wss://sports-api.polymarket.com/ws)
+ *   SPORTS_ESPN_BASE_URL       ESPN site API root (default https://site.api.espn.com/apis/site/v2/sports)
+ *   SPORTS_TIMEOUT_MS          per-request upstream deadline (default 6000)
+ *   SPORTS_SCOREBOARD_TTL_MS   ESPN scoreboard cache, clamped >= 10000 (default 10000)
+ *   SPORTS_SUMMARY_TTL_MS      ESPN game-summary cache, clamped >= 5000 (default 5000)
+ *   SPORTS_IDLE_CLOSE_MS       close the venue socket after this long with no request (default 300000)
+ *   SPORTS_QUOTA_PER_IP/_GLOBAL/_WINDOW_MS   read quotas (defaults 120/600/60000)
+ *   SPORTS_FIGHT_ENABLED       'true' enables GET /v1/sports/fights/:gameId (spec 115 slice 3; default FALSE, and
+ *                              independent of everything above — off => 503 sports_fight_unconfigured on that one
+ *                              route, no effect on the game routes). Stays off until a live card has been observed.
+ *   SPORTS_FIGHT_CARD_ENABLED / SPORTS_FIGHT_FIGURES_ENABLED   per-source off-switches (ESPN MMA scoreboard /
+ *                              UFC's own JSON), default true when the fight module is on
+ *   SPORTS_UFC_BASE_URL        UFC live JSON root (default https://d29dxerjsp82wz.cloudfront.net/api/v3)
+ *   SPORTS_UFC_ANCHOR_ID       first UFC event id the discovery probe reads (default 1340). UFC has no event index:
+ *                              the probe walks up from here and stops after SPORTS_UFC_PROBE_MAX consecutive empty
+ *                              ids (default 6). Cold cost (highest-anchor+1)+probeMax requests, then probeMax per refresh.
+ *   SPORTS_UFC_DISCOVERY_TTL_MS   how long a finished probe is trusted (default 21600000 = 6 h, min 600000)
+ *   SPORTS_FIGHT_CARD_TTL_MS / SPORTS_FIGHT_FIGURES_TTL_MS   cache floors 10000 / 15000
  *   PERPS_GAINS_REFERRER       PUBLIC attribution: FairWins gains referrer address
  *   PERPS_GMX_REF_CODE         PUBLIC attribution: GMX referral code (1-20 [A-Za-z0-9_])
  *   PERPS_HL_BUILDER_ADDRESS   PUBLIC attribution: FairWins Hyperliquid builder wallet
@@ -643,6 +671,19 @@ export function loadConfig(env = process.env, opts = {}) {
       timeoutMs: int(env, 'POLYMARKET_TIMEOUT_MS', 5000),
       retries: int(env, 'POLYMARKET_RETRIES', 1),
       cacheTtlMs: int(env, 'POLYMARKET_CACHE_TTL_MS', 15_000),
+      // Spec 114: books are cached PER TOKEN so ten members watching one outcome cost the venue one
+      // request per window. Below the floor the proxy would amplify load without buying freshness a
+      // member can see — clamp and log once rather than failing boot (a tuning error, not a lie).
+      bookTtlMs: (() => {
+        const BOOK_TTL_FLOOR_MS = 1000
+        const raw = int(env, 'POLYMARKET_BOOK_TTL_MS', 2000)
+        if (raw < BOOK_TTL_FLOOR_MS) {
+          console.warn(`[relay-gateway] POLYMARKET_BOOK_TTL_MS=${raw} is below the ${BOOK_TTL_FLOOR_MS}ms floor; clamped to ${BOOK_TTL_FLOOR_MS}`)
+        }
+        return Math.max(raw, BOOK_TTL_FLOOR_MS)
+      })(),
+      historyTtlMs: int(env, 'POLYMARKET_HISTORY_TTL_MS', 60_000),
+      discoverTtlMs: int(env, 'POLYMARKET_DISCOVER_TTL_MS', 60_000),
       quotaPerAddress: int(env, 'POLYMARKET_QUOTA_PER_ADDRESS', 60),
       quotaGlobal: int(env, 'POLYMARKET_QUOTA_GLOBAL', 300),
       quotaWindowMs: int(env, 'POLYMARKET_QUOTA_WINDOW_MS', 60_000),
@@ -903,6 +944,75 @@ export function loadConfig(env = process.env, opts = {}) {
         quotaGlobal: int(env, 'NEWS_QUOTA_GLOBAL', 300),
         quotaWindowMs: int(env, 'NEWS_QUOTA_WINDOW_MS', 60_000),
         killSwitch: opt(env, 'NEWS_KILLSWITCH', 'false').toLowerCase() === 'true',
+      }
+    })(),
+    // Live game views (spec 115) — the fifth read-only proxy, on the news template. Keyless by design:
+    // the venue's sports feed and ESPN's site API are public and neither comes with a service
+    // agreement, so there is nothing for the secrets registry to hold and no payee/fee anywhere.
+    // The TTL floors are the upstream-load promise (FR-015): upstream calls are a function of games
+    // being viewed, never of members, and a lower value buys load, not freshness.
+    sports: (() => {
+      const enabled = opt(env, 'SPORTS_ENABLED', 'false').toLowerCase() === 'true'
+      const venueWsUrl = opt(env, 'SPORTS_VENUE_WS_URL', 'wss://sports-api.polymarket.com/ws')
+      const espnBaseUrl = opt(env, 'SPORTS_ESPN_BASE_URL', 'https://site.api.espn.com/apis/site/v2/sports')
+      if (enabled) {
+        const protoOk = (u, allowed) => {
+          try {
+            return allowed.includes(new URL(u).protocol)
+          } catch {
+            return false
+          }
+        }
+        // ws:/http: are admitted for fixture servers in tests; production config is wss:/https:.
+        if (!protoOk(venueWsUrl, ['wss:', 'ws:'])) throw new Error(`[relay-gateway] SPORTS_VENUE_WS_URL=${venueWsUrl} is not a valid ws(s) URL`)
+        if (!protoOk(espnBaseUrl, ['https:', 'http:'])) throw new Error(`[relay-gateway] SPORTS_ESPN_BASE_URL=${espnBaseUrl} is not a valid URL`)
+      }
+      const SCOREBOARD_FLOOR_MS = 10_000
+      const SUMMARY_FLOOR_MS = 5_000
+      const rawSb = int(env, 'SPORTS_SCOREBOARD_TTL_MS', SCOREBOARD_FLOOR_MS)
+      const rawSum = int(env, 'SPORTS_SUMMARY_TTL_MS', SUMMARY_FLOOR_MS)
+      if (rawSb < SCOREBOARD_FLOOR_MS) console.warn(`[relay-gateway] SPORTS_SCOREBOARD_TTL_MS=${rawSb} is below the 10s floor; clamped`)
+      if (rawSum < SUMMARY_FLOOR_MS) console.warn(`[relay-gateway] SPORTS_SUMMARY_TTL_MS=${rawSum} is below the 5s floor; clamped`)
+      return {
+        enabled,
+        playsEnabled: opt(env, 'SPORTS_PLAYS_ENABLED', 'true').toLowerCase() !== 'false',
+        venueWsUrl,
+        espnBaseUrl,
+        timeoutMs: int(env, 'SPORTS_TIMEOUT_MS', 6000),
+        scoreboardTtlMs: Math.max(rawSb, SCOREBOARD_FLOOR_MS),
+        summaryTtlMs: Math.max(rawSum, SUMMARY_FLOOR_MS),
+        idleCloseMs: int(env, 'SPORTS_IDLE_CLOSE_MS', 300_000),
+        quotaPerIp: int(env, 'SPORTS_QUOTA_PER_IP', 120),
+        quotaGlobal: int(env, 'SPORTS_QUOTA_GLOBAL', 600),
+        quotaWindowMs: int(env, 'SPORTS_QUOTA_WINDOW_MS', 60_000),
+        killSwitch: opt(env, 'SPORTS_KILLSWITCH', 'false').toLowerCase() === 'true',
+      }
+    })(),
+    // Fight view (spec 115 slice 3): a SEPARATE switch from the game views (FR-020), off by default.
+    fight: (() => {
+      const enabled = opt(env, 'SPORTS_FIGHT_ENABLED', 'false').toLowerCase() === 'true'
+      const ufcBaseUrl = opt(env, 'SPORTS_UFC_BASE_URL', 'https://d29dxerjsp82wz.cloudfront.net/api/v3')
+      if (enabled) {
+        let ok = false
+        try {
+          const proto = new URL(ufcBaseUrl).protocol
+          ok = proto === 'https:' || proto === 'http:'
+        } catch {
+          ok = false
+        }
+        if (!ok) throw new Error(`[relay-gateway] SPORTS_UFC_BASE_URL=${ufcBaseUrl} is not a valid URL`)
+      }
+      const flag = (name) => opt(env, name, 'true').toLowerCase() !== 'false'
+      return {
+        enabled,
+        cardEnabled: flag('SPORTS_FIGHT_CARD_ENABLED'),
+        figuresEnabled: flag('SPORTS_FIGHT_FIGURES_ENABLED'),
+        ufcBaseUrl,
+        anchorId: Math.max(1, int(env, 'SPORTS_UFC_ANCHOR_ID', 1340)),
+        probeMax: Math.min(20, Math.max(1, int(env, 'SPORTS_UFC_PROBE_MAX', 6))),
+        discoveryTtlMs: Math.max(int(env, 'SPORTS_UFC_DISCOVERY_TTL_MS', 21_600_000), 600_000),
+        cardTtlMs: Math.max(int(env, 'SPORTS_FIGHT_CARD_TTL_MS', 10_000), 10_000),
+        figuresTtlMs: Math.max(int(env, 'SPORTS_FIGHT_FIGURES_TTL_MS', 15_000), 15_000),
       }
     })(),
     // Member API (spec 095): member-signed capability tokens granting custody-free, scoped access to

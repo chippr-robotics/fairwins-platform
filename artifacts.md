@@ -1,6 +1,6 @@
 ### Artifacts
 
-Range: `v1.19.0..v1.19.1`
+Range: `v1.21.2..v1.21.3`
 
 | Artifact | Status | Identity |
 |---|---|---|
@@ -10,9 +10,9 @@ Range: `v1.19.0..v1.19.1`
 | Mini-app packages | unchanged | — |
 | Subgraph endpoint | moved | `v0.3.0` |
 
-### Native channel artifacts (v1.19.1)
+### Native channel artifacts (v1.21.3)
 
 | Channel | Artifact | SHA-256 | Signed |
 |---|---|---|---|
-| android | `FairWins-v1.19.1.aab` | `da21a78b9ee9cc140f78207f5b7ba2316b77996696cc608ce8c3c2d455780ef2` | yes |
-| ios | `FairWins-v1.19.1-ios.xcarchive.zip` | `1e8d53d40326e7d84ffd1dbe6702ff40bcbbf79a0887ed4195fd676c9b539f76` | no — operator signing ceremony (see docs/runbooks/native-release-operations.md) |
+| android | `FairWins-v1.21.3.aab` | `9ef67c4a20edcccf06cc55a2072db0a25da15c83011d8d501d4812e425abdd48` | yes |
+| ios | `FairWins-v1.21.3-ios.xcarchive.zip` | `e1130eb375d9a0dbae8916bf76b2ae5472afae6b63ab2787953010963a639814` | no — operator signing ceremony (see docs/runbooks/native-release-operations.md) |

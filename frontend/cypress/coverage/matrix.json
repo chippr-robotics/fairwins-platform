@@ -1556,7 +1556,10 @@
           "risk": "disclosure",
           "tests": [
             "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-02",
-            "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-04"
+            "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-02b",
+            "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-04",
+            "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-04b",
+            "frontend/cypress/e2e/fast/37-predict-and-collect.cy.js::PR-05"
           ]
         },
         {
@@ -3485,6 +3488,419 @@
       "title": "Contract negative-path test hardening",
       "memberFacing": false,
       "reason": "A contract test-infrastructure spec (coverage policy, revert-assertion gates, fuzz harnesses, adversarial unit tests). It adds no member-facing flow and changes no production bytecode.",
+      "flows": []
+    },
+    {
+      "id": "114-predict-live-markets",
+      "title": "Predict \u2014 live markets, market pages and an amount-first ticket",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "predict.browse-by-event",
+          "name": "Find a market by category, search or sort, with the markets of one event on one card",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-01",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-02",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-03",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-04",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-04b",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-04c"
+          ]
+        },
+        {
+          "id": "predict.market-page",
+          "name": "Open an event by its address and see every outcome, its history, depth, volume, closing time and resolution source",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-05",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-06",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-07"
+          ]
+        },
+        {
+          "id": "predict.price-trust-state",
+          "name": "A price that stops being confirmed is marked delayed with its age, then last known, and is never drawn as live",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-08"
+          ]
+        },
+        {
+          "id": "predict.amount-first-ticket",
+          "name": "Enter an amount and see average price, shares, payout, maximum loss and every fee before signing; a non-live price yields no figures",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "disclosure",
+          "tests": [
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-09",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-10",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-11",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-12"
+          ]
+        },
+        {
+          "id": "predict.order-progress",
+          "name": "Follow an order from signed to settled without refreshing, with unconfirmed distinct from failed, surviving a reload",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-13",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-14",
+            "frontend/cypress/e2e/fast/52-predict-live.cy.js::PL-15"
+          ]
+        },
+        {
+          "id": "predict.self-limit",
+          "name": "An order past a self-set spending limit is declined at review; relaxing a limit waits out its period",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1747"
+        }
+      ]
+    },
+    {
+      "id": "115-predict-live-game-views",
+      "title": "Predict \u2014 live game views for sports markets",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "predict.game-scoreboard",
+          "name": "A live game's score, period and clock beside its market, marked delayed or last known when it stops being confirmed",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-01",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-02",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-03",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-04",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-05",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-06"
+          ],
+          "issue": "#1756"
+        },
+        {
+          "id": "predict.game-field-and-plays",
+          "name": "A football game's field position, down and distance and last plays, absent with a stated reason when play detail cannot be read",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-01",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-03"
+          ],
+          "issue": "#1756"
+        },
+        {
+          "id": "predict.fight-view",
+          "name": "A fight's card, round and clock, per-round figures and official result, with unreported figures absent and never zero",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "information",
+          "tests": [
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-07",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-08",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-09",
+            "frontend/cypress/e2e/fast/53-predict-game-view.cy.js::PG-10"
+          ],
+          "issue": "#1756"
+        }
+      ]
+    },
+    {
+      "id": "116-multi-naming-services",
+      "title": "Multi-service name resolution (ENS + HENS)",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "naming.hens-forward",
+          "name": "A .etc name in an EVM recipient field resolves via HENS on ETC mainnet (61) on every build, the record it came from is disclosed, and the address is shown in full and re-resolved at confirm",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1760"
+        },
+        {
+          "id": "naming.reverse-prefers-ens",
+          "name": "An address with a forward-verified HENS primary name shows it; an address holding both an ENS and a HENS name shows the ENS name",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1760"
+        },
+        {
+          "id": "naming.unreadable-not-notfound",
+          "name": "An unreachable ETC RPC renders the name as could-not-be-checked, never 'name not found', and yields no address",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "information",
+          "tests": [],
+          "issue": "#1760"
+        }
+      ]
+    },
+    {
+      "id": "117-invite-only-access",
+      "title": "Invite-only access and closing the open app",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "access.edge-gate",
+          "name": "A request with no edge session to any app route or asset gets nothing from the app origin; an invited person signs in at the edge and lands in the app",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1763"
+        },
+        {
+          "id": "access.request-landing",
+          "name": "A visitor with no invite sees the public landing page and submits Request access; no route creates an account",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1763"
+        },
+        {
+          "id": "access.closing-notice",
+          "name": "During the notice window every member sees the closing date, a withdraw action and the self-submit exit guide",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1763"
+        }
+      ]
+    },
+    {
+      "id": "118-admin-console-split",
+      "title": "Admin console as its own deployable",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "console.user-app-has-no-admin",
+          "name": "/admin on the user origin is not-found and the user build carries no admin module",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1764"
+        },
+        {
+          "id": "console.operator-origin",
+          "name": "An operator signs in at the console origin and each admin app completes a role-gated read and write",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1764"
+        }
+      ]
+    },
+    {
+      "id": "119-api-only-network-access",
+      "title": "Every network call through the FairWins API",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "api.rpc-through-api",
+          "name": "Reads and a signed send on each supported chain go only to the API's RPC endpoint; a member's old RPC override is gone",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1765"
+        },
+        {
+          "id": "api.third-parties-through-api",
+          "name": "Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "information",
+          "tests": [],
+          "issue": "#1765"
+        },
+        {
+          "id": "api.locked-policy",
+          "name": "A full session reaches no origin outside the app, the API and the two named exceptions",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1765"
+        }
+      ]
+    },
+    {
+      "id": "120-wallet-connections-protect-recovery",
+      "title": "Wallet connections under Protect and Recovery",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "wallets.signin-three-methods",
+          "name": "Sign-in offers passkey, hardware and Sigil only, and loads no WalletConnect code",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1766"
+        },
+        {
+          "id": "wallets.connect-and-verify",
+          "name": "A member connects a wallet under Protect, verifies it with a signed message and names it as a vault owner",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1766"
+        },
+        {
+          "id": "wallets.offchain-vault-approval",
+          "name": "Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1766"
+        },
+        {
+          "id": "wallets.open-owner-risk",
+          "name": "Loading a Safe with an outside owner screens each owner and raises the vault's risk score",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1766"
+        }
+      ]
+    },
+    {
+      "id": "121-identity-verification-hooks",
+      "title": "Identity verification hooks (KYB and KYC through the tenant's provider)",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "identity.kyc-hosted-flow",
+          "name": "An invited person completes the provider's hosted flow and the stored verdict holds no personal field",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1767"
+        },
+        {
+          "id": "identity.kyb-before-kyc",
+          "name": "A person from an organisation without a KYB pass cannot start KYC",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1767"
+        },
+        {
+          "id": "identity.credential-after-kyc",
+          "name": "A passkey account can be created only after a KYC pass and is bound to the subject reference",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "account-native",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1767"
+        },
+        {
+          "id": "identity.revocation",
+          "name": "A provider expiry or watchlist push refuses the next request from that subject",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1767"
+        }
+      ]
+    },
+    {
+      "id": "122-institutional-tenant-manifest",
+      "title": "Institutional tenant manifest",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "tenant.feature-off-absent",
+          "name": "A build with a feature off has none of its routes, nav entries or outside hosts",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1768"
+        }
+      ]
+    },
+    {
+      "id": "123-hosted-platform-docs",
+      "title": "Docs, blog and principles for the hosted platform",
+      "memberFacing": false,
+      "reason": "A documentation and constitution spec (README, docs site, blog, constitution amendment). It adds no member-facing flow and changes no app or contract code.",
       "flows": []
     }
   ]

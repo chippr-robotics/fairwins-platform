@@ -9,6 +9,16 @@ import { useIsMobile } from '../hooks/useMediaQuery'
 import { resolveLandingPath } from '../utils/landingViewPreference'
 import './Header.css'
 
+// The public landing page's sections (spec 117). Invite-only: the way into the
+// app from here is "Member sign in", never a sign-up or "Launch App".
+const LANDING_SECTIONS = [
+  ['custody', 'Custody'],
+  ['platform', 'Payments'],
+  ['controls', 'Controls'],
+  ['integrate', 'API'],
+  ['request-access', 'Request access'],
+]
+
 function Header({ hideWalletButton = false, appMode = false }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -87,23 +97,13 @@ function Header({ hideWalletButton = false, appMode = false }) {
             current view correctly. */}
         {!appMode && (
           <nav className="header-nav desktop-nav" aria-label="Main navigation">
-            <button onClick={() => scrollToSection('features')} className="nav-link nav-button">
-              Features
-            </button>
-            <button onClick={() => scrollToSection('how-it-works')} className="nav-link nav-button">
-              How It Works
-            </button>
-            <button onClick={() => scrollToSection('custody')} className="nav-link nav-button">
-              Custody
-            </button>
-            <button onClick={() => scrollToSection('use-cases')} className="nav-link nav-button">
-              Use Cases
-            </button>
-            <button
-              onClick={launchApp}
-              className="nav-link nav-button"
-            >
-              Launch App
+            {LANDING_SECTIONS.map(([id, label]) => (
+              <button key={id} onClick={() => scrollToSection(id)} className="nav-link nav-button">
+                {label}
+              </button>
+            ))}
+            <button onClick={launchApp} className="nav-link nav-button">
+              Member sign in
             </button>
           </nav>
         )}
@@ -147,18 +147,11 @@ function Header({ hideWalletButton = false, appMode = false }) {
           className={`mobile-nav ${isMenuOpen ? 'open' : ''}`}
           aria-label="Mobile navigation"
         >
-          <button onClick={() => scrollToSection('features')} className="mobile-nav-link">
-            Features
-          </button>
-          <button onClick={() => scrollToSection('how-it-works')} className="mobile-nav-link">
-            How It Works
-          </button>
-          <button onClick={() => scrollToSection('custody')} className="mobile-nav-link">
-            Custody
-          </button>
-          <button onClick={() => scrollToSection('use-cases')} className="mobile-nav-link">
-            Use Cases
-          </button>
+          {LANDING_SECTIONS.map(([id, label]) => (
+            <button key={id} onClick={() => scrollToSection(id)} className="mobile-nav-link">
+              {label}
+            </button>
+          ))}
           <button
             onClick={() => {
               launchApp()
@@ -166,7 +159,7 @@ function Header({ hideWalletButton = false, appMode = false }) {
             }}
             className="mobile-nav-link"
           >
-            Launch App
+            Member sign in
           </button>
         </nav>
       )}

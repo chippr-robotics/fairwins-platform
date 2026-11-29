@@ -7,7 +7,9 @@ description: >-
   (DEFAULT_ADMIN, GUARDIAN, FEE_ADMIN, LIQUIDITY_ADMIN, curator roles, admin
   handoffs), SanctionsGuard, MiniAppRegistry curation, or the client policy
   twin frontend/src/lib/custody (policyV2 matchPreview, vault creation),
-  lib/chains/writeRail.js, and estate reads that feed a screening verdict.
+  lib/chains/writeRail.js, the admin console's act-as-Safe path
+  (frontend/src/lib/admin, components/admin/adminActing: owner checks, Safe
+  proposal nonces, who signs), and estate reads that feed a screening verdict.
   A guard becoming upgradeable is a stop, not a refactor. Does not deploy
   and never handles key material.
 tools: Read, Grep, Glob, Edit, Bash

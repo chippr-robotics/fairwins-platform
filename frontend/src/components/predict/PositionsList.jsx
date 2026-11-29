@@ -1,16 +1,32 @@
 /**
  * PositionsList (spec 057 US2) — the connected wallet's Polymarket positions, each closable via a
- * SELL order through TradeConfirm (same builder-code path, honest fees). A position with no live bid
+ * SELL order through TradeConfirm (same builder-code path, honest fees) — or, when the panel passes `onSell`
+ * (a gateway with live readings), through the amount-first ticket in sell mode. A position with no live bid
  * shows an explicit "no bid" state rather than a Sell affordance that would fail (illiquid edge case).
+ *
+ * The list refreshes ON ITS OWN (usePredictPositions polls while the tab is visible; the panel also bumps
+ * `refreshSignal` when an order of the member's changes state) — there is no Refresh button. A background
+ * refresh that fails keeps the last good list and says it could not be refreshed; it never empties it.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePredictPositions } from '../../hooks/usePredictPortfolio'
 import TradeConfirm from './TradeConfirm'
+import { formatPriceCents } from '../../lib/predict/format'
 import './PositionsList.css'
 
-export default function PositionsList() {
-  const { status, positions, refresh } = usePredictPositions()
+export default function PositionsList({ onSell, refreshSignal = 0 } = {}) {
+  const { status, positions, refresh, stale } = usePredictPositions()
   const [selling, setSelling] = useState(null) // { market, outcome }
+
+  // The panel bumps `refreshSignal` when the amount-first ticket it opened for a position closes, so the list
+  // reflects what was sold — the same refresh the fixed-price confirm triggers on close.
+  const lastSignal = useRef(refreshSignal)
+  useEffect(() => {
+    if (lastSignal.current !== refreshSignal) {
+      lastSignal.current = refreshSignal
+      refresh()
+    }
+  }, [refreshSignal, refresh])
 
   // Hidden entirely when unsupported/disconnected — the parent panel handles those states.
   if (status === 'unsupported' || status === 'disconnected') return null
@@ -19,12 +35,13 @@ export default function PositionsList() {
     <section className="predict-positions" aria-label="Your positions">
       <div className="predict-positions-header">
         <h4>Your positions</h4>
-        {(status === 'ready' || status === 'empty') && (
-          <button type="button" className="predict-positions-refresh" onClick={refresh}>
-            Refresh
-          </button>
-        )}
       </div>
+      {stale && (
+        <p className="predict-positions-status" role="status">
+          Couldn&apos;t refresh your positions just now. This is the last list we read; it updates itself when the
+          connection returns.
+        </p>
+      )}
 
       {status === 'loading' ? (
         <p className="predict-positions-status" role="status">
@@ -45,17 +62,19 @@ export default function PositionsList() {
                 <span className="predict-position-outcome">{p.outcome || 'Outcome'}</span>
                 <span className="predict-position-size">{p.size} shares</span>
                 <span className="predict-position-value">
-                  {hasBid ? `bid ${p.bestBid.amount} USDC` : 'no bid'}
+                  {hasBid ? `bid ${formatPriceCents(p.bestBid.amount, 'down')}` : 'no bid'}
                 </span>
                 <button
                   type="button"
                   className="predict-position-sell"
                   disabled={!hasBid}
                   onClick={() =>
-                    setSelling({
-                      market: { question: `${p.outcome || 'Outcome'} position`, polymarketUrl: 'https://polymarket.com' },
-                      outcome: { name: p.outcome || 'Outcome', tokenId: p.tokenId, price: p.bestBid.amount },
-                    })
+                    onSell
+                      ? onSell(p)
+                      : setSelling({
+                          market: { question: `${p.outcome || 'Outcome'} position`, polymarketUrl: 'https://polymarket.com' },
+                          outcome: { name: p.outcome || 'Outcome', tokenId: p.tokenId, price: p.bestBid.amount },
+                        })
                   }
                 >
                   Sell
