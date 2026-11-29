@@ -15,8 +15,8 @@ as the contract merge gate) and the Spec Kit / ops skills in `.claude/skills/`.
 |-------|------|-------|--------|---------|
 | `keel` | Value-bearing contracts: wagers, pools, staking, liquidity, bridge, clearpath, tokens, naming, FeeRouter mechanics, MembershipManager fund paths, `upgradeable/`. Default owner of any unclaimed `contracts/` path | opus | yes (+Write) | **Before** the edit |
 | `augur` | Oracle adapters + resolution paths (`autoResolveFrom*`, draws, open challenges), oracle subgraph handlers, pending-resolution UI logic | opus | yes (+Write) | **Before** the edit |
-| `custos` | Custody guards, SafeProposalHub, all role/authority wiring, SanctionsGuard, MiniAppRegistry curation, `lib/custody`, `lib/screening` (incl. estate reads feeding a verdict), `lib/chains/writeRail.js`, admin gate matrix | opus | yes | **Before** the edit |
-| `latch` | ERC-4337 account + paymaster contract, `contracts/privacy`, passkeys/account lookup, hardware signers + Sigil bridge, recovery, backup, app-lock, verify | opus | yes | **Before** the edit |
+| `custos` | Custody guards, SafeProposalHub, all role/authority wiring, SanctionsGuard, MiniAppRegistry curation, `lib/custody`, `lib/screening` (incl. estate reads feeding a verdict), `lib/chains/writeRail.js`, admin gate matrix, the admin console's act-as-Safe path (`lib/admin`, `components/admin/adminActing`) | opus | yes | **Before** the edit |
+| `latch` | ERC-4337 account + paymaster contract, `contracts/privacy`, passkeys/account lookup, hardware signers + Sigil bridge (incl. device sessions the admin console holds), recovery, backup, app-lock, verify | opus | yes | **Before** the edit |
 | `relay` | `services/relay-gateway`, oz-relayer, alto-bundler, mcp-server; `packages/intent-types`, `assistant-contract`, `abi`; subgraph (except resolution mappings → `augur`) | sonnet | yes | On the change |
 | `teller` | FeeRouter rates/caps, fee disclosure, membership pricing, third-party revenue config, FinOps catalogue/exporter/dashboards | sonnet | yes | On the change |
 | `mark` | Tenants, deployments, deploy scripts, sync artifacts, infra/, secrets registry, CI workflows, native shells, lockfile | sonnet | yes | On the change |
@@ -40,6 +40,9 @@ but the value-bearing specialist or a gate stands behind it.
 - **Value moves on-chain** (escrow, payout, refund, fee charge) → `keel`. If
   *who won / when final* is in question → `augur` too. If *who may* → `custos`.
 - **A key, account, signer or secret is involved** → `latch`.
+- **The admin console decides who acts or signs** (acting account, Safe proposals, owner
+  checks, nonce allocation: `lib/admin/`, `components/admin/adminActing/`) → `custos`
+  **before** the edit; a hardware device session it holds → `latch`; the screens → `glass`.
 - **Gasless, intents, gateway, MCP, subgraph** → `relay`, with three carve-outs:
   a subgraph mapping that says a wager resolved → `augur`; an MCP tool or
   gateway route that asks the member for a signature → `latch`; anything that
