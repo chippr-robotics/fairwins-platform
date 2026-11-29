@@ -54,43 +54,33 @@ describe('Onboarding', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // ONB-02: Launch app from landing page
+  // ONB-02: Member sign in from landing page
   // ---------------------------------------------------------------------------
   // Same escape hatch as ONB-01, for the same reason.
-  it('[ONB-02] Launch app from landing page', () => {
+  it('[ONB-02] Member sign in from landing page', () => {
     cy.visit('/?stay=1')
     cy.get('body', { timeout: 10000 }).should('be.visible')
 
     /*
-     * The LANDING PAGE's own hero CTA (`.hero-cta-primary`), not the first "Launch App" in the
-     * document. There are three: two in Header.jsx (the desktop nav bar and the mobile menu) and
-     * this one. A `.first()` over the whole page picked the header's, which is display:none at
-     * phone width — so the test failed on "not visible" at 390px while passing at 1280px, for a
-     * reason that had nothing to do with what it is testing.
+     * The platform is invite-only (spec 117), so the landing page has no sign-up and no
+     * "Launch App": its primary action is "Request access", and members who already hold an
+     * invitation use the hero's "Member sign in" link. That link is the landing page's way into
+     * the app, so it is what this test follows.
      *
-     * The hero button is the landing page's primary call to action and renders at both widths,
-     * which is what makes it the right target for a test about the landing page.
-     *
-     * Scoped to `#hero` because `.hero-cta-primary` is used twice — once here and once by the
-     * closing CTA near the foot of the page (`.hero-cta-primary.cta-large`). Both run the same
-     * handler, so either would exercise the flow, but an unscoped selector matches two elements
-     * and cy.click() refuses that outright.
+     * Scoped to `#hero` because Header.jsx renders its own app links (desktop bar and mobile
+     * menu, one of them display:none at each width); an unscoped match picked a hidden one at
+     * 390px and failed for a reason unrelated to the landing page.
      */
-    cy.get('#hero .hero-cta-primary', { timeout: 10000 })
+    cy.get('#hero .landing-signin', { timeout: 10000 })
       .should('be.visible')
-      .and('contain.text', 'Launch App')
+      .and('contain.text', 'Member sign in')
       .click()
 
     /*
-     * Launch App lands on whichever surface `landingViewPreference` resolves, and there are
+     * Sign in lands on whichever surface `landingViewPreference` resolves, and there are
      * exactly two: HOME_ITEM.to ('/app') and PORTFOLIO_PATH ('/wallet?tab=account&view=portfolio'),
      * chosen by device width (mobile -> Home, larger -> Portfolio) unless Preferences overrides it.
-     *
-     * This spec runs at BOTH viewport profiles, so it has to accept either — but accepting either
-     * is not the same as accepting anything. The old expectation, /(app|main|fairwins)/, was stale
-     * (the destination moved to the unified account view) and also loose enough that '/main' and
-     * '/fairwins' would have satisfied it despite neither being reachable from this button.
-     * Matching the two real constants fails if the button goes somewhere else, or nowhere.
+     * This spec runs at BOTH viewport profiles, so it accepts either, and nothing else.
      */
     cy.url({ timeout: 10000 })
       .should('match', /(\/app$|\/wallet\?tab=account&view=portfolio$)/)

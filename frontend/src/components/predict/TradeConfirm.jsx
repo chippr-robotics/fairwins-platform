@@ -8,10 +8,11 @@
  * SellConfirm.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatUnits } from '../../lib/evm/units'
 import { usePredictTrade } from '../../hooks/usePredictTrade'
-import { bpsToPct } from '../../lib/predict/builderFee'
+import { feeDisclosureText, firstTradeText, WRONG_NETWORK_TEXT } from '../../lib/predict/disclosures'
 import { polymarketMarketUrl } from '../../lib/predict/geoblock'
+import { unknownOutcomeText, orderSentText, usdc } from '../../lib/predict/ticketStatements'
+import { formatUsd, formatPriceCents } from '../../lib/predict/format'
 import './TradeConfirm.css'
 
 const POLYMARKET_URL = 'https://polymarket.com'
@@ -92,7 +93,7 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
           <>
             {trade.onWrongNetwork && (
               <p className="trade-confirm-warn" role="status">
-                You&apos;ll be asked to switch your wallet to Polygon before signing.
+                {WRONG_NETWORK_TEXT}
               </p>
             )}
 
@@ -110,7 +111,7 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
                   disabled={busy}
                 />
                 <span className="trade-confirm-price" aria-label="Price per share">
-                  @ {outcome?.price} USDC
+                  @ {formatPriceCents(outcome?.price, isBuy ? 'up' : 'down')}
                 </span>
               </span>
             </label>
@@ -119,7 +120,7 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
               <dl className="trade-confirm-breakdown">
                 <div>
                   <dt>{isBuy ? 'Cost' : 'Proceeds'} before fees</dt>
-                  <dd>{formatUnits(quote.notionalUnits, 6)} USDC</dd>
+                  <dd>{usdc(formatUsd(quote.notionalUnits, isBuy ? 'up' : 'down'))}</dd>
                 </div>
                 {quote.feeLines.map((f) => (
                   <div key={f.label} className={f.label.includes('builder') ? 'trade-confirm-builder-line' : undefined}>
@@ -129,14 +130,14 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
                     </dt>
                     <dd>
                       {isBuy ? '+' : '−'}
-                      {f.amount} {f.currency}
+                      {formatUsd(f.amount, 'up')} {f.currency}
                     </dd>
                   </div>
                 ))}
                 <div className="trade-confirm-total">
                   <dt>{isBuy ? 'Subtotal (incl. builder fee)' : 'You receive (before Polymarket fee)'}</dt>
                   <dd data-testid="trade-total">
-                    {formatUnits(isBuy ? quote.totalCostUnits : quote.netProceedsUnits, 6)} USDC
+                    {usdc(isBuy ? formatUsd(quote.totalCostUnits, 'up') : formatUsd(quote.netProceedsUnits, 'down'))}
                   </dd>
                 </div>
               </dl>
@@ -144,17 +145,10 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
 
             {/* Honest disclosure — the builder fee IS a cost (the divergence from Collect), and
                 Polymarket's own taker fee is separate and charged at execution (not fabricated here). */}
-            <p className="trade-confirm-fee-note">
-              FairWins charges a {bpsToPct(builderBps)} builder fee on this trade, included above.
-              Polymarket also charges its own taker fee, set by the market and applied at execution.
-            </p>
+            <p className="trade-confirm-fee-note">{feeDisclosureText(builderBps)}</p>
 
             {!trade.tradingEnabled && !busy && (
-              <p className="trade-confirm-fee-note">
-                {trade.signerKind === 'passkey'
-                  ? 'First trade only: you’ll confirm one transaction letting Polymarket’s exchange settle your trades (network fee applies unless sponsored), then sign once (no gas) to enable trading on this device.'
-                  : 'First trade only: you’ll sign once (no gas) to enable trading on this device, then confirm the order.'}
-              </p>
+              <p className="trade-confirm-fee-note">{firstTradeText(trade.signerKind)}</p>
             )}
 
             <div className="trade-confirm-actions">
@@ -165,7 +159,13 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
                 type="button"
                 className="trade-confirm-submit"
                 disabled={!canSign || busy}
-                onClick={() => trade.submit(params, { negRisk: Boolean(market?.negRisk) })}
+                onClick={() =>
+                  // Stated as a boolean or left out: an unstated flag is asked of the venue, never signed as false.
+                  trade.submit(params, {
+                    negRisk: typeof market?.negRisk === 'boolean' ? market.negRisk : undefined,
+                    label: `${isBuy ? 'Buy' : 'Sell'} ${outcome?.name} — ${market?.question ?? ''}`.trim(),
+                  })
+                }
               >
                 {trade.status === 'enabling'
                   ? 'Enabling…'
@@ -179,8 +179,18 @@ export default function TradeConfirm({ market, outcome, side = 'BUY', onClose })
 
         {trade.status === 'done' && (
           <p className="trade-confirm-done" role="status">
-            Order submitted. Your position will update once it fills.
+            {orderSentText(trade.result?.status)}
           </p>
+        )}
+
+        {trade.status === 'unknown' && (
+          <div className="trade-confirm-error" role="alert">
+            <p>{trade.reason}</p>
+            <p>{unknownOutcomeText(isBuy)}</p>
+            <a href={POLYMARKET_URL} target="_blank" rel="noopener noreferrer">
+              Check on Polymarket ↗
+            </a>
+          </div>
         )}
 
         {trade.status === 'error' && (

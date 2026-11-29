@@ -6,7 +6,8 @@ description: >-
   factory, MultiOwnable, ERC1271, FairWinsVerifyingPaymaster), contracts/privacy
   (KeyRegistry, BackupPointerRegistry), passkeys and account lookup
   (frontend/src/lib/passkey), hardware signers incl. Sigil
-  (frontend/src/lib/hardware, services/sigil-bridge), legacy recovery
+  (frontend/src/lib/hardware, services/sigil-bridge, and device sessions the
+  admin console holds), legacy recovery
   (lib/recovery), encrypted backup (lib/backup), app-lock (lib/applock), and
   message signing/verification (lib/verify). Keys are never printed, logged,
   synced in the clear, or committed.
