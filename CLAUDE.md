@@ -35,18 +35,22 @@ and two of its rules change what you do on step 2:
   regenerated `e2e-coverage-matrix.md` (`npm run e2e:matrix`; `check:e2e-matrix`
   fails a spec dir with no row) — label it `spec-reservation`, merge it, then plan.
   `npm run check:specs` (CI job *Spec Registry*) fails the second claimant.
-- **An issue's state is its ASSIGNEE, its linked PRs and whether it is closed** —
-  never a status label. There is no Projects v2 write tool (`issue_write` reaches
-  Type, Priority, Effort and the dates; Status lives on the project item), and this
-  repo deliberately does NOT paper over that with a mirrored `status:*` label: that
-  is a second copy of state GitHub already holds, and it reads as "in progress"
-  forever once an agent stops mid-task. Claim by **assigning yourself**, release it
-  by unassigning if you walk away, and close by putting **`Closes #N`** in the PR
-  body. GitHub itself honours closing keywords only on the DEFAULT branch (`main`)
-  and every feature PR here targets `staging`, so `close-linked-issues.yml` does it
-  on the staging merge instead — **read the issue back afterwards** to confirm it
-  actually closed. The project board moves itself — GitHub's built-in *item closed* /
-  *PR merged* workflows set Done — so never claim you moved a card.
+- **Work is claimed in the shared BACKLOG, not by an issue assignee** (amended 2026-11-29). All
+  engineering work lives in `backlog.yaml` on the `tracker` branch of the private
+  `chippr-robotics/chippr-tf-modules` repo — claims, status, priority and weekly sprint — driven by
+  the `fairwins-backlog` skill (`.claude/skills/fairwins-backlog/`). **Claim before you start**
+  (`backlog claim B-NNN --agent <who>`; exit 3 = someone else holds it, stop), keep the status
+  current, **heartbeat daily**, add the follow-ups you find, and release what you abandon. A claim
+  with no heartbeat in 24 h turns STALE in plain view — that expiry is what the rejected `status:*`
+  label lacked, so it is not a mirror: there is still NO status label, and nothing copies the
+  backlog onto issues or the board. GitHub issues stay the place for discussion, bug reports and
+  **`Closes #N`**: GitHub honours closing keywords only on `main`, so `close-linked-issues.yml`
+  closes on the `staging` merge — **read the issue back afterwards**. Never claim you moved a card.
+- **Work runs in weekly sprints** (`docs/developer-guide/sprint-cadence.md`): `fairwins-sprint-plan`
+  at the start, `fairwins-sprint-close` (the `conductor` agent) promotes `staging` → `main` at the
+  end, `fairwins-release-announcement` (`crier`, drafts only) and `fairwins-sprint-retro` follow.
+  Merging a promotion or release-record PR, tags, release dispatches and anything published are
+  one-way doors that wait for the user's explicit yes, whatever standing merge permission exists.
 
 Branch from `staging`, never from `main`. Delegated work gets a **sub-issue**, and a
 subagent's report is a claim — read the diff and run the gates before accepting it.
@@ -118,12 +122,13 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   in `ci-manager.yml`: it had none, so a PR that only reserved a number ran ZERO
   jobs — and with required checks in force `skipped` satisfies them, so the one PR
   type whose entire purpose is claiming a number was the one type the gate could
-  never see. **There is NO status mirror, on purpose.** An agent cannot
+  never see. **There is NO status mirror, on purpose** (and since 2026-11-29 the claim itself lives in the
+  heartbeated backlog, not the assignee — see the top of this file). An agent cannot
   write the project's Status field, and the fix is not a `status:*` label copied onto
   the board by a workflow — that was built for this feature and deliberately removed.
   A mirror is a second copy of state the repo already holds and it drifts the instant
   an agent stops mid-task, leaving the board confidently wrong. State is read from
-  the **assignee** (the claim — release it if you abandon the work), the **linked
+  the **backlog claim** (heartbeated — release it if you abandon the work), the **linked
   PRs**, and **open/closed**. Note the MCP server exposes no Projects v2 tool, but the
   GraphQL API does (`updateProjectV2ItemFieldValue`, `project` scope, **classic PAT or
   GitHub App token — never `GITHUB_TOKEN`**); we deliberately drive nothing with it,

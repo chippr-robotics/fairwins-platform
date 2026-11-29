@@ -17,6 +17,15 @@ written for one. Two things broke as a result, and this document is the fix for 
   window was working it. A second agent picking up the "next" issue had no way to know the first
   one had started ten minutes earlier.
 
+> **Amended 2026-11-29: the shared backlog owns claims, priority and sprint.** Work runs in weekly
+> sprints (`sprint-cadence.md`) and is coordinated through `backlog.yaml` on the `tracker` branch of the
+> private `chippr-robotics/chippr-tf-modules` repo — the model fukuii already runs. A claim there carries
+> a **heartbeat** and turns visibly **STALE** after 24 h, which is what the rejected `status:*` label
+> lacked: a stopped agent's claim expires in plain view instead of reading "in progress" forever.
+> GitHub issues remain the place for discussion, bug reports and `Closes #N`; a backlog item links its
+> issue and PR. Where this document still says "assignee", read "backlog claim". The CLI and rules:
+> `.claude/skills/fairwins-backlog/SKILL.md`.
+
 The protocol below is written for an agent to follow verbatim. Where a rule is enforced by a gate,
 the gate is named — the rules that are only prose are the ones that decay, so the load-bearing ones
 are not prose.
@@ -70,48 +79,45 @@ PAT. This repo does neither today, because the two rows below already answer it 
 credential. If the board's In Progress column is wanted badly enough to be worth a PAT, that is a
 deliberate decision to take, not a gap to fill quietly.
 
-Either way, **nothing in this repository asserts a status**, so status is still read from state
-GitHub tracks exactly once:
+Either way, **nothing in this repository asserts a board status.** Since the 2026-11-29 amendment,
+the state of WORK (who holds it, whether it started, its sprint) is read from the backlog — see
+§ Reading the state of work — and the state of an ISSUE from GitHub:
 
 | Question | Answered by | Why it cannot drift |
 |---|---|---|
-| Is anyone working this? | The **assignee** | One field, set by the agent that claimed it |
-| Has work started? | A **linked PR** (`Closes #N`) | GitHub links it; the PR exists or it does not |
-| Is it done? | The issue is **closed** | Closed from the PR body on merge; verified after |
-| What is it part of? | Its **parent / sub-issues** | Real hierarchy, not a naming convention |
-| Is it stuck? | The `blocked` label **plus a comment** | The one state nothing else records — see below |
+| Is anyone working this? | The **backlog claim** | Heartbeated; a claim nobody refreshes turns STALE in 24 h |
+| Has work started? | A **linked PR** (`Closes #N`) and the item's status | GitHub links the PR; the item is CAS-written |
+| Is it done? | The issue is **closed**; the item is `done` | Closed from the PR body on merge; verified after |
+| What is it part of? | Its **parent / sub-issues**, the item's `depends_on` | Real hierarchy, not a naming convention |
+| Is it stuck? | The item's `blocked` status **plus its note** | Lives with the claim it describes |
 
-`blocked` is the single exception, and it is not a mirror: an issue can be open, assigned and stuck,
-and GitHub has no other representation of that. It is only meaningful next to a comment naming the
-blocker, so **never apply it without one** — and remove it when the blocker clears.
-
-The board is a **view of that**, maintained by GitHub's own automations plus whatever a human moves.
-It is never authoritative here: if it disagrees with the issue, the issue is right. Do not report a
+The board is a **view**, maintained by GitHub's own automations plus whatever a human moves. It is
+never authoritative here: if it disagrees with the backlog or the issue, they are right. Do not report a
 status you did not put into one of the rows above, and never report having moved a card.
 
 ---
 
 ## The lifecycle
 
-### 1. Claim the issue before doing anything else
+### 1. Claim the backlog item before doing anything else
 
-Claiming is what stops two agents starting the same work, and **the assignee is the claim** — one
-field, no second copy. In one `issue_write` update:
+Claiming is what stops two agents starting the same work, and **the backlog claim is the claim**:
 
-- **assign yourself** (or the human operator, if you have no bot identity),
-- set **Type** if it is unset (`Feature`, `Bug` or `Task`),
-- set **Priority** and **Effort** if unset (see the sizing table below),
-- add `agent-coordinated`.
+```bash
+backlog claim B-012 --agent <specialist|main> --branch <branch>   # exits 3 if someone else holds it
+backlog status B-012 in-progress
+```
 
-Then comment once, saying what you are about to do and on which branch. That comment is how a human
-— or the next agent, after your context is gone — reconstructs where the work went.
+If the work has no item yet, `backlog add` it first (linking its issue with `--issue N`). If it
+started as an issue, the item links the issue; the issue's assignee is optional and is not the claim.
 
-**If the issue already has an assignee who is not you, stop.** Say so and pick something else.
-Overlapping work is more expensive than idle capacity.
+**If the item is claimed by someone else and the claim is live, stop.** Say so and pick something
+else. Overlapping work is more expensive than idle capacity. A STALE claim (no heartbeat in 24 h) may
+be taken over with `claim --force` — say so in a note.
 
-**And release the claim if you abandon it**: unassign yourself and say why in a comment. An
-assignee is only a useful signal while it is true, and an agent that walks away silently is exactly
-the drift that a status label would have made permanent.
+**Heartbeat** at least daily while you hold anything (`backlog heartbeat`), and **release the claim
+if you abandon it** (`backlog release B-012 --reason "..."`). A claim is only a useful signal while it
+is true.
 
 ### 2. Triage before planning
 
@@ -198,33 +204,21 @@ is claiming a number was the one type the number gate could never run on.
 `/speckit-analyze` (optional) → `/speckit-implement`. Every `plan.md` opens with the constitution
 check; read `.specify/memory/constitution.md` before planning, not after.
 
-### 6. Sub-issues are how work is delegated and tracked
+### 6. Backlog items are how work is delegated and tracked
 
-A task worked by a subagent gets a sub-issue. Not a checkbox in a comment — a sub-issue, because
-that is the only representation the project board, the parent issue and the next agent can all see.
-
-Create them with `issue_write` and `parent_issue_number` (one call, created and linked), or link an
-existing issue with `sub_issue_write`. Each sub-issue gets, at creation:
-
-- a **Type** (almost always `Task`),
-- a **Priority** — inherit the parent's unless the sub-task is genuinely on a different critical path,
-- an **Effort** and its `size:*` label,
-- **no assignee** — unassigned *is* "available".
-
-Then, for each one:
+A task handed to a subagent is a backlog item the main session claims **for** it
+(`backlog claim B-0NN --agent keel`). Not a checkbox in a comment — an item, because that is the one
+record every host and the next agent can see and lock. Open a **sub-issue** as well only when the work
+needs a discussion thread; link it from the item.
 
 | Moment | What you do |
 |---|---|
-| You hand the task to a subagent | **Assign it** (to yourself if the subagent has no identity) |
+| You hand the task to a subagent | `backlog claim <id> --agent <name>` |
 | The subagent reports back | Nothing yet — **you have not reviewed it** |
-| You reviewed and accepted it | Open the PR with `Closes #<sub-issue>` in its body |
-| The PR merges | `close-linked-issues.yml` closes it — **read it back and confirm** |
-| The subagent is stuck outside the task | `blocked` **+ a comment naming the blocker** |
-| You abandon the task | **Unassign**, remove `blocked`, say why |
-
-Every row is either a field with one copy or a link GitHub maintains. There is nothing here to
-update "at the end", because there is nothing here that can be stale while the underlying fact has
-moved on — which is precisely why a `status:*` label is not in this table.
+| You reviewed and accepted it | Open the PR (`Backlog: B-0NN` in the body, `Closes #N` if an issue exists); `backlog status <id> review --pr N` |
+| The PR merges | `backlog done <id> --pr N`; if it closed an issue, **read the issue back** |
+| The subagent is stuck outside the task | `backlog status <id> blocked --note "<the blocker>"` |
+| You abandon the task | `backlog release <id> --reason "..."` |
 
 ### 7. Review subagent work before accepting it
 
@@ -392,40 +386,37 @@ issue still has to write them onto the **fields**, which is what the board reads
 
 ---
 
-## Reading an issue's state
-
-There is no status field to read, so read the four facts that are actually recorded:
+## Reading the state of work
 
 | You want to know | Look at |
 |---|---|
-| Is someone on it? | **Assignee.** Empty means available. |
-| Has work started? | **Linked PRs**, shown on the issue by GitHub itself. |
-| Is it finished? | **Open or closed.** Closed by a merged PR means done and merged. |
-| Is it stuck? | The **`blocked`** label, and the comment beside it saying why. |
+| Is someone on it? | The item's **claim** (`backlog show`). STALE means its holder stopped heartbeating. |
+| Has work started? | Status `in-progress`, and the claim's branch. |
+| Is it in review? | Status `review` and its linked PR. |
+| Is it finished? | Status `done` with the merged PR — and the linked issue closed. |
+| Is it stuck? | Status `blocked`, and the note saying why. |
+| Is it this week's? | The item's `sprint` (`backlog list --sprint current`). |
 
-Each of those has exactly one copy, and three of the four are maintained by GitHub rather than by an
-agent remembering to. That is the entire point: a state an agent has to *remember to update* is a
-state that is wrong as soon as the agent stops.
-
-Where an issue sits on the project board follows from those facts — GitHub's built-in workflows move
-it on close, merge and reopen — but the board is **not authoritative here**. If it disagrees with
-the issue, the issue is right.
+The project board is a view GitHub maintains from issue and PR events; it is **not authoritative** for
+claims or sprint commitment — the backlog is.
 
 ---
 
 ## Rules that hold regardless
 
-- **One agent per issue.** The assignee is the claim. Respect it, and release it if you walk away.
+- **One holder per backlog item.** The backlog claim is the claim. Respect it, heartbeat it, and
+  release it if you walk away.
 - **One number per spec, claimed by a merge.** Not by a branch, not by a draft PR.
 - **Branch from `staging`.** Only promotions and declared hotfixes touch `main`.
 - **`Closes #N` closes the issue — via a workflow, not GitHub.** GitHub ignores closing keywords
   outside the default branch, so `close-linked-issues.yml` does it on the `staging` merge. Read the
   issue back afterwards: an automation you never verify is a second thing that can be quietly
   wrong.
-- **Never introduce a second copy of a state GitHub already keeps.** It will drift, and a drifted
-  record is worse than no record — it is read with the same confidence as a true one.
+- **One store per fact.** Claims, priority and sprint live in the backlog; discussion, `Closes #N`
+  and the issue's open/closed live on GitHub. Never mirror either into the other (no `status:*`
+  labels, no claim text in issue bodies) — a drifted copy is read with the same confidence as a true one.
 - **A subagent's report is a claim.** Review the diff and run the gates before accepting.
-- **Never close a sub-issue for work you have not seen merged.**
+- **Never mark an item `done` (or close an issue) for work you have not seen merged.**
 - **Say what you did not do.** A closed issue with unfinished scope and no follow-up is the one
   outcome that costs more than not starting.
 
