@@ -3902,6 +3902,68 @@
       "memberFacing": false,
       "reason": "A documentation and constitution spec (README, docs site, blog, constitution amendment). It adds no member-facing flow and changes no app or contract code.",
       "flows": []
+    },
+    {
+      "id": "124-fairwins-pro",
+      "title": "FairWins Pro, the self-custody edition on your own node",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "pro.pair-node",
+          "name": "Pairing with a node shows its network and labels balances as read from it",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1778"
+        },
+        {
+          "id": "pro.fallback-source-label",
+          "name": "With the node unavailable, balances come from the fallback and the source and reason are shown",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1778"
+        },
+        {
+          "id": "pro.send-names-broadcast",
+          "name": "A send names where the transaction was broadcast, and never claims the node sent a wallet's own broadcast",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1778"
+        },
+        {
+          "id": "pro.history-needs-node",
+          "name": "Without the node's index, activity says history needs the node and never shows an empty list as complete",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "information",
+          "tests": [],
+          "issue": "#1778"
+        },
+        {
+          "id": "pro.miniapp-no-gateway",
+          "name": "A registry package runs in Pro and cannot reach the node gateway or the session token",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1778"
+        }
+      ]
     }
   ]
 }

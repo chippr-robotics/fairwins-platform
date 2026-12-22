@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 126 |
-| With a member-facing flow | 100 |
-| Member-facing flows | 243 |
+| Spec directories | 127 |
+| With a member-facing flow | 101 |
+| Member-facing flows | 248 |
 | 🟢 covered | 201 |
 | 🟡 partial | 5 |
-| 🔴 absent | 28 |
+| 🔴 absent | 33 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-95 flows — 🟢 72 · 🟡 5 · 🔴 10 · ⚪ 8 · covered-but-not-proven 0
+96 flows — 🟢 72 · 🟡 5 · 🔴 11 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -377,9 +377,15 @@ establish the outcome. They are listed in full at the end of this document.
 | `wallets.offchain-vault-approval` | Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
 | `wallets.open-owner-risk` | Loading a Safe with an outside owner screens each owner and raises the vault's risk score | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
 
+### `124-fairwins-pro` — FairWins Pro, the self-custody edition on your own node
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `pro.send-names-broadcast` | A send names where the transaction was broadcast, and never claims the node sent a wallet's own broadcast | 🔴 absent | none | — (proposed: on-chain) | #1778 |  |
+
 ## Disclosure — a member consents to a cost
 
-23 flows — 🟢 20 · 🟡 0 · 🔴 2 · ⚪ 1 · covered-but-not-proven 0
+24 flows — 🟢 20 · 🟡 0 · 🔴 3 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -479,9 +485,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `api.locked-policy` | A full session reaches no origin outside the app, the API and the two named exceptions | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
 
+### `124-fairwins-pro` — FairWins Pro, the self-custody edition on your own node
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `pro.fallback-source-label` | With the node unavailable, balances come from the fallback and the source and reason are shown | 🔴 absent | none | — (proposed: no-chain) | #1778 |  |
+
 ## Access — gating, identity and permission
 
-62 flows — 🟢 49 · 🟡 0 · 🔴 13 · ⚪ 0 · covered-but-not-proven 1
+64 flows — 🟢 49 · 🟡 0 · 🔴 15 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -705,9 +717,16 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `tenant.feature-off-absent` | A build with a feature off has none of its routes, nav entries or outside hosts | 🔴 absent | none | — (proposed: no-chain) | #1768 |  |
 
+### `124-fairwins-pro` — FairWins Pro, the self-custody edition on your own node
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `pro.pair-node` | Pairing with a node shows its network and labels balances as read from it | 🔴 absent | none | — (proposed: no-chain) | #1778 |  |
+| `pro.miniapp-no-gateway` | A registry package runs in Pro and cannot reach the node gateway or the session token | 🔴 absent | none | — (proposed: no-chain) | #1778 |  |
+
 ## Information — read-only surfaces
 
-59 flows — 🟢 57 · 🟡 0 · 🔴 2 · ⚪ 0 · covered-but-not-proven 12
+60 flows — 🟢 57 · 🟡 0 · 🔴 3 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -967,6 +986,12 @@ establish the outcome. They are listed in full at the end of this document.
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
 | `api.third-parties-through-api` | Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
+
+### `124-fairwins-pro` — FairWins Pro, the self-custody edition on your own node
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `pro.history-needs-node` | Without the node's index, activity says history needs the node and never shows an empty list as complete | 🔴 absent | none | — (proposed: no-chain) | #1778 |  |
 
 ## No member consequence
 
