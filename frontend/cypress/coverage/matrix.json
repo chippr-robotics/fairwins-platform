@@ -4015,6 +4015,46 @@
           "issue": "#1785"
         }
       ]
+    },
+    {
+      "id": "126-retired-key-verdicts-and-frame-reads",
+      "title": "Retired-key verdicts and frame-transaction reads",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "retired-key.verify-wording",
+          "name": "Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1786"
+        },
+        {
+          "id": "retired-key.verify-onchain",
+          "name": "Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1786"
+        },
+        {
+          "id": "frame-reads.partial-result",
+          "name": "A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "information",
+          "tests": [],
+          "issue": "#1786"
+        }
+      ]
     }
   ]
 }
