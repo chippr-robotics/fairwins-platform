@@ -184,6 +184,15 @@ export const NAV_DESTINATIONS = [
     keywords: ['perps', 'perpetuals', 'futures', 'leverage', 'funding rate', 'open interest', 'gains network', 'gmx', 'hyperliquid', 'long', 'short'],
   },
 
+  {
+    id: 'trade-hashprice',
+    navId: 'trade',
+    label: 'Hashprice',
+    summary: 'Swap on the Ethereum Classic hashprice: hedge or take mining revenue.',
+    path: '/wallet?tab=trade&view=hashprice',
+    keywords: ['hashprice', 'hashrate', 'hash perp', 'hashperp', 'mining', 'miner', 'hedge', 'difficulty', 'etc', 'etc classic', 'ethereum classic', 'swap', 'perpetual'],
+  },
+
   // ─── Finance ▸ Transfer (spec 067 / 073) ──────────────────────────────────────────────────
   {
     id: 'transfer-send',

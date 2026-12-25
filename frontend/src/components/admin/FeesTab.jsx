@@ -56,6 +56,11 @@ const KNOWN_SERVICES = {
     label: 'Perps — Hyperliquid builder fee',
     surface: 'Perps link-outs (Trade)',
   },
+  // spec 124 — read by each member's HashPerpAccount, charged in the chain's NATIVE coin.
+  [serviceId('hashperp.open')]: {
+    label: 'Hashprice — open fee (native coin)',
+    surface: 'Hashprice positions (Trade)',
+  },
 }
 
 const KIND_NAMES = { 1: 'Charged on-chain (wrapper)', 2: 'Read by the gateway (config-only)' }

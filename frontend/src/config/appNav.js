@@ -105,6 +105,8 @@ export const WAGERS_PATH = `/wallet?tab=${WAGERS_VIEW.tab}&view=${WAGERS_VIEW.vi
  * the redirect and the Trade section cannot drift into disagreeing about the URL.
  */
 export const TRADE_WRAP_PATH = '/wallet?tab=trade&view=wrap'
+/** Spec 124 — the Hashprice view inside Trade. */
+export const TRADE_HASHPRICE_PATH = '/wallet?tab=trade&view=hashprice'
 
 import { isFeatureEnabled } from './tenant'
 
