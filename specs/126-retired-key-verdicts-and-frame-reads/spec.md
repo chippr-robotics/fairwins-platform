@@ -4,8 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Reserved. Spec skeleton only; `/speckit-plan` and `/speckit-tasks` follow in the feature
-PR.
+**Status**: Planned. See [plan.md](plan.md) and [tasks.md](tasks.md).
 
 **Input**: "We need to begin the work of preparing FairWins for frame transactions and post-quantum
 signatures." This is the second of two specs from that work. The first is
