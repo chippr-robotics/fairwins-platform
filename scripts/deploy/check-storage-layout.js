@@ -58,6 +58,7 @@ const UPGRADEABLE_CONTRACTS = [
   { name: "BridgeRouter", deploymentsKey: "bridgeRouter" }, // spec 067 — cross-chain bridge control surface + fee router
   { name: "LiquidityRouter", deploymentsKey: "liquidityRouter" }, // spec 067 — liquidity-supply control surface + fee router
   { name: "MiniAppRegistry", deploymentsKey: "miniAppRegistry" }, // spec 073 — mini-app catalog + curation authority
+  { name: "HashPerpAccountFactory", deploymentsKey: "hashPerpAccountFactory" }, // spec 124 — HashPerp trading-account factory (the accounts it creates are immutable clones)
 ];
 
 /**
