@@ -79,7 +79,10 @@ export function buildActiveAccountSafeTx(
 }
 
 /**
- * @param {{to?:string,value?:bigint,data?:string,operation?:number,batch?:Array}} payload
+ * @param {{to?:string,value?:bigint,data?:string,operation?:number,batch?:Array,gas?:bigint}} payload
+ *   `gas` (spec 124) is a caller-named gas limit for the SINGLE-signer, single-call branch only.
+ *   It is ignored for a batch (one limit is ambiguous across legs) and for a vault (the limit
+ *   belongs to whoever executes the proposal, and `safeTxGas` is part of the Safe hash).
  * @param {object} ctx — { mode:'personal'|'vault', signer, ... vault fields when mode==='vault' }
  * @returns {Promise<{kind:'sent',txHash:string}|{kind:'proposed',safeTxHash:string}>}
  */
@@ -136,6 +139,8 @@ export async function submitAsActiveAccount(payload, ctx) {
     to: payload.to,
     value: payload.value ?? 0n,
     data: payload.data ?? '0x',
+    // Spec 124 — a caller whose node estimate is unreliable names its own limit; absent otherwise.
+    ...(payload.gas ? { gasLimit: payload.gas } : {}),
   })
   return { kind: 'sent', txHash: sent.hash ?? sent }
 }

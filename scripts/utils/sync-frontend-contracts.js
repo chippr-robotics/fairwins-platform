@@ -240,6 +240,7 @@ function syncTenant({ repoRoot, tenant, network, chainId, deploymentFileArg }) {
     'safePolicyGuard', 'safePolicyGuardV2', 'policyGuardSetup', 'entryPoint',
     'accountFactory', 'p256Verifier', 'polymarketAdapter', 'chainlinkDataFeedAdapter',
     'chainlinkFunctionsAdapter', 'umaAdapter',
+    'hashPerp', 'hashPerpAccountFactory', 'hashPerpAccountFactoryImpl', 'hashPerpAccountImpl',
   ]
   for (const key of keys) {
     if (deployed[key]) record[key] = deployed[key]
@@ -328,6 +329,13 @@ function main() {
         bridgeRouter: deployed.bridgeRouter, // spec 067 — cross-chain bridge control surface + fee router (only where deployed)
         liquidityRouter: deployed.liquidityRouter, // spec 067 — liquidity-supply control surface + fee router (only where deployed)
         miniAppRegistry: deployed.miniAppRegistry, // spec 073 — mini-app catalog + curation authority (only where deployed)
+        // spec 124 — HashPerp. `hashPerp` is the bare market (deployed from chippr-robotics/hash_perp,
+        // recorded here); the other three are the FairWins trading-account factory, its
+        // implementation and the immutable account template. Only where deployed.
+        hashPerp: deployed.hashPerp,
+        hashPerpAccountFactory: deployed.hashPerpAccountFactory,
+        hashPerpAccountFactoryImpl: deployed.hashPerpAccountFactoryImpl,
+        hashPerpAccountImpl: deployed.hashPerpAccountImpl,
         safeProposalHub: deployed.safeProposalHub, // spec 043 — Safe custody proposal broadcaster (only where deployed)
         safePolicyGuard: deployed.safePolicyGuard, // spec 049 — multisig policy engine guard (only where deployed)
         // spec 068 — ordered policy engine. Deployed ALONGSIDE v1, never replacing it: vaults adopt

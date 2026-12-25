@@ -215,6 +215,39 @@ const CATALOG = {
     args: () => [],
   },
 
+  // --- HashPerp trading accounts (spec 124) ---------------------------------------------
+  hashPerp: {
+    kind: "external",
+    label: "HashPerp v0.4.0 (the bare ETC hashprice swap)",
+    reason:
+      "deployed from chippr-robotics/hash_perp (solc 0.8.28, shanghai) and not compiled by this repo, so it " +
+      "cannot be verified from here: source verification is that repo's own step (its docs/deployment.md) " +
+      "and is NOT asserted by this record. FairWins records the address, which " +
+      "deployments/hashperp-create2.json re-derives",
+  },
+  hashPerpAccountFactory: {
+    kind: "proxy",
+    label: "HashPerpAccountFactory",
+    implKey: "hashPerpAccountFactoryImpl",
+  },
+  hashPerpAccountFactoryImpl: {
+    kind: "impl",
+    label: "HashPerpAccountFactory (implementation)",
+    fqn: "contracts/hashperp/HashPerpAccountFactory.sol:HashPerpAccountFactory",
+    proxyKey: "hashPerpAccountFactory",
+    args: () => [],
+  },
+  hashPerpAccountImpl: {
+    kind: "template",
+    label: "HashPerpAccount (ERC-1167 clone template)",
+    fqn: "contracts/hashperp/HashPerpAccount.sol:HashPerpAccount",
+    // constructor(hashPerp): the market is an immutable in the template's code, so every clone
+    // trades the one market and none can be repointed. Without the recorded market there is no
+    // constructor argument to reconstruct.
+    args: (ctx) => (isAddr(ctx.c.hashPerp) ? [ctx.c.hashPerp] : null),
+    argsNote: "contracts.hashPerp is missing, and it is the template's only constructor argument.",
+  },
+
   // --- Tokens (spec 028) ---------------------------------------------------------------
   tokenFactory: { kind: "proxy", label: "TokenFactory", implKey: "tokenFactoryImpl" },
   tokenFactoryImpl: {

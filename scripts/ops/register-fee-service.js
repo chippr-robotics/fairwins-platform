@@ -63,6 +63,10 @@ const CATALOG = [
   ...LAUNCH_FEE_SERVICES,
   { label: "bridge.transfer", capBps: 250, kind: ServiceKind.ConfigOnly }, // spec 067 — bridge submit
   { label: "liquidity.deposit", capBps: 250, kind: ServiceKind.ConfigOnly }, // spec 067 — Uniswap supply
+  // spec 124 — the fee on a HashPerp request to open, in the chain's native coin. ConfigOnly: the
+  // member's own trading account reads the rate through its factory and takes the fee itself.
+  // Duplicated from scripts/deploy/deploy-hashperp-accounts.js for the reason given above.
+  { label: "hashperp.open", capBps: 250, kind: ServiceKind.ConfigOnly },
 ];
 
 const KIND_LABELS = { 0: "Unregistered", 1: "Wrapped", 2: "ConfigOnly" };

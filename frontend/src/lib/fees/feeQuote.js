@@ -63,6 +63,11 @@ export const FEE_SERVICES = {
   // Hyperliquid's own 10 bps perps limit. ConfigOnly: Hyperliquid charges it per order; FairWins
   // surfaces only READ it for disclosure. Gains/GMX referral shares are venue-paid (no service).
   PERPS_HL_BUILDER: keccakId('perps.hyperliquid.builder'),
+  // HashPerp (spec 124): the fee on a request to open, in basis points of the position's
+  // notional, paid in the chain's native coin. ConfigOnly: the member's own trading account
+  // reads this rate through its factory and takes the fee itself, under a 250 bps cap that is
+  // in the account's code. Ships at 0. Closing, margin and withdrawal carry no platform fee.
+  HASHPERP_OPEN: keccakId('hashperp.open'),
 }
 
 const BPS_DENOMINATOR = 10_000n

@@ -3902,6 +3902,68 @@
       "memberFacing": false,
       "reason": "A documentation and constitution spec (README, docs site, blog, constitution amendment). It adds no member-facing flow and changes no app or contract code.",
       "flows": []
+    },
+    {
+      "id": "124-hashprice-perp",
+      "title": "HashPerp \u2014 the ETC hashprice swap in Trade, behind a fee wrapper",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "hashperp.market-read",
+          "name": "Trade \u25b8 Hashprice renders index, mark, funding and open interest from the market's own chain; an unreadable market is stated and shows no zero",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "information",
+          "tests": [],
+          "issue": "#1781"
+        },
+        {
+          "id": "hashperp.fee-disclosure",
+          "name": "The ticket shows notional, required margin, the price of a request and the platform fee before signature; a zero fee shows no fee line and an unreadable rate reads 'could not be confirmed'",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1781"
+        },
+        {
+          "id": "hashperp.request-open",
+          "name": "A member requests a position through their own trading account; the fee reaches the treasury and the position is listed as waiting out its notice",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1781"
+        },
+        {
+          "id": "hashperp.manage-close-withdraw",
+          "name": "A member adds margin, requests a close and withdraws their account balance to their wallet, with new positions paused",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1781"
+        },
+        {
+          "id": "hashperp.network-absent",
+          "name": "A network without the market or without the wrapper names what is missing and offers no control that would throw",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1781"
+        }
+      ]
     }
   ]
 }

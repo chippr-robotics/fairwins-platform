@@ -45,7 +45,7 @@ const VENDOR = 3600 // vendor APIs with hourly-or-worse granularity
 const DAILY_ISH = 6 * 3600 // BigQuery billing export: lags hours, is billable to query
 
 /**
- * The 8 FeeRouter services (spec 060). These are generated rather than hand-listed so that the id,
+ * The FeeRouter services (spec 060; `hashperp.open` is spec 124 and is the one NOT read). These are generated rather than hand-listed so that the id,
  * the label and the on-chain service id cannot drift apart — the gate cross-checks this set against
  * the contracts and against the frontend FEE_SERVICES table.
  *
@@ -60,9 +60,41 @@ const FEE_SERVICES = [
   { id: 'fee-bridge-transfer', serviceLabel: 'bridge.transfer', label: 'Bridge — transfer fee', chains: [POLYGON] },
   { id: 'fee-liquidity-deposit', serviceLabel: 'liquidity.deposit', label: 'Supply — liquidity deposit fee', chains: [POLYGON] },
   { id: 'fee-perps-hl-builder', serviceLabel: 'perps.hyperliquid.builder', label: 'Perps — Hyperliquid builder fee', chains: [POLYGON] },
+  // spec 124. REGISTERED, NOT READ — and the reason is structural, not a missing endpoint. Every
+  // service above is charged THROUGH the FeeRouter in USDC and announces itself with `FeeCharged`.
+  // This one is charged in the chain's NATIVE COIN by the member's own HashPerpAccount, straight to
+  // `feeRouter.treasury()`; the router is read for the rate and the payee and emits nothing. The
+  // `feeRouter` collector would scan for an event that cannot exist and report a confident 0.
+  // The record of what was taken is `HashPerpAccount.OpenRequested(…, fee, treasury)`, one event per
+  // member account, on chains (61/63) the exporter holds no provider for — and on Mordor the coin is
+  // a testnet coin with no value, which must never be summed into a revenue line.
+  {
+    id: 'fee-hashperp-open',
+    serviceLabel: 'hashperp.open',
+    label: 'Hashprice — open fee (native coin)',
+    planned:
+      'REGISTERED, NOT READ. The `hashperp.open` FeeRouter service (spec 124) prices the fee a member pays when ' +
+      'requesting a HashPerp position: floor(notional x bps), in the chain\'s native coin (METC on Mordor, ETC on ' +
+      'Ethereum Classic), sent by the member\'s own HashPerpAccount directly to the FeeRouter treasury. The rate is ' +
+      '0 bps at launch and the cap is 250. It is NOT a FeeRouter `FeeCharged` amount and NOT USDC, so no collector ' +
+      'here can read it: the facts live in each account\'s `OpenRequested` event. Shown as not-yet-read and excluded ' +
+      'from every total; promoting it means a native-coin collector over the factory\'s accounts on Ethereum Classic.',
+  },
 ]
 
-const feeSources = FEE_SERVICES.map(({ id, serviceLabel, label, chains }) => ({
+const feeSources = FEE_SERVICES.map(({ id, serviceLabel, label, chains, planned: plannedMeaning }) => plannedMeaning ? {
+  id,
+  kind: 'revenue',
+  status: 'planned',
+  label,
+  metric: null,
+  collector: 'none',
+  serviceLabel,
+  interval: DAILY_ISH,
+  credential: null,
+  docs: 'finops-operations.md#planned-sources',
+  meaning: plannedMeaning,
+} : ({
   id,
   kind: 'revenue',
   status: 'live',

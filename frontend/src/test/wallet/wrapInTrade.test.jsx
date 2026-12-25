@@ -25,6 +25,19 @@ vi.mock('../../config/perps', async (importOriginal) => {
   return { ...actual, perpsGatewayUrl: () => mockPerpsGateway.current }
 })
 
+const mockHashprice = vi.hoisted(() => ({ available: false, enabled: true }))
+vi.mock('../../config/hashPerp', () => ({ hashPerpAvailable: () => mockHashprice.available }))
+vi.mock('../../config/tenant', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    isFeatureEnabled: (id) => (id === 'hashperp' ? mockHashprice.enabled : actual.isFeatureEnabled(id)),
+  }
+})
+vi.mock('../../components/hashperp/HashPerpView', () => ({
+  default: () => <div data-testid="hashprice-view">hashprice</div>,
+}))
+
 vi.mock('../../components/fairwins/TradePanel', () => ({
   default: () => <div data-testid="trade-panel">swap form</div>,
 }))
@@ -68,6 +81,8 @@ function renderTrade(path = '/wallet?tab=trade') {
 
 beforeEach(() => {
   mockPerpsGateway.current = 'https://perps.example'
+  mockHashprice.available = false
+  mockHashprice.enabled = true
   mockWallet.current = { address: '0x4444444444444444444444444444444444444444', chainId: 137, isConnected: true }
 })
 
@@ -109,6 +124,31 @@ describe('Wrap is a view of the Trade section', () => {
     renderTrade('/wallet?tab=trade&view=perps')
     expect(screen.getByTestId('perps-view')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Perps' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+describe('the Hashprice view of the Trade section (spec 124)', () => {
+  const names = () => screen.getAllByRole('tab').map((t) => t.textContent)
+
+  it('adds its tab where the market exists and renders at ?view=hashprice', () => {
+    mockHashprice.available = true
+    renderTrade('/wallet?tab=trade&view=hashprice')
+    expect(names()).toEqual(['Swap', 'Wrap', 'Perps', 'Hashprice'])
+    expect(screen.getByRole('tabpanel', { name: 'Hashprice' })).toHaveAttribute('data-attention', 'trade-hashprice')
+    expect(screen.getByTestId('hashprice-view')).toBeInTheDocument()
+  })
+
+  it('is absent without a deployed market, and a saved link falls back to Swap', () => {
+    renderTrade('/wallet?tab=trade&view=hashprice')
+    expect(names()).toEqual(['Swap', 'Wrap', 'Perps'])
+    expect(screen.getByTestId('trade-panel')).toBeInTheDocument()
+  })
+
+  it('is absent when the tenant has not enabled the feature', () => {
+    mockHashprice.available = true
+    mockHashprice.enabled = false
+    renderTrade()
+    expect(names()).toEqual(['Swap', 'Wrap', 'Perps'])
   })
 })
 

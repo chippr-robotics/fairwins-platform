@@ -50,6 +50,7 @@ const MANAGED = [
   ["stakingRouter", "StakingRouter"], ["wagerRegistry", "WagerRegistry"], ["membershipManager", "MembershipManager"],
   ["callsignRegistry", "CallsignRegistry"], ["wagerPoolFactory", "WagerPoolFactory"],
   ["fundingPoolFactory", "FundingPoolFactory"], // spec 103 (#1410); absent until deployed
+  ["hashPerpAccountFactory", "HashPerpAccountFactory"], // spec 124; absent until deployed
 ];
 
 /**
