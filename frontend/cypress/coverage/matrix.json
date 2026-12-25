@@ -3964,6 +3964,57 @@
           "issue": "#1781"
         }
       ]
+    },
+    {
+      "id": "125-wallet-independent-encryption-keys",
+      "title": "Encryption keys that do not depend on the wallet key",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "encryption-keys.create-and-recover",
+          "name": "A wallet member is told how to recover their encryption secret before any data depends on it, then recovers it in a clean browser and opens their backup",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1785"
+        },
+        {
+          "id": "encryption-keys.legacy-read",
+          "name": "Private terms and backups encrypted under an earlier key version still open after the member moves to the new key",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1785"
+        },
+        {
+          "id": "encryption-keys.missing-secret",
+          "name": "A missing or unreadable secret is stated as that, never as 'no data', and nothing replaces it silently",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1785"
+        },
+        {
+          "id": "encryption-keys.counterparty-old-key",
+          "name": "Before sharing private terms with a counterparty who has only an old key, the member is told what is not protected",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1785"
+        }
+      ]
     }
   ]
 }
