@@ -30,16 +30,16 @@
     {
       "file": "infra/vm/bundler/docker-compose.yml",
       "contains": "alto-bundler-nginx:latest",
-      "reason": "First-party origin-lock image. Cloud Build pushes $SHORT_SHA alongside :latest, but the SHA actually running on the bundler VM is not recorded in the repo. Pinning a guessed SHA would be a fabricated fact; pin the deployed one once it has been read from Artifact Registry.",
+      "reason": "First-party origin-lock image. Cloud Build pushes $SHORT_SHA alongside :latest, but the SHA actually running on the bundler VM is not recorded in the repo. Pinning a guessed SHA would be a fabricated fact; pin the deployed one once it has been read from Artifact Registry. Renewed 2026-12-25 on the maintainer's instruction to unblock the pull-request queue (red on every PR since 2026-11-30): #1657 has no activity and the deployed SHA has still not been read, which needs registry access this change did not have.",
       "ref": "#1657",
-      "reviewBy": "2026-11-30"
+      "reviewBy": "2027-01-24"
     },
     {
       "file": "services/alto-bundler/deploy/service.yaml",
       "contains": "alto-bundler-nginx:latest",
-      "reason": "Same first-party origin-lock image as the VM compose entry, in the retained Cloud Run manifest. Pin it to the same deployed SHA in the same change.",
+      "reason": "Same first-party origin-lock image as the VM compose entry, in the retained Cloud Run manifest. Pin it to the same deployed SHA in the same change. Renewed 2026-12-25 with that entry, for the same reason.",
       "ref": "#1657",
-      "reviewBy": "2026-11-30"
+      "reviewBy": "2027-01-24"
     },
     {
       "file": "subgraph/matchstick.Dockerfile",
