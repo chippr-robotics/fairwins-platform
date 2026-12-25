@@ -69,9 +69,19 @@ accepts the contract-account authorization.
   `lib/relay/intentClient.signIntent`: EIP-712 types imported from
   `lib/relay/intentTypes.js` (three-way byte-identical rule), ERC-1271
   WebAuthn envelope out.
-- **`prfKeys.js`** — WebAuthn PRF → HKDF → AES-GCM master-seed wrapping: same
-  encryption keys on every device/controller; explicit degradation on
-  non-PRF authenticators (clarification Q1) — never silently-wrong keys.
+- **`prfKeys.js`** — WebAuthn PRF → HKDF → AES-GCM master-seed wrapping: the
+  same encryption keys for every controller that holds a wrapped copy;
+  explicit degradation on non-PRF authenticators (clarification Q1).
+- **`encryption.js` + `seedEvidence.js`** — the seed is random and its wrapped
+  copy lives in **one browser's storage**; nothing replicates it yet. So a
+  missing copy is not a first use. `resolveMasterSeed` unwraps, or makes a seed
+  for an account created in this tab within the last hour (unless a read shows
+  one already exists), and otherwise throws
+  `EncryptionUnavailable` with a `code` (`exists-elsewhere`, `unverified`,
+  `not-found`, `other-passkey`, `store-unreadable`, `unlock-failed`). Never add
+  a path that makes a seed without the member's answer: a second seed is a
+  different Bitcoin wallet. `createMasterSeed` is the only other way, reached
+  from Recovery ▸ Encryption key after that question.
 - **`sendBatch.js`** — fulfills `WalletContext.sendCalls` for passkey
   sessions; counterfactual accounts activate automatically via initCode on
   the first action (FR-007).

@@ -1726,6 +1726,17 @@
           ]
         },
         {
+          "id": "bitcoin.missing-seed",
+          "name": "Be told when this browser does not hold the wallet's key, instead of being shown a different, empty wallet",
+          "status": "covered",
+          "tier": "account-native",
+          "depth": "flow",
+          "risk": "custody",
+          "tests": [
+            "frontend/cypress/e2e/passkey/bitcoin-receive.cy.js::BTC-04"
+          ]
+        },
+        {
           "id": "bitcoin.fee-quote-expiry",
           "name": "Be refused a stale fee quote rather than signing at the wrong fee",
           "status": "covered",

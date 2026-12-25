@@ -4,12 +4,14 @@
  *
  *   PRF(SALT_FAIRWINS_V1) → HKDF-SHA256(info="fairwins-kek-v1") → KEK
  *   masterSeed (random 32B, per account, memory-only)
- *   wrappedSeed[credential] = AES-GCM(KEK, masterSeed)   → spec-032 sync blobs
+ *   wrappedSeed[credential] = AES-GCM(KEK, masterSeed)   → this browser's storage ONLY
  *   derived keys = existing derivation stack fed from masterSeed
  *
  * Invariants (tested in prfKeys.test.js):
  *  - the seed is never persisted/logged/transmitted — wrapped blobs only;
- *  - same account ⇒ same seed on every device & every controller with a blob;
+ *  - same account ⇒ same seed on every controller with a blob;
+ *  - blobs do NOT travel between browsers yet, so a missing blob is never read as "no seed exists"
+ *    (seedEvidence.js, B-038);
  *  - a credential without a blob gets 'unavailable', NEVER wrong keys;
  *  - device-dependent degradation (clarification Q1): non-PRF authenticators
  *    keep full transaction capability, encrypted features gate off honestly.
@@ -24,10 +26,18 @@ const HKDF_INFO = new TextEncoder().encode('fairwins-kek-v1')
 const BLOBS_KEY = 'fairwins.passkey.wrappedSeeds.v1'
 
 export class EncryptionUnavailable extends Error {
-  constructor(reason) {
+  /**
+   * @param {string} reason sentence for the member
+   * @param {string} [code] which state this is (see `resolveMasterSeed`); the NAME stays the same
+   *   for all of them because the membership purchase completes on it.
+   * @param {{canCreate?: boolean}} [opts] the member may be asked whether to make a first seed
+   */
+  constructor(reason, code = 'unavailable', { canCreate = false } = {}) {
     super(`Encrypted features are unavailable: ${reason}`)
     this.name = 'EncryptionUnavailable'
     this.reason = reason
+    this.code = code
+    this.canCreate = canCreate
   }
 }
 
@@ -50,17 +60,27 @@ async function kekFromPrfOutput(prfOutput, subtle = globalThis.crypto?.subtle) {
 }
 
 /**
- * Blob store — rides the spec-032 encrypted-data-sync channel in production;
- * the default here is the local leg (sync replication handled by that spec's
- * machinery). Injectable for tests and for the sync adapter.
+ * Blob store: this browser's localStorage. Nothing replicates it to another device today, and it
+ * is absent from the spec-032 backup (which is itself encrypted under a key from this seed).
  */
 export function blobStore(storage = globalThis.localStorage) {
+  // A map we cannot read is NOT an empty map. Treating it as `{}` let the next write replace every
+  // account's wrapped seeds in this browser with one entry (B-038). Refuse, and leave it in place.
   const read = () => {
+    let map
     try {
-      return JSON.parse(storage.getItem(BLOBS_KEY) || '{}')
+      map = JSON.parse(storage.getItem(BLOBS_KEY) || '{}')
     } catch {
-      return {}
+      map = null
     }
+    if (!map || typeof map !== 'object' || Array.isArray(map)) {
+      throw new EncryptionUnavailable(
+        'the encryption keys saved in this browser could not be read. Nothing was changed. ' +
+          'Do not clear this browser’s data',
+        'store-unreadable'
+      )
+    }
+    return map
   }
   return {
     get(account, credentialId) {
@@ -114,38 +134,34 @@ async function kekForCredential({ credentialId, deps = {} }) {
 }
 
 /**
- * First-time initialization for an account: generate the master seed and wrap
- * it for the given (PRF-capable) credential. Idempotent — refuses when the
- * account already has any blob (`initMasterSeed` can never rotate keys out
- * from under existing controllers).
- * Returns the seed (memory-only — caller feeds it to the derivation stack).
+ * Make a NEW random master seed and wrap it for this credential. Returns the seed (memory-only).
+ *
+ * Only `encryption.js` calls this, after deciding that a new seed is right. It never replaces an
+ * existing one: the store is read again AFTER the ceremony, because another tab may have finished
+ * first while the member was looking at the prompt. In that case that seed is the account's, and
+ * it is what this returns.
  */
 export async function initMasterSeed({ account, credentialId, deps = {} }) {
   const store = deps.store ?? blobStore()
-  if (store.listCredentials(account).length > 0) {
-    throw new Error('initMasterSeed: account already initialized — use unwrapMasterSeed / wrapForController')
+  if (store.get(account, credentialId)) {
+    throw new Error('initMasterSeed: this passkey already has key material — use unwrapMasterSeed')
   }
   const seed = crypto.getRandomValues(new Uint8Array(32))
   const kek = await kekForCredential({ credentialId, deps })
-  store.set(account, credentialId, await wrapSeed(kek, seed, deps.subtle))
+  const blob = await wrapSeed(kek, seed, deps.subtle)
+  const raced = store.get(account, credentialId)
+  if (raced) return openBlob(kek, raced, deps)
+  store.set(account, credentialId, blob)
   return seed
 }
 
-/**
- * Bootstrap key material for a SPECIFIC credential even when the account already carries blobs for
- * other credentials. `initMasterSeed` deliberately refuses a non-empty account (it must never mint a
- * second seed out from under an existing controller); this is the guarded escape hatch for a
- * credential that is otherwise dead-ended with no usable seed on this device. The CALLER is
- * responsible for the safety gate — mint fresh material only when nothing depends on a prior seed
- * (i.e. no encryption key is published on-chain yet), so a single-device passkey can register
- * instead of being stranded. Mints a fresh random seed, wraps it for this credential, returns it.
- */
-export async function initMasterSeedForCredential({ account, credentialId, deps = {} }) {
-  const store = deps.store ?? blobStore()
-  const seed = crypto.getRandomValues(new Uint8Array(32))
-  const kek = await kekForCredential({ credentialId, deps })
-  store.set(account, credentialId, await wrapSeed(kek, seed, deps.subtle))
-  return seed
+/** Unwrap or say so. NEVER falls through to different keys (no-silent-wrong-keys invariant). */
+async function openBlob(kek, blob, deps) {
+  try {
+    return await unwrapSeed(kek, blob, deps.subtle)
+  } catch {
+    throw new EncryptionUnavailable('stored key material could not be unlocked with this passkey', 'unlock-failed')
+  }
 }
 
 /** Recover the master seed with one PRF ceremony (returning device or synced credential). */
@@ -156,30 +172,39 @@ export async function unwrapMasterSeed({ account, credentialId, deps = {} }) {
     throw new EncryptionUnavailable('no key material is registered for this passkey on this account')
   }
   const kek = await kekForCredential({ credentialId, deps })
-  try {
-    return await unwrapSeed(kek, blob, deps.subtle)
-  } catch {
-    // AES-GCM authentication failure — wrong credential/corrupt blob. NEVER
-    // fall through to different keys (no-silent-wrong-keys invariant).
-    throw new EncryptionUnavailable('stored key material could not be unlocked with this passkey')
-  }
+  return openBlob(kek, blob, deps)
 }
 
 /**
  * Grant an additional controller access to the SAME master seed (FR-012):
  * an existing session (already holding the seed) wraps it under the new
- * credential's PRF-derived KEK.
+ * credential's PRF-derived KEK. Refuses to replace a DIFFERENT seed: it may be the only copy.
  */
 export async function wrapForController({ account, seed, credentialId, deps = {} }) {
   const store = deps.store ?? blobStore()
   const kek = await kekForCredential({ credentialId, deps })
-  store.set(account, credentialId, await wrapSeed(kek, seed, deps.subtle))
+  const blob = await wrapSeed(kek, seed, deps.subtle)
+  const existing = store.get(account, credentialId)
+  if (existing) {
+    const held = await openBlob(kek, existing, deps)
+    if (held.every((byte, i) => byte === seed[i])) return
+    throw new EncryptionUnavailable('this passkey already holds a different encryption key', 'different-seed')
+  }
+  store.set(account, credentialId, blob)
 }
 
-/** Revoke a controller's key access (paired with the on-chain owner removal — FR-020). */
+/**
+ * Revoke a controller's key access (paired with the on-chain owner removal — FR-020). Call it only
+ * once that removal is on chain. The LAST wrapped copy is kept: it is unreadable without the
+ * removed passkey, and deleting it could destroy the only copy of the seed.
+ * @returns {boolean} whether a copy was deleted
+ */
 export function revokeController({ account, credentialId, deps = {} }) {
   const store = deps.store ?? blobStore()
+  const holders = store.listCredentials(account)
+  if (!holders.includes(credentialId) || holders.length === 1) return false
   store.delete(account, credentialId)
+  return true
 }
 
 /**
@@ -196,12 +221,16 @@ export function capability({ account, credentialId, prfCapable, deps = {} }) {
       reason: 'This device cannot derive deterministic key material (WebAuthn PRF unsupported).',
     }
   }
-  const store = deps.store ?? blobStore()
-  const creds = store.listCredentials(account)
-  if (creds.length === 0) return { state: 'uninitialized' }
-  if (store.get(account, credentialId)) return { state: 'available' }
+  // Called while rendering, so an unreadable store is an answer here rather than a throw.
+  try {
+    const store = deps.store ?? blobStore()
+    if (store.listCredentials(account).length === 0) return { state: 'uninitialized' }
+    if (store.get(account, credentialId)) return { state: 'available' }
+  } catch (err) {
+    return { state: 'unavailable', reason: err.message }
+  }
   return {
     state: 'unavailable',
-    reason: 'This passkey has no key material yet — register your encryption key under Recovery, or open FairWins on the device where you first enabled encryption.',
+    reason: 'This passkey does not hold this account’s encryption key in this browser. Use the device or passkey you first set it up with. See Recovery ▸ Encryption key.',
   }
 }

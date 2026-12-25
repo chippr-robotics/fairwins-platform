@@ -14,7 +14,7 @@ import { mustSplitBatch, previewBatchSupport } from '../../lib/custody/batchPref
 import { membershipChainId } from '../../config/networks'
 import { networkName } from '../../lib/chains/estate'
 import { ensurePasskeyEncryptionKeys } from '../../lib/passkey/encryption'
-import { buildRegisterKeyCalls, hasRegisteredKey } from '../../utils/keyRegistryService'
+import { buildRegisterKeyCalls, clearKeyCache, lookupPublicKeyState, KEY_LOOKUP } from '../../utils/keyRegistryService'
 import { readSession } from '../../connectors/passkey'
 import { getCurrentDocument } from '../../utils/legalDocs'
 import { getContractAddressForChain } from '../../config/contracts'
@@ -669,9 +669,18 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
         // Publish the X25519 key on-chain through sendCalls (one ceremony) — a passkey
         // session has no ethers signer for the KeyRegistry write.
         const registerKey = async (publicKey) => {
-          if (await hasRegisteredKey(account, provider)) return false
+          // Registering overwrites a published key, so a failed read must not count as "none" (B-038).
+          clearKeyCache(account)
+          const published = await lookupPublicKeyState(account, provider)
+          if (published.state === KEY_LOOKUP.UNREADABLE) {
+            throw new Error(
+              'Your membership is active. We could not check whether an encryption key is already registered, so none was sent. Try again.'
+            )
+          }
+          if (published.state === KEY_LOOKUP.READ) return false
           const calls = buildRegisterKeyCalls(publicKey, chainId, acceptedTermsHash)
-          await sendCalls(calls)
+          const res = await sendCalls(calls)
+          if (res?.state === 'failed') throw new Error(res.reason || 'Registering your key failed on chain.')
           return true
         }
 

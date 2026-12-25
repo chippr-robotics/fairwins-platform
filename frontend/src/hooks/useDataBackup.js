@@ -58,6 +58,34 @@ async function keyFor({ signer, account, loginMethod }) {
   return key
 }
 
+/**
+ * Backing up replaces the pointer to the backup that is there now. A passkey browser can hold a
+ * different seed from the one that made it (B-038), and replacing it from there would hide the
+ * member's real backup. So the current one must open with this key first.
+ */
+async function assertBackupIsOurs(account, key) {
+  const cid = await readPointer(account)
+  if (cid === null) {
+    throw new Error('We could not check your current backup, so it was not replaced. Try again in a moment.')
+  }
+  if (!cid) return
+  let envelope
+  try {
+    envelope = await fetchByCid(cid)
+  } catch {
+    throw new Error(
+      'We could not open your current backup to check it, so it was not replaced. Try again later.'
+    )
+  }
+  try {
+    decryptBundle(key, envelope)
+  } catch {
+    throw new Error(
+      'Your current backup was made with a different encryption key, so it was not replaced. Back up from the device that made it.'
+    )
+  }
+}
+
 export function useDataBackup() {
   const { account, signer, chainId, isConnected, switchNetwork, loginMethod, sendCalls } = useWallet()
   const { showNotification } = useNotification()
@@ -167,6 +195,7 @@ export function useDataBackup() {
     setStatus('backing-up')
     try {
       const key = await keyFor({ signer, account, loginMethod }) // signature / PRF ceremony (cached for the session)
+      if (isPasskey) await assertBackupIsOurs(account, key)
       const bundle = buildBundle(account, Date.now())
       const envelope = encryptBundle(key, bundle)
       const size = new TextEncoder().encode(JSON.stringify(envelope)).length
@@ -188,7 +217,7 @@ export function useDataBackup() {
       showNotification(e?.shortMessage || e?.reason || e?.message || 'Backup failed — your local data is unchanged.', 'error')
       return false // local data never written during backup
     }
-  }, [canSign, signer, account, loginMethod, available, requireCanonical, persistPointer, showNotification])
+  }, [canSign, signer, account, loginMethod, isPasskey, available, requireCanonical, persistPointer, showNotification])
 
   // mode: 'merge' (additive, default, non-destructive) | 'replace'
   const restore = useCallback(async (mode = 'merge') => {
@@ -211,9 +240,18 @@ export function useDataBackup() {
         showNotification("Couldn't fetch your backup right now — your local data is unchanged. Try again later.", 'error')
         return { restored: false, reason: 'fetch-failed' }
       }
+      let key
+      try {
+        key = await keyFor({ signer, account, loginMethod })
+      } catch (e) {
+        // No key is a fact about this browser, not about the backup: do not call it unreadable.
+        if (e?.name !== 'EncryptionUnavailable') throw e
+        setStatus('idle')
+        showNotification(`${e.message}. Your backup and your local data are unchanged.`, 'error')
+        return { restored: false, reason: 'no-key' }
+      }
       let bundle
       try {
-        const key = await keyFor({ signer, account, loginMethod })
         bundle = parseBundle(decryptBundle(key, envelope))
       } catch {
         setStatus('idle')

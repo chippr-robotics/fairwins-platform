@@ -56,12 +56,13 @@ vi.mock('../utils/legalDocs.js', () => ({
 
 const buildRegisterKeyCalls = vi.fn(() => [{ target: '0xkeyRegistry', data: '0xdead', value: 0n }])
 const hasRegisteredKey = vi.fn(async () => false)
+const lookupPublicKeyState = vi.fn(async () => ({ state: 'not-registered' }))
 const registerEncryptionKey = vi.fn(async () => ({ hash: '0x1', status: 'success' }))
 vi.mock('../utils/keyRegistryService.js', () => ({
   lookupPublicKey: vi.fn(async () => null),
   // Three-state lookup (issue #1286): the hook must be able to tell "no key" from "no answer".
   KEY_LOOKUP: { READ: 'read', NOT_REGISTERED: 'not-registered', UNREADABLE: 'unreadable' },
-  lookupPublicKeyState: vi.fn(async () => ({ state: 'not-registered' })),
+  lookupPublicKeyState: (...a) => lookupPublicKeyState(...a),
   hasRegisteredKey: (...a) => hasRegisteredKey(...a),
   ensureKeyRegistered: vi.fn(async () => false),
   registerEncryptionKey: (...a) => registerEncryptionKey(...a),
@@ -81,41 +82,60 @@ describe('useEncryption — passkey encrypt/decrypt surface', () => {
     buildRegisterKeyCalls.mockClear()
     hasRegisteredKey.mockClear()
     hasRegisteredKey.mockResolvedValue(false)
+    lookupPublicKeyState.mockReset().mockResolvedValue({ state: 'not-registered' })
   })
 
-  it('registerKeyNow bootstraps (allowInit) + awaits the on-chain register, and surfaces failures', async () => {
+  it('registerKeyNow awaits the on-chain register and surfaces failures', async () => {
     const { result } = renderHook(() => useEncryption())
     let out
     await act(async () => {
       out = await result.current.registerKeyNow()
     })
-    // No on-chain key yet ⇒ allowInit true, so a stranded single-device passkey can mint its own seed.
-    expect(ensurePasskeyEncryptionKeys).toHaveBeenCalledWith(
-      expect.objectContaining({ account: ACCOUNT, credentialId: 'cred-1', allowInit: true })
-    )
+    // It never asks for a new seed by itself (B-038).
+    expect(ensurePasskeyEncryptionKeys).toHaveBeenCalledWith({ account: ACCOUNT, credentialId: 'cred-1', create: false })
     expect(buildRegisterKeyCalls).toHaveBeenCalledWith(PASSKEY_KEYS.publicKey, 137, null)
-    expect(sendCalls).toHaveBeenCalledWith([{ target: '0xkeyRegistry', data: '0xdead', value: 0n }])
     expect(out).toMatchObject({ alreadyRegistered: false })
 
-    // A relayer/paymaster outage now propagates to the caller (was swallowed by the fire-and-forget path).
     sendCalls.mockRejectedValueOnce(new Error('paymaster unavailable'))
     await act(async () => {
       await expect(result.current.registerKeyNow()).rejects.toThrow(/paymaster unavailable/i)
     })
+    sendCalls.mockResolvedValueOnce({ state: 'failed', reason: 'execution reverted' })
+    await act(async () => {
+      await expect(result.current.registerKeyNow()).rejects.toThrow(/execution reverted/i)
+    })
   })
 
-  it('registerKeyNow never bootstraps a fresh seed when a key is already published on-chain', async () => {
-    hasRegisteredKey.mockResolvedValue(true)
+  it('registerKeyNow asks for a first seed only when the member confirmed it', async () => {
     const { result } = renderHook(() => useEncryption())
-    let out
     await act(async () => {
-      out = await result.current.registerKeyNow()
+      await result.current.registerKeyNow({ createSeed: true })
     })
-    // allowInit MUST be false so we never mint a second seed that would orphan the published key.
-    expect(ensurePasskeyEncryptionKeys).toHaveBeenCalledWith(
-      expect.objectContaining({ allowInit: false })
-    )
-    expect(out).toMatchObject({ alreadyRegistered: true })
+    expect(ensurePasskeyEncryptionKeys).toHaveBeenCalledWith(expect.objectContaining({ create: true }))
+  })
+
+  it('a registry that cannot be read is never overwritten', async () => {
+    lookupPublicKeyState.mockResolvedValue({ state: 'unreadable', reason: 'rpc down' })
+    const { result } = renderHook(() => useEncryption())
+    await act(async () => {
+      await expect(result.current.registerKeyNow({ createSeed: true })).rejects.toThrow(/could not check/i)
+      expect(ensurePasskeyEncryptionKeys).not.toHaveBeenCalled() // and no key was made
+      await result.current.initializeKeys() // the background auto-register, too
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(sendCalls).not.toHaveBeenCalled()
+  })
+
+  it('a different published key is reported, not replaced; the same one is already registered', async () => {
+    const { result } = renderHook(() => useEncryption())
+    lookupPublicKeyState.mockResolvedValue({ state: 'read', publicKey: new Uint8Array(32).fill(1) })
+    await act(async () => {
+      await expect(result.current.registerKeyNow()).rejects.toThrow(/different encryption key/i)
+    })
+    lookupPublicKeyState.mockResolvedValue({ state: 'read', publicKey: PASSKEY_KEYS.publicKey })
+    await act(async () => {
+      expect(await result.current.registerKeyNow()).toMatchObject({ alreadyRegistered: true })
+    })
     expect(sendCalls).not.toHaveBeenCalled()
   })
 

@@ -28,8 +28,8 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 |---|---|
 | Spec directories | 116 |
 | With a member-facing flow | 91 |
-| Member-facing flows | 214 |
-| 🟢 covered | 193 |
+| Member-facing flows | 215 |
+| 🟢 covered | 194 |
 | 🟡 partial | 5 |
 | 🔴 absent | 7 |
 | ⚪ out of scope | 9 |
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-89 flows — 🟢 72 · 🟡 5 · 🔴 4 · ⚪ 8 · covered-but-not-proven 0
+90 flows — 🟢 73 · 🟡 5 · 🔴 4 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -203,6 +203,7 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `bitcoin.send` | Send bitcoin, paying the network fee you confirmed | ⚪ out-of-scope | none | — (proposed: on-chain) | — | No local regtest node exists in the harness, so nothing can settle a Bitcoin send. Standing up one is the work; until then this is a named gap rather than a silent skip. |
 | `bitcoin.receive-address-rotates` | Get a fresh receive address that is never reissued | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-01, BTC-02) |  |
+| `bitcoin.missing-seed` | Be told when this browser does not hold the wallet's key, instead of being shown a different, empty wallet | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-04) |  |
 
 ### `062-legacy-account-recovery` — Legacy account recovery
 

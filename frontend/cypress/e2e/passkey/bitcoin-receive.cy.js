@@ -162,4 +162,45 @@ function addressAfterChange(prev) {
       })
     })
   })
+
+  it('[BTC-04] bitcoin.missing-seed — a browser without the key says so, and never opens a different wallet', () => {
+    /*
+     * B-038. The seed is random and its wrapped copy lives in this browser's storage. When the copy
+     * was missing the app made a new seed, which is a new and empty Bitcoin wallet shown as if it
+     * were the member's own. Losing the copy must cost an explanation, never a second wallet.
+     */
+    const SEEDS = 'fairwins.passkey.wrappedSeeds.v1'
+    const LEDGER = 'fairwins.bitcoin.ledger.v1'
+    openBitcoinReceive()
+    cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+    shownAddress().as('original')
+
+    // Same member, same passkey, storage as another browser would have it.
+    let saved
+    cy.window().then((win) => {
+      saved = win.localStorage.getItem(SEEDS)
+      expect(saved, 'the wrapped seed was stored').to.be.a('string')
+      win.localStorage.removeItem(SEEDS)
+      win.localStorage.removeItem(LEDGER)
+      win.sessionStorage.clear()
+    })
+    const reopen = () => {
+      cy.reload()
+      cy.get('#wallet-display-header', { timeout: 40000 }).should('exist').click()
+      cy.contains('button', /receive bitcoin/i, { timeout: 20000 }).click()
+      cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+    }
+    reopen()
+    cy.contains(/encryption key/i, { timeout: 20000 }).should('be.visible')
+    cy.get('.address-qr-address--bitcoin').should('not.exist')
+    cy.window().then((win) => {
+      expect(win.localStorage.getItem(SEEDS), 'no second seed was written').to.equal(null)
+    })
+
+    // With the original copy back, the original wallet opens: the refusal was about the copy.
+    cy.window().then((win) => win.localStorage.setItem(SEEDS, saved))
+    reopen()
+    // Its ledger was cleared, so the same seed issues its first address again.
+    cy.get('@original').then((original) => shownAddress().should('equal', original))
+  })
 })

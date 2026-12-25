@@ -4,11 +4,12 @@
  * exactly like an EOA, WITHOUT an EOA signature.
  *
  * Flow:
- *   1. Recover (or, for a fresh account, create) the per-account master seed from
- *      the WebAuthn PRF extension — ONE assertion ceremony (prfKeys.js).
+ *   1. Recover the per-account master seed with the WebAuthn PRF extension — ONE
+ *      assertion ceremony (prfKeys.js). A new seed is made only for an account created
+ *      in this tab, or when the member says this is their first use (createMasterSeed).
  *   2. Deterministically derive the X25519 + X-Wing keypairs from that seed
- *      (crypto/envelopeEncryption.js seed helpers). Same seed ⇒ same keys on every
- *      device/controller.
+ *      (crypto/envelopeEncryption.js seed helpers). Same seed ⇒ same keys for
+ *      every controller that holds it.
  *
  * The returned `publicKey` (X25519, 32 bytes) is exactly what gets published to
  * the on-chain KeyRegistry (keyRegistryService.buildRegisterKeyCalls) so senders
@@ -20,47 +21,87 @@
  * fully valid and only gates encrypted features off.
  */
 
-import { blobStore, initMasterSeed, initMasterSeedForCredential, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
+import { blobStore, initMasterSeed, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
+import { findSeedEvidence, SEED_STATES } from './seedEvidence'
+import { clearNewAccount, isNewAccount } from './newAccount'
 import { deriveKeyPairFromSeed, deriveXWingKeyPairFromSeed } from '../../utils/crypto/envelopeEncryption'
 
-/**
- * Recover or initialize the master seed for a passkey credential (one PRF ceremony).
- *
- *  - blob for this credential exists ⇒ unwrap it (returning device / synced credential);
- *  - account has NO blobs at all ⇒ first-time init (this credential becomes the first controller);
- *  - account has blobs but NOT for THIS credential ⇒
- *      · allowInit=false (default) ⇒ EncryptionUnavailable, never derive wrong keys;
- *      · allowInit=true ⇒ bootstrap a fresh seed for this credential. The CALLER must gate this on
- *        "nothing depends on a prior seed" (no encryption key published on-chain), so a single-device
- *        passkey can register self-service instead of being stranded pointing at another device.
- *
- * @param {object} opts
- * @param {string} opts.account - passkey smart-account address
- * @param {string} opts.credentialId - the session credential (pins the ceremony)
- * @param {boolean} [opts.allowInit] - permit safe bootstrap when this credential has no blob (see above)
- * @param {object} [opts.deps] - injectable getAssertion / store / subtle for tests
- * @returns {Promise<Uint8Array>} 32-byte master seed (memory-only)
- */
-export async function resolveMasterSeed({ account, credentialId, allowInit = false, deps = {} }) {
+const NO_SEED = {
+  [SEED_STATES.EXISTS_ELSEWHERE]:
+    'this account already has an encryption key, and this browser does not hold it. Use FairWins on the device ' +
+    'or browser where you set it up, and do not clear its data. No new key was created',
+  [SEED_STATES.UNVERIFIED]:
+    'we could not check whether this account already has an encryption key, so no new one was created. Try again in a moment',
+  [SEED_STATES.NOT_FOUND]:
+    'this browser holds no encryption key for this account. If this is your first time, create one under ' +
+    'Recovery ▸ Encryption key. If you have used it on another device or browser, use that one instead',
+  'other-passkey':
+    'the encryption key saved in this browser belongs to a different passkey on this account. Sign in with that passkey to use it',
+}
+
+/** Why this session has no seed, as the error to throw. Reads chains; starts no ceremony. */
+async function missingSeed({ account, store, deps }) {
+  const evidence = await (deps.findSeedEvidence ?? findSeedEvidence)(account, deps.evidence)
+  // Another passkey's copy sits in this browser: name that first, it is the nearest way back.
+  // It also proves a seed exists, so nothing the chains say can make a new one an option.
+  const code = store.listCredentials(account).length > 0 ? 'other-passkey' : evidence
+  return new EncryptionUnavailable(NO_SEED[code], code, { canCreate: code === SEED_STATES.NOT_FOUND })
+}
+
+/** Make the first seed, and end the "just created" claim: from here on a seed exists. */
+async function firstSeed({ account, credentialId, deps }) {
+  const seed = await initMasterSeed({ account, credentialId, deps })
+  ;(deps.clearNewAccount ?? clearNewAccount)()
+  return seed
+}
+
+function requireCredential(account, credentialId) {
   if (!account) throw new Error('resolveMasterSeed: account is required')
   if (!credentialId) {
     throw new EncryptionUnavailable('no passkey credential is bound to this session — sign in again')
   }
+}
+
+/**
+ * The account's master seed (one PRF ceremony), or an `EncryptionUnavailable` saying why not.
+ *
+ * It NEVER quietly makes a new seed for an account that may already have one (B-038). A wrapped
+ * copy for this credential is unwrapped; an account created in this very tab gets its first seed;
+ * everything else throws, with `code` naming the state:
+ *   store-unreadable | unlock-failed | other-passkey | exists-elsewhere | unverified | not-found
+ *
+ * @param {object} opts
+ * @param {string} opts.account - passkey smart-account address
+ * @param {string} opts.credentialId - the session credential (pins the ceremony)
+ * @param {object} [opts.deps] - injectable getAssertion / store / subtle / findSeedEvidence for tests
+ * @returns {Promise<Uint8Array>} 32-byte master seed (memory-only)
+ */
+export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
+  requireCredential(account, credentialId)
   const store = deps.store ?? blobStore()
-  if (store.get(account, credentialId)) {
-    return unwrapMasterSeed({ account, credentialId, deps })
+  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
+  const missing = await missingSeed({ account, store, deps })
+  // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
+  // can SEE is: the passkey may already have been used on another device.
+  const unproven = missing.code === SEED_STATES.NOT_FOUND || missing.code === SEED_STATES.UNVERIFIED
+  if (unproven && (deps.isNewAccount ?? isNewAccount)(account, credentialId)) {
+    return firstSeed({ account, credentialId, deps })
   }
-  if (store.listCredentials(account).length === 0) {
-    return initMasterSeed({ account, credentialId, deps })
-  }
-  // Blobs exist for the account but not for this credential.
-  if (allowInit) {
-    return initMasterSeedForCredential({ account, credentialId, deps })
-  }
-  throw new EncryptionUnavailable(
-    'this passkey has no encryption key material on this account yet — register your encryption key under Recovery, ' +
-    'or open FairWins on the device where you first enabled encryption (or restore your encrypted backup) to use it here'
-  )
+  throw missing
+}
+
+/**
+ * Make the account's first seed because the MEMBER said this is their first use. The evidence is
+ * read again here, so their answer cannot override a seed we know about or could not rule out.
+ * Must be reached only from a control that asked the question.
+ */
+export async function createMasterSeed({ account, credentialId, deps = {} }) {
+  requireCredential(account, credentialId)
+  const store = deps.store ?? blobStore()
+  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
+  const missing = await missingSeed({ account, store, deps })
+  if (!missing.canCreate) throw missing
+  return firstSeed({ account, credentialId, deps })
 }
 
 /**
@@ -69,13 +110,14 @@ export async function resolveMasterSeed({ account, credentialId, allowInit = fal
  * into usePurchaseFlow's `sign` step (`{ publicKey }` is required; the rest lets
  * callers encrypt/decrypt locally).
  *
- * @param {object} opts - { account, credentialId, allowInit, deps }
+ * @param {object} opts - { account, credentialId, deps, create }; `create: true` only after the
+ *   member confirmed this is their first use (see createMasterSeed)
  * @returns {Promise<{publicKey: Uint8Array, privateKey: Uint8Array,
  *   xwingPublicKey: Uint8Array, xwingSecretKey: Uint8Array}>}
  * @throws {EncryptionUnavailable} on a non-PRF authenticator or missing key material
  */
-export async function ensurePasskeyEncryptionKeys({ account, credentialId, allowInit = false, deps = {} }) {
-  const seed = await resolveMasterSeed({ account, credentialId, allowInit, deps })
+export async function ensurePasskeyEncryptionKeys({ account, credentialId, create = false, deps = {} }) {
+  const seed = await (create ? createMasterSeed : resolveMasterSeed)({ account, credentialId, deps })
   const x25519 = deriveKeyPairFromSeed(seed)
   const xwing = deriveXWingKeyPairFromSeed(seed)
   return {

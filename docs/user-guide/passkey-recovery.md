@@ -31,6 +31,11 @@ warning until a second controller exists.
 
 - Remove the lost device's passkey (*Devices & controllers → Remove*).
 - Add a fresh backup controller so you're never one device away from loss.
-- Encrypted-feature keys: any controller holding key material restores the
-  same encryption keys automatically; a brand-new controller can be granted
-  them from a signed-in device.
+- **Your encryption key does not follow your passkey yet.** It is saved only in
+  the browser or app where you first set it up. It opens your Bitcoin wallet,
+  your encrypted backup and your private wager terms, so keep that device and
+  do not clear its FairWins data. Moving to a new device recovers your account
+  and the funds in it, but not those three. A new device tells you this; it
+  does not create a second key unless you say it is your first time.
+- A passkey you add from a device that holds the key can use the key in that
+  same browser.

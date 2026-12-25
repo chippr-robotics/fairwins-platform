@@ -20,6 +20,7 @@ vi.mock('../../connectors/passkey', () => ({ readSession: () => ({ credentialId:
 
 import { useDataBackup } from '../../hooks/useDataBackup'
 import { saveAddressBook } from '../../lib/addressBook/addressBookStore'
+import { deriveKeyFromSeed, encryptBundle } from '../../lib/backup/backupCrypto'
 
 const ACCT = '0xAbC0000000000000000000000000000000000001'
 const signer = { signMessage: vi.fn() }
@@ -102,6 +103,56 @@ describe('useDataBackup.backup', () => {
     expect(h.buildSetPointerCall).toHaveBeenCalledWith('bafytest')
     expect(sendCalls).toHaveBeenCalledWith([{ target: '0xREGISTRY', data: '0xset:bafytest' }])
     expect(h.showNotification).toHaveBeenCalledWith('Your data is backed up.', 'success')
+  })
+
+  // B-038: a second browser can hold a different seed; it must not replace the pointer to the real backup.
+  describe('passkey: the current backup must open with this key before it is replaced', () => {
+    const attempt = async () => {
+      const sendCalls = vi.fn(async () => ({ state: 'included', txHash: '0xpk' }))
+      h.wallet = { account: ACCT, signer: null, chainId: 137, isConnected: true, switchNetwork: vi.fn(), loginMethod: 'passkey', sendCalls }
+      const { result } = renderHook(() => useDataBackup())
+      let ok
+      await act(async () => { ok = await result.current.backup() })
+      return { ok, sendCalls }
+    }
+    const sealedWith = (byte) => encryptBundle(deriveKeyFromSeed(new Uint8Array(32).fill(byte)), { any: 'bundle' })
+
+    it('made with a different key → refused, nothing uploaded or recorded', async () => {
+      h.readPointer.mockResolvedValue('bafyold')
+      h.fetchByCid.mockResolvedValue(sealedWith(1))
+      const { ok, sendCalls } = await attempt()
+      expect(ok).toBe(false)
+      expect(h.uploadJson).not.toHaveBeenCalled()
+      expect(sendCalls).not.toHaveBeenCalled()
+      expect(h.showNotification).toHaveBeenCalledWith(expect.stringMatching(/different encryption key/i), 'error')
+    })
+
+    it('unreadable pointer or unfetchable backup → refused, not assumed absent', async () => {
+      h.readPointer.mockResolvedValue(null)
+      expect((await attempt()).ok).toBe(false)
+      h.readPointer.mockResolvedValue('bafyold')
+      h.fetchByCid.mockRejectedValue(new Error('gateway down'))
+      expect((await attempt()).ok).toBe(false)
+      expect(h.uploadJson).not.toHaveBeenCalled()
+    })
+
+    it('made with this key → replaced as before', async () => {
+      h.readPointer.mockResolvedValue('bafyold')
+      h.fetchByCid.mockResolvedValue(sealedWith(9))
+      expect((await attempt()).ok).toBe(true)
+    })
+  })
+
+  it('passkey restore with no key here says that, and does not call the backup unreadable', async () => {
+    h.resolveMasterSeed.mockRejectedValue(Object.assign(new Error('no key in this browser'), { name: 'EncryptionUnavailable' }))
+    h.readPointer.mockResolvedValue('bafyold')
+    h.fetchByCid.mockResolvedValue({})
+    h.wallet = { account: ACCT, signer: null, chainId: 137, isConnected: true, switchNetwork: vi.fn(), loginMethod: 'passkey', sendCalls: vi.fn() }
+    const { result } = renderHook(() => useDataBackup())
+    let out
+    await act(async () => { out = await result.current.restore() })
+    expect(out).toEqual({ restored: false, reason: 'no-key' })
+    expect(h.showNotification).toHaveBeenCalledWith(expect.stringContaining('no key in this browser'), 'error')
   })
 
   /*

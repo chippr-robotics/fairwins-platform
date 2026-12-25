@@ -7,7 +7,8 @@
  * Verified here without a real authenticator by injecting getAssertion/store.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { ensurePasskeyEncryptionKeys, resolveMasterSeed } from '../encryption'
+import { isNewAccount, markNewAccount } from '../newAccount'
+import { createMasterSeed, ensurePasskeyEncryptionKeys, resolveMasterSeed } from '../encryption'
 import { blobStore } from '../prfKeys'
 import { x25519 } from '@noble/curves/ed25519.js'
 
@@ -36,6 +37,11 @@ function memStorage() {
   }
 }
 
+// These suites start from an account created in this tab, the one case that makes a seed unasked.
+const newHere = { isNewAccount: () => true, findSeedEvidence: async () => 'not-found' }
+// Every test below that finds no seed states what the evidence said; none may reach a network.
+const evidence = (state) => ({ isNewAccount: () => false, findSeedEvidence: async () => state })
+
 let storage
 beforeEach(() => {
   storage = memStorage()
@@ -47,7 +53,7 @@ describe('ensurePasskeyEncryptionKeys', () => {
     const keys = await ensurePasskeyEncryptionKeys({
       account: ACCOUNT,
       credentialId: CRED_A,
-      deps: { store, getAssertion: makeAssertion(7) },
+      deps: { ...newHere, store, getAssertion: makeAssertion(7) },
     })
     expect(keys.publicKey).toHaveLength(32)
     expect(keys.privateKey).toHaveLength(32)
@@ -61,10 +67,10 @@ describe('ensurePasskeyEncryptionKeys', () => {
   it('is deterministic: unwrap on a later ceremony yields the same keys as init', async () => {
     const store = blobStore(storage)
     const first = await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_A, deps: { store, getAssertion: makeAssertion(3) },
+      account: ACCOUNT, credentialId: CRED_A, deps: { ...newHere, store, getAssertion: makeAssertion(3) },
     })
     const second = await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_A, deps: { store, getAssertion: makeAssertion(3) },
+      account: ACCOUNT, credentialId: CRED_A, deps: { ...newHere, store, getAssertion: makeAssertion(3) },
     })
     expect(Array.from(second.publicKey)).toEqual(Array.from(first.publicKey))
     expect(Array.from(second.xwingPublicKey)).toEqual(Array.from(first.xwingPublicKey))
@@ -74,46 +80,9 @@ describe('ensurePasskeyEncryptionKeys', () => {
     const store = blobStore(storage)
     await expect(
       ensurePasskeyEncryptionKeys({
-        account: ACCOUNT, credentialId: CRED_A, deps: { store, getAssertion: makeAssertion(null) },
+        account: ACCOUNT, credentialId: CRED_A, deps: { ...newHere, store, getAssertion: makeAssertion(null) },
       })
     ).rejects.toMatchObject({ name: 'EncryptionUnavailable' })
-  })
-
-  it('refuses a credential with no key material on an already-initialized account', async () => {
-    const store = blobStore(storage)
-    // CRED_A initializes the account…
-    await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_A, deps: { store, getAssertion: makeAssertion(1) },
-    })
-    // …CRED_B has no blob → never derive wrong keys, surface EncryptionUnavailable.
-    await expect(
-      resolveMasterSeed({ account: ACCOUNT, credentialId: CRED_B, deps: { store, getAssertion: makeAssertion(9) } })
-    ).rejects.toMatchObject({ name: 'EncryptionUnavailable' })
-    // The message must NOT point at a non-existent "Account → Controllers" component.
-    await resolveMasterSeed({ account: ACCOUNT, credentialId: CRED_B, deps: { store, getAssertion: makeAssertion(9) } })
-      .catch((e) => {
-        expect(e.message).not.toMatch(/Account → Controllers/)
-        expect(e.message).toMatch(/Recovery/)
-      })
-  })
-
-  it('allowInit bootstraps a fresh seed for a stranded credential (single-device register self-heal)', async () => {
-    const store = blobStore(storage)
-    // The account carries a stale/foreign blob for CRED_A, but this device signs as CRED_B and has
-    // no on-chain key — the caller opts into a safe bootstrap instead of dead-ending.
-    await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_A, deps: { store, getAssertion: makeAssertion(1) },
-    })
-    const keys = await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_B, allowInit: true, deps: { store, getAssertion: makeAssertion(9) },
-    })
-    expect(keys.publicKey).toHaveLength(32)
-    // The bootstrap wrote a wrapped seed for CRED_B, so a later ceremony unwraps deterministically.
-    expect(store.get(ACCOUNT, CRED_B)).toBeTruthy()
-    const again = await ensurePasskeyEncryptionKeys({
-      account: ACCOUNT, credentialId: CRED_B, deps: { store, getAssertion: makeAssertion(9) },
-    })
-    expect(Array.from(again.publicKey)).toEqual(Array.from(keys.publicKey))
   })
 
   it('requires a bound credential id', async () => {
@@ -121,5 +90,78 @@ describe('ensurePasskeyEncryptionKeys', () => {
     await expect(
       resolveMasterSeed({ account: ACCOUNT, credentialId: null, deps: { store } })
     ).rejects.toMatchObject({ name: 'EncryptionUnavailable' })
+  })
+})
+
+// B-038: a wrapped seed lives in one browser, so "no copy here" is not "no seed exists".
+describe('a missing seed is never replaced silently', () => {
+  const setup = (state, prf = 7) => {
+    const store = blobStore(storage)
+    return { store, args: { account: ACCOUNT, credentialId: CRED_A, deps: { ...evidence(state), store, getAssertion: makeAssertion(prf) } } }
+  }
+
+  it.each(['exists-elsewhere', 'unverified', 'not-found'])('%s: throws, names the state and writes nothing', async (state) => {
+    const { store, args } = setup(state)
+    await expect(resolveMasterSeed(args)).rejects.toMatchObject({
+      name: 'EncryptionUnavailable', // the membership purchase completes on this name
+      code: state,
+      canCreate: state === 'not-found',
+    })
+    expect(store.listCredentials(ACCOUNT)).toEqual([])
+  })
+
+  it('the same synced passkey on a second browser does not get a second seed', async () => {
+    const first = blobStore(storage)
+    await resolveMasterSeed({ account: ACCOUNT, credentialId: CRED_A, deps: { ...newHere, store: first, getAssertion: makeAssertion(7) } })
+    const second = blobStore(memStorage())
+    await expect(
+      resolveMasterSeed({ account: ACCOUNT, credentialId: CRED_A, deps: { ...evidence('not-found'), store: second, getAssertion: makeAssertion(7) } })
+    ).rejects.toMatchObject({ code: 'not-found' })
+    expect(second.listCredentials(ACCOUNT)).toEqual([])
+  })
+
+  it("names the other passkey when this browser holds only that one's copy", async () => {
+    // 'not-found' on purpose: the copy here outranks chains that know nothing about it.
+    const { store, args } = setup('not-found')
+    await resolveMasterSeed({ ...args, credentialId: CRED_B, deps: { ...args.deps, ...newHere } })
+    await expect(resolveMasterSeed(args)).rejects.toMatchObject({ code: 'other-passkey', canCreate: false })
+    await expect(createMasterSeed(args)).rejects.toMatchObject({ code: 'other-passkey' })
+    await expect(
+      resolveMasterSeed({ ...args, deps: { ...args.deps, ...newHere } })
+    ).rejects.toMatchObject({ code: 'other-passkey' })
+    expect(store.listCredentials(ACCOUNT)).toEqual([CRED_B])
+  })
+
+  it('a new account: a failed read does not stop its first seed, a seed seen elsewhere does', async () => {
+    const fresh = { isNewAccount: () => true }
+    const down = setup('unverified').args
+    await expect(resolveMasterSeed({ ...down, deps: { ...down.deps, ...fresh } })).resolves.toHaveLength(32)
+    storage = memStorage()
+    const { store, args } = setup('exists-elsewhere')
+    await expect(resolveMasterSeed({ ...args, deps: { ...args.deps, ...fresh } })).rejects.toMatchObject({
+      code: 'exists-elsewhere',
+    })
+    expect(store.listCredentials(ACCOUNT)).toEqual([])
+  })
+
+  it('the new-account mark is spent by the first seed', async () => {
+    markNewAccount(ACCOUNT, CRED_A)
+    const { args } = setup('not-found')
+    delete args.deps.isNewAccount
+    await resolveMasterSeed(args)
+    expect(isNewAccount(ACCOUNT, CRED_A)).toBe(false)
+  })
+
+  it('createMasterSeed makes the first seed once the member has said so, and later sessions reuse it', async () => {
+    const { args } = setup('not-found')
+    const seed = await createMasterSeed(args)
+    expect(Array.from(await resolveMasterSeed(args))).toEqual(Array.from(seed))
+    expect(Array.from(await createMasterSeed(args))).toEqual(Array.from(seed))
+  })
+
+  it.each(['exists-elsewhere', 'unverified'])('createMasterSeed still refuses when the evidence is %s', async (state) => {
+    const { store, args } = setup(state)
+    await expect(createMasterSeed(args)).rejects.toMatchObject({ code: state })
+    expect(store.listCredentials(ACCOUNT)).toEqual([])
   })
 })
