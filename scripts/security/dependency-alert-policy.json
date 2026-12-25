@@ -41,14 +41,7 @@
       "package": "zod",
       "issue": 1728,
       "expires": "2027-01-24",
-      "reason": "Renewed 2026-12-25 on the maintainer's instruction, to unblock the pull-request queue (every PR has failed on this since 2026-12-03). This renewal is against the previous entry's own condition: #1707 has NOT moved. Re-checked the same day: the lockfile still holds vite 8.3.0 and the fix is in >=8.3.3 (latest 8.4.6). Nothing else changed: moving the bundler changes the keccak-committed bytes of every registry mini-app (spec 075 FR-022), so the upgrade ships WITH a baseline re-record and an on-chain re-publish and re-approval on Polygon and Mordor, never as a routine bump. Exposure: launch-editor's Windows existence-check bypass in the vite DEV server; production serves the static build and no vite server runs in any deployed surface. Thirty days; #1707 needs an owner before this is renewed again."
-    },
-    {
-      "ghsa": "GHSA-587h-7wmj-h5pm",
-      "package": "vite",
-      "issue": 1707,
-      "expires": "2027-01-24",
-      "reason": "Renewed 2026-12-25 on the maintainer's instruction, to unblock the pull-request queue (every PR has failed on this since 2026-12-03). This renewal is against the previous entry's own condition: #1707 has NOT moved. Re-checked the same day: the lockfile still holds vite 8.3.0 and the fix is in >=8.3.3 (latest 8.4.6). Nothing else changed: moving the bundler changes the keccak-committed bytes of every registry mini-app (spec 075 FR-022), so the upgrade ships WITH a baseline re-record and an on-chain re-publish and re-approval on Polygon and Mordor, never as a routine bump. Exposure: launch-editor's Windows existence-check bypass in the vite DEV server; production serves the static build and no vite server runs in any deployed surface. Thirty days; #1707 needs an owner before this is renewed again."
+      "reason": "Renewed 2026-12-25 on the maintainer's instruction, to unblock the pull-request queue (every PR had failed on this since 2026-12-23). Re-checked the same day: zod@3.25.76 is still the hoisted copy and still reaches the FRONTEND bundle only, transitively. The upstreams have moved in part: @coinbase/cdp-sdk now takes zod ^4.6.7 (1.65.0; we hold 1.55.0), but @reown/appkit-wallet still pins zod 3.22.4 at its latest 2.0.0 and web3-validator 2.0.6 still needs ^3.21.4, so a forced zod 4 still sits under the wallet-connect path. Exposure unchanged: memory exhaustion validating an oversized constrained collection, i.e. one member's own browser tab; no server, no funds. #1728 has no activity; thirty days, and the next renewal needs it to show the Reown and web3-validator position. (This text replaces the vite reason that the 2026-12-25 renewal wrote onto this entry by mistake.)"
     }
   ]
 }

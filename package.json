@@ -217,6 +217,24 @@
     "apisauce": {
       "axios": "^0.33.0"
     },
+    "ethers": {
+      "ws": "^8.23.0"
+    },
+    "viem": {
+      "ws": "^8.23.0"
+    },
+    "@ethersproject/providers": {
+      "ws": "^8.23.0"
+    },
+    "@walletconnect/core": {
+      "es-toolkit": "^1.53.1"
+    },
+    "@walletconnect/universal-provider": {
+      "es-toolkit": "^1.53.1"
+    },
+    "vite": {
+      "rolldown": "1.2.8"
+    },
     "elliptic": "^6.6.1",
     "lodash": "^4.18.0",
     "protobufjs": "^7.5.6",

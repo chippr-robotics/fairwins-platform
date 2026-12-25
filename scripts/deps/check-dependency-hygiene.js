@@ -307,6 +307,54 @@ if (fs.existsSync(lockPath)) {
   }
 }
 
+// ── the bundler hold ────────────────────────────────────────────────────────────────────────────
+//
+// The mini-app output bytes are keccak-committed on-chain and they follow ROLLDOWN, not vite
+// (measured 2026-12-25: vite 8.3.8 on rolldown 1.2.8 reproduces every committed file; on 1.2.19 it
+// does not). So the root `overrides` holds `vite` ▸ `rolldown` at an exact version, which is what
+// let vite take its dev-server security fixes without an on-chain re-publish.
+//
+// A hold like that is BELOW the range vite declares, and npm says nothing about it — an override
+// is consent to exactly that. Nothing else would notice a later vite bump onto a minor that expects
+// a much newer bundler (8.4 declares ~1.6) being paired with the held one: the byte gate would
+// still match, because the bundler did not move. So while a hold is declared:
+//   · the lockfile must actually carry the held version (a hold that is not in effect is a lie), and
+//   · the locked vite must declare a rolldown range on the SAME major.minor as the held version.
+// Lifting the hold is the toolchain byte move of docs/runbooks/miniapp-registry-operations.md §7.1.
+const bundlerHold = [];
+{
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const held = rootPkg.overrides && rootPkg.overrides.vite && rootPkg.overrides.vite.rolldown;
+  if (held !== undefined) {
+    const line = (v) => (String(v).match(/(\d+)\.(\d+)\.\d+/) || []).slice(1, 3).join(".");
+    if (!/^\d+\.\d+\.\d+$/.test(String(held))) {
+      bundlerHold.push(`overrides.vite.rolldown is "${held}" — a hold must be one exact version, not a range.`);
+    } else if (!fs.existsSync(lockPath)) {
+      bundlerHold.push("package-lock.json is missing, so the rolldown hold cannot be checked.");
+    } else {
+      const pk = JSON.parse(fs.readFileSync(lockPath, "utf8")).packages || {};
+      const copies = Object.keys(pk).filter((k) => k.endsWith("node_modules/rolldown"));
+      const vites = Object.keys(pk).filter((k) => k.endsWith("node_modules/vite"));
+      if (!copies.length) bundlerHold.push("the lockfile holds no rolldown at all.");
+      for (const k of copies) {
+        if (pk[k].version !== held) {
+          bundlerHold.push(`${k} is ${pk[k].version}, but the hold says ${held} — the hold is not in effect.`);
+        }
+      }
+      if (!vites.length) bundlerHold.push("the lockfile holds no vite, so the pairing cannot be checked.");
+      for (const k of vites) {
+        const want = pk[k].dependencies && pk[k].dependencies.rolldown;
+        if (!want || line(want) !== line(held)) {
+          bundlerHold.push(
+            `${k}@${pk[k].version} declares rolldown "${want}", a different line from the held ${held}. ` +
+              "That pairing was never verified.",
+          );
+        }
+      }
+    }
+  }
+}
+
 // ── report ───────────────────────────────────────────────────────────────────────────────────
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify(problems, null, 2));
@@ -335,6 +383,18 @@ if (emptyUnits.length) {
     "\n  This gate reports nothing about them, which reads as a pass. Usually the unit's source moved\n" +
       "  into a directory this script treats as build output (see IGNORED_DIRS). If the package really\n" +
       "  ships no JS/TS, say so explicitly here rather than leaving the silence.",
+  );
+}
+
+if (bundlerHold.length) {
+  failed = true;
+  console.error(`\n::error::the rolldown hold under vite is not sound (${bundlerHold.length}):`);
+  for (const m of bundlerHold) console.error(`  · ${m}`);
+  console.error(
+    "\n  The hold exists because the mini-app bytes committed on-chain follow the bundler. Either keep\n" +
+      "  vite on the minor that pairs with the held rolldown, or lift the hold as the toolchain byte\n" +
+      "  move it is (docs/runbooks/miniapp-registry-operations.md §7.1, issue #1707): baseline\n" +
+      "  re-record, version bump, re-publish and re-approval on each cohort.",
   );
 }
 
