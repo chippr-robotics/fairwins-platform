@@ -600,13 +600,32 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "type": "text",
+      "title": "Hashprice — open fee (native coin) — NOT YET LIVE",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 49
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nREGISTERED, NOT READ. The `hashperp.open` FeeRouter service (spec 124) prices the fee a member pays when requesting a HashPerp position: floor(notional x bps), in the chain's native coin (METC on Mordor, ETC on Ethereum Classic), sent by the member's own HashPerpAccount directly to the FeeRouter treasury. The rate is 0 bps at launch and the cap is 250. It is NOT a FeeRouter `FeeCharged` amount and NOT USDC, so no collector here can read it: the facts live in each account's `OpenRequested` event. Shown as not-yet-read and excluded from every total; promoting it means a native-coin collector over the factory's accounts on Ethereum Classic."
+      }
+    },
+    {
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "type": "timeseries",
       "title": "Fees waived (no treasury configured)",
       "description": "Fee amounts skipped because the FeeRouter had no treasury set (FeeSkippedNoTreasury). This is revenue forgone for a fixable configuration reason. It is NOT earned revenue and is never added to any revenue total — it is displayed so that a silently misconfigured fee path stops looking like a quiet day.",
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 49
       },
       "fieldConfig": {
@@ -651,7 +670,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 14,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -662,8 +681,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 49
+        "x": 0,
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -707,7 +726,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 15,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -718,7 +737,7 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 57
       },
       "fieldConfig": {
@@ -763,7 +782,7 @@
       ]
     },
     {
-      "id": 15,
+      "id": 16,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -774,8 +793,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 57
+        "x": 0,
+        "y": 65
       },
       "fieldConfig": {
         "defaults": {
@@ -819,7 +838,7 @@
       ]
     },
     {
-      "id": 16,
+      "id": 17,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -830,7 +849,7 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 65
       },
       "fieldConfig": {
@@ -875,7 +894,7 @@
       ]
     },
     {
-      "id": 17,
+      "id": 18,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -886,8 +905,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 65
+        "x": 0,
+        "y": 73
       },
       "fieldConfig": {
         "defaults": {
@@ -931,7 +950,7 @@
       ]
     },
     {
-      "id": 18,
+      "id": 19,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -942,7 +961,7 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 73
       },
       "fieldConfig": {
@@ -987,7 +1006,7 @@
       ]
     },
     {
-      "id": 19,
+      "id": 20,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -997,31 +1016,12 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 73
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE — and NOT CASH. When a member opens and funds a GutterToken account through the referral-coded signup link on the Assistant tab (spec 104), GutterToken credits FairWins’ own GutterToken account with prepaid usage credit (docs: 15% of the referee’s FIRST deposit, capped at $50; non-refundable, non-cashable, self-referral void). It is in-kind credit that can only be spent on model calls from that account, so it is never revenue in USD and must never be summed with the cash sources. No referral code is registered yet and, more fundamentally, nothing can read the figure: GutterToken publishes no balance or referral endpoint, so no collector could ever report it — the honest state is not-yet-live with no metric, and it is excluded from every total. If P3 (a FairWins-owned GutterToken account as the FairWins rail’s upstream) is adopted, this credit accrues on the same account that assistant-model-api would then be billed to, and offsets that cost; the two entries should be promoted together, with this one staying an in-kind offset rather than becoming a revenue line."
-      }
-    },
-    {
-      "id": 20,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "type": "text",
-      "title": "Mini-app licenses — NOT YET LIVE",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
         "y": 81
       },
       "options": {
         "mode": "markdown",
-        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE. contracts/apps/MiniAppRegistry.sol has no fee, price or payable function as of spec 089, so there is no licensing revenue to read. Shown as not-yet-live and excluded from every total."
+        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE — and NOT CASH. When a member opens and funds a GutterToken account through the referral-coded signup link on the Assistant tab (spec 104), GutterToken credits FairWins’ own GutterToken account with prepaid usage credit (docs: 15% of the referee’s FIRST deposit, capped at $50; non-refundable, non-cashable, self-referral void). It is in-kind credit that can only be spent on model calls from that account, so it is never revenue in USD and must never be summed with the cash sources. No referral code is registered yet and, more fundamentally, nothing can read the figure: GutterToken publishes no balance or referral endpoint, so no collector could ever report it — the honest state is not-yet-live with no metric, and it is excluded from every total. If P3 (a FairWins-owned GutterToken account as the FairWins rail’s upstream) is adopted, this credit accrues on the same account that assistant-model-api would then be billed to, and offsets that cost; the two entries should be promoted together, with this one staying an in-kind offset rather than becoming a revenue line."
       }
     },
     {
@@ -1031,7 +1031,7 @@
         "uid": "${datasource}"
       },
       "type": "text",
-      "title": "Wager platform fee — NOT YET LIVE",
+      "title": "Mini-app licenses — NOT YET LIVE",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -1040,11 +1040,30 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE. WagerRegistry escrows stakes and takes no platform cut, so wagers currently generate volume but no direct revenue. Shown as not-yet-live and excluded from every total."
+        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE. contracts/apps/MiniAppRegistry.sol has no fee, price or payable function as of spec 089, so there is no licensing revenue to read. Shown as not-yet-live and excluded from every total."
       }
     },
     {
       "id": 22,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "type": "text",
+      "title": "Wager platform fee — NOT YET LIVE",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 89
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Not yet live.** This source is declared, and produces no value on any current deployment, so it is excluded from every total. That covers two different situations — a path that does not exist anywhere, and one that is built but switched off — and the text below says which this is.\n\nPLANNED, NOT LIVE. WagerRegistry escrows stakes and takes no platform cut, so wagers currently generate volume but no direct revenue. Shown as not-yet-live and excluded from every total."
+      }
+    },
+    {
+      "id": 23,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1055,7 +1074,7 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 89
       },
       "fieldConfig": {
