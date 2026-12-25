@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 128 |
-| With a member-facing flow | 102 |
-| Member-facing flows | 252 |
+| Spec directories | 129 |
+| With a member-facing flow | 103 |
+| Member-facing flows | 255 |
 | 🟢 covered | 201 |
 | 🟡 partial | 5 |
-| 🔴 absent | 37 |
+| 🔴 absent | 40 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -386,7 +386,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Disclosure — a member consents to a cost
 
-25 flows — 🟢 20 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
+26 flows — 🟢 20 · 🟡 0 · 🔴 5 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -498,9 +498,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `encryption-keys.counterparty-old-key` | Before sharing private terms with a counterparty who has only an old key, the member is told what is not protected | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
 
+### `126-retired-key-verdicts-and-frame-reads` — Retired-key verdicts and frame-transaction reads
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+
 ## Access — gating, identity and permission
 
-66 flows — 🟢 49 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
+67 flows — 🟢 49 · 🟡 0 · 🔴 18 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -738,9 +744,15 @@ establish the outcome. They are listed in full at the end of this document.
 | `encryption-keys.legacy-read` | Private terms and backups encrypted under an earlier key version still open after the member moves to the new key | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
 | `encryption-keys.missing-secret` | A missing or unreadable secret is stated as that, never as 'no data', and nothing replaces it silently | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
 
+### `126-retired-key-verdicts-and-frame-reads` — Retired-key verdicts and frame-transaction reads
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+
 ## Information — read-only surfaces
 
-60 flows — 🟢 57 · 🟡 0 · 🔴 3 · ⚪ 0 · covered-but-not-proven 12
+61 flows — 🟢 57 · 🟡 0 · 🔴 4 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -1006,6 +1018,12 @@ establish the outcome. They are listed in full at the end of this document.
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
 | `hashperp.market-read` | Trade ▸ Hashprice renders index, mark, funding and open interest from the market's own chain; an unreadable market is stated and shows no zero | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
+
+### `126-retired-key-verdicts-and-frame-reads` — Retired-key verdicts and frame-transaction reads
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `frame-reads.partial-result` | A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
 
 ## No member consequence
 
