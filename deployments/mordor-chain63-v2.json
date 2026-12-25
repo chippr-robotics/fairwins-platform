@@ -45,7 +45,8 @@
     "accountImpl": "0xfC5086A397e4FbAAF8f73892807415Da8d255E61",
     "p256Verifier": null,
     "miniAppRegistry": "0xFEd626025225A3B1aB3BA72D429B8c9C74cb5058",
-    "miniAppRegistryImpl": "0xc8Dd8601b35aDa3AF367C9E41f24Fd0503Ced674"
+    "miniAppRegistryImpl": "0xc8Dd8601b35aDa3AF367C9E41f24Fd0503Ced674",
+    "hashPerp": "0x78F8f9de398516f1381DDefBFC367297Cc6FC737"
   },
   "mocks": {
     "mockSanctionsOracle": "0xa5F0bB3a63C55721078be5ee80653E9cB0927D9E"
@@ -100,7 +101,8 @@
     "safeProposalHub": 16645531,
     "feeRouter": 16646334,
     "miniAppRegistry": 16685064,
-    "accountFactory": 16650970
+    "accountFactory": 16650970,
+    "hashPerp": 17654482
   },
   "tokenMintDeployedAt": "2026-06-23T20:29:36.569Z",
   "tokenV2UpgradedAt": "2026-06-23T23:13:49.946Z",
@@ -121,5 +123,7 @@
     "rationale": "They are abandoned testnet iterations holding testnet play money. Migrating them would cost ~120 transactions to secure nothing. The 10 RECORDED Mordor contracts were migrated in full to the admin Safe 0xcf76db7aa9Fb1BFe08E010468F3344bB45830447.",
     "consequence": "Anyone finding the compromised key with authority on an unrecorded Mordor contract should treat that as expected. Do NOT deploy anything new that depends on these, and do not read their state as trustworthy.",
     "seeAlso": "docs/runbooks/key-compromise-recovery.md"
-  }
+  },
+  "hashPerpRecordedAt": "2026-12-25T00:00:00.000Z",
+  "hashPerpNote": "contracts.hashPerp is the BARE market (chippr-robotics/hash_perp v0.4.0), deployed from that repository through CREATE2, not by this repo's deploy scripts. It is immutable and has no owner, so it carries no role and no constructorArgs here; its CREATE2 inputs are in deployments/hashperp-create2.json. The spec-124 account factory (hashPerpAccountFactory) is appended by scripts/deploy/deploy-hashperp-accounts.js."
 }

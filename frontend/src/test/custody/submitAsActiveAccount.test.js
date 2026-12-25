@@ -56,6 +56,15 @@ describe('submitAsActiveAccount (personal mode)', () => {
     expect(res).toEqual({ kind: 'sent', txHash: '0xdeadbeef' })
     expect(signer.sendTransaction).toHaveBeenCalledWith({ to: TO, value: 7n, data: '0x' })
   })
+
+  // Spec 124 — toStrictEqual, because toHaveBeenCalledWith would accept `gasLimit: undefined`.
+  it('leaves the request untouched when no gas is named, and pins gasLimit when it is', async () => {
+    const signer = { sendTransaction: vi.fn().mockResolvedValue({ hash: '0xdeadbeef' }) }
+    const payload = { to: TO, value: 7n, data: '0x' }
+    await submitAsActiveAccount(payload, { mode: 'personal', signer })
+    await submitAsActiveAccount({ ...payload, gas: 900_000n }, { mode: 'personal', signer })
+    expect(signer.sendTransaction.mock.calls).toStrictEqual([[payload], [{ ...payload, gasLimit: 900_000n }]])
+  })
 })
 
 describe('submitAsActiveAccount (vault mode) guards', () => {

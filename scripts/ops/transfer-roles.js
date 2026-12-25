@@ -53,6 +53,10 @@ const MANAGED = [
   // (#966), so a fresh deploy needs no handoff; factories deployed before that, or with
   // POOL_ADMIN=deployer, hold a deployer admin and need the same handoff as the rest.
   { key: "fundingPoolFactory", contract: "FundingPoolFactory" },
+  // spec 124. deploy-hashperp-accounts.js initialises with the chain's admin Safe; a factory
+  // deployed with HASHPERP_ADMIN=deployer needs the same handoff as the rest. Its accounts carry
+  // no role at all: each is callable by its member and nobody else.
+  { key: "hashPerpAccountFactory", contract: "HashPerpAccountFactory" },
 ];
 
 /** Every `X_ROLE()` view a contract exposes — so a new role cannot be silently left behind. */

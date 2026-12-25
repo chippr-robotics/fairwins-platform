@@ -99,6 +99,8 @@ const MANAGED = [
   // spec 103 (#1410). Deployed with initArgs[0] = deployer, so it lands holding a deployer admin and
   // joins this ceremony rather than needing one of its own.
   ["fundingPoolFactory", "FundingPoolFactory"],
+  // spec 124. Initialised with the chain's admin Safe by default, so it normally has nothing stale.
+  ["hashPerpAccountFactory", "HashPerpAccountFactory"],
 ];
 
 const CHAINS = {

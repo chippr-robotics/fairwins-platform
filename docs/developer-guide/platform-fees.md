@@ -82,6 +82,7 @@ Perps admin ──setUiFeeFactor (wallet tx)─────────▶ GMX E
 | `polymarket.taker` | ConfigOnly | 100 bps | 50 bps | FeeRouter (gateway reads) | notional traded |
 | `polymarket.maker` | ConfigOnly | 50 bps | 0 bps | FeeRouter (gateway reads) | notional traded |
 | `perps.hyperliquid.builder` | ConfigOnly | 10 bps | **0 bps** | FeeRouter (gateway reads) | order notional — *not charged; HL trading is not enabled* |
+| `hashperp.open` | ConfigOnly | 250 bps | **0 bps** | FeeRouter (the member's `HashPerpAccount` reads it through its factory) | entry notional of a HashPerp position, in the chain's **native coin**, entry only — *spec 124; registered on no network yet* |
 | GMX v2 UI fee — **no service** | — | 10 bps (`MAX_UI_FEE_FACTOR`) | 5 bps | **GMX's DataStore on Arbitrum** | notional, on **open and close** — *configured, not charged: perps trading is flagged off* |
 | Gains referral — **no service** | — | — | venue-paid, **earns nothing until Gains whitelists us** | Gains Network | nothing — the member's price is unchanged |
 

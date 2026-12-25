@@ -203,7 +203,15 @@ A planned source declares **no metric**, emits no value, and is excluded from ev
 as *NOT YET LIVE*. The alternative — showing `$0` — is indistinguishable from a shipped source
 earning nothing, and would quietly close a question that is still open.
 
-Four sources are `status: 'planned'`, in three groups:
+Five sources are `status: 'planned'`, in four groups:
+
+**Registered, and no collector can read it.** `fee-hashperp-open` (spec 124) is a real FeeRouter
+service, `hashperp.open`, at a rate of zero. It is the one FeeRouter service that is not `live`,
+because the router never sees the money: the member's own `HashPerpAccount` reads the rate, computes
+the fee and pays the treasury in the chain's **native coin**, so there is no `FeeCharged` event and
+the existing fee collector has nothing to scan. It is catalogued so C2 can account for the service
+id, and it stays `planned` until a collector reads the accounts' `OpenRequested` events on a network
+whose coin has a price. Mordor's does not.
 
 **Does not exist anywhere.** `miniapp-licenses` and `wager-platform-fee` were named in the brief as
 revenue streams and neither exists on chain: `MiniAppRegistry` has no fee, price or `payable`

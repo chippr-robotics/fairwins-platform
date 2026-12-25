@@ -16,6 +16,7 @@ const path = require("path");
 const VALUE_DIRS = [
   "wagers", "pools", "bridge", "liquidity", "staking", "fees", "account", "custody",
   "access", "naming", "apps", "clearpath", "oracles", "privacy", "tokens", "upgradeable",
+  "hashperp",
 ];
 
 /** Repo-relative path predicates for what is NOT first-party production code. */

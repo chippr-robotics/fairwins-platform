@@ -1,7 +1,8 @@
 /**
  * TradeSection (spec 082 + release 1.14.0) — the Trade tab's view switcher: Swap (the existing
  * TradePanel, untouched and still the default) | Wrap (the existing WrapView, moved here from
- * Transfer) | Perps (the cross-venue perpetual-futures view).
+ * Transfer) | Perps (the cross-venue perpetual-futures view) |
+ * Hashprice (spec 124, the ETC hashprice swap; tenant feature `hashperp` and a deployed market).
  *
  * The active view derives from `?view=` (the PayTransferPanel/EarnPanel idiom) so
  * `/wallet?tab=trade&view=perps` and `/wallet?tab=trade&view=wrap` are direct links and
@@ -19,15 +20,20 @@ import TradePanel from './TradePanel'
 import PerpsView from '../perps/PerpsView'
 import WrapView from '../wallet/WrapView'
 import { perpsGatewayUrl } from '../../config/perps'
+import HashPerpView from '../hashperp/HashPerpView'
+import { hashPerpAvailable } from '../../config/hashPerp'
+import { isFeatureEnabled } from '../../config/tenant'
 
 export default function TradeSection() {
   const [searchParams, setSearchParams] = useSearchParams()
   const perpsPossible = perpsGatewayUrl() !== ''
+  const hashpricePossible = isFeatureEnabled('hashperp') && hashPerpAvailable()
 
   const TABS = [
     { id: 'swap', label: 'Swap' },
     { id: 'wrap', label: 'Wrap' },
     ...(perpsPossible ? [{ id: 'perps', label: 'Perps' }] : []),
+    ...(hashpricePossible ? [{ id: 'hashprice', label: 'Hashprice' }] : []),
   ]
   const requested = searchParams.get('view')
   const view = TABS.some((t) => t.id === requested) ? requested : 'swap'
@@ -68,6 +74,11 @@ export default function TradeSection() {
       {view === 'perps' && (
         <div role="tabpanel" aria-label="Perps" data-attention="trade-perps">
           <PerpsView />
+        </div>
+      )}
+      {view === 'hashprice' && (
+        <div role="tabpanel" aria-label="Hashprice" data-attention="trade-hashprice">
+          <HashPerpView />
         </div>
       )}
     </div>

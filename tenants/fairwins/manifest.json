@@ -105,7 +105,8 @@
       "recovery",
       "assistant",
       "assistant-byok",
-      "news"
+      "news",
+      "hashperp"
     ],
     "chains": {
       "mainnet": [

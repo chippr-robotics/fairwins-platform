@@ -76,6 +76,20 @@ const MORDOR_CONTRACTS = {
   feeRouter: '0x5249e3008Cb1Eb81B5BF39148B7760B1c36e516e',
   entryPoint: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
   accountFactory: '0xd519C25e9dEd0DAC586B764574100479CB318734',
+  /*
+   * HashPerp (spec 124) — the ETC hashprice swap. `hashPerp` is the BARE market: one immutable
+   * contract with no owner (chippr-robotics/hash_perp v0.4.0), deployed through CREATE2, so its
+   * address is a function of its bytecode and its parameter set — see config/hashPerp.js, which
+   * re-derives this address from the recorded CREATE2 inputs and fails a test if they disagree.
+   * The app never writes to it directly: writes go through the member's own trading account,
+   * cloned by `hashPerpAccountFactory`. Empty until `deploy-hashperp-accounts.js` runs;
+   * `npm run sync:frontend-contracts` populates them. Factory undeployed ⇒ the Hashprice view
+   * reads the market and says trading is not available here yet — never a control that throws.
+   */
+  hashPerp: '0x78F8f9de398516f1381DDefBFC367297Cc6FC737',
+  hashPerpAccountFactory: '',
+  hashPerpAccountFactoryImpl: '',
+  hashPerpAccountImpl: '',
 }
 
 // Local Hardhat sandbox (chainId 1337) — populated by deploy.js + sync.
@@ -302,6 +316,17 @@ const ETC_CONTRACTS = {
   policyGuardSetup: '0xD0CB9D0ca2E56e9552cb833eC6D16F86ce818C2b',
   entryPoint: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
   accountFactory: '0xd519C25e9dEd0DAC586B764574100479CB318734',
+  /*
+   * HashPerp (spec 124) is NOT deployed on Ethereum Classic. These keys are declared and EMPTY
+   * on purpose: the market's address here is already fixed by its ETC parameter set (CREATE2 —
+   * config/hashPerp.js derives it), but an address nothing is deployed at is not a deployment,
+   * and this map only ever states what is on chain. `sync:frontend-contracts` fills them in
+   * from deployments/etc-chain61-v2.json once the market and the account factory exist.
+   */
+  hashPerp: '',
+  hashPerpAccountFactory: '',
+  hashPerpAccountFactoryImpl: '',
+  hashPerpAccountImpl: '',
 }
 
 // Spec 067 bridge/liquidity networks. These chains host NO FairWins wager/membership
@@ -414,6 +439,8 @@ const DEPLOYMENT_BLOCKS_BY_CHAIN = {
     wagerPoolFactory: 16495564,
     safeProposalHub: 16645531,
     miniAppRegistry: 16685064,
+    // HashPerp v0.4.0 (spec 124): the bound for its own event scans.
+    hashPerp: 17654482,
   },
   // Custody-only chains (spec 068). `safeProposalHub` MUST carry a block on every custody chain or
   // useVaultProposals refuses to scan and proposal discovery is silently dead there.
