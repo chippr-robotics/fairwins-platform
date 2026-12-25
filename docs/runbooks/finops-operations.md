@@ -427,10 +427,19 @@ exist to prevent.
 
 ### planned-sources
 
-Four sources are declared and **not live**. They render as *not yet live*, contribute nothing to any
+Five sources are declared and **not live**. They render as *not yet live*, contribute nothing to any
 total, and emit no metric — a `planned` source showing `$0` would be indistinguishable from a shipped
-source earning nothing (FR-014). They fall into three groups, and the difference decides how each is
+source earning nothing (FR-014). They fall into four groups, and the difference decides how each is
 watched.
+
+**Registered, and no collector can read it.** `fee-hashperp-open` (spec 124): FeeRouter service
+`hashperp.open`, rate 0. The fee is charged by each member's `HashPerpAccount` in the chain's native
+coin and paid straight to `feeRouter.treasury()`; the router emits no `FeeCharged` for it, so the
+FeeRouter collector cannot see it at any rate. Before anyone sets a non-zero rate on a network whose
+coin has value, build the collector (the accounts' `OpenRequested` events carry `fee` and
+`treasury`; the account list is the factory's `AccountCreated` log) and promote the entry to `live`
+in the same change. Until then a non-zero rate is revenue the dashboards do not show. See
+`docs/runbooks/hashperp-operations.md`.
 
 **Readable by nobody, and not cash.** `referral-guttertoken` (spec 104): when a member funds a
 GutterToken account through the referral-coded signup link on the Assistant tab, GutterToken credits

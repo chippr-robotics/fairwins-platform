@@ -300,6 +300,61 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   a plain-link fallback (never blocked). Module optional (`PERPS_ENABLED`) — off ⇒ 503
   `perps_unconfigured`, SPA hides the tab; testnet cohort ⇒ honest mainnet-only notice, never
   cross-cohort data. See `docs/developer-guide/perps.md` + `specs/082-perps-trade-view/`.
+- **Hashprice (spec 124) puts ONE ACCOUNT PER MEMBER in front of HashPerp, never a router.**
+  HashPerp (chippr-robotics/hash_perp v0.4.0, immutable, no owner, unaudited research code) keys every
+  balance and position to `msg.sender` and has no `…For` path, so whatever sits in front of it OWNS
+  what it forwards. A shared router would hold every member's margin under one HashPerp balance that
+  third-party calls credit in blocks it never sees — a custody ledger that cannot be reconciled — and
+  is refused. Each member gets an immutable ERC-1167 `HashPerpAccount` (template key
+  `hashPerpAccountImpl`) created by the UUPS `HashPerpAccountFactory` (`hashPerpAccountFactory` /
+  `hashPerpAccountFactoryImpl`). Five rules:
+  (1) **The account has NO operator, rescue function, recipient parameter or upgrade path, and
+  `owner` never changes** — the absence is the design; coin leaves to the owner (`withdraw`, `sweep`)
+  and, for the fee of a request to open, to the FeeRouter treasury, and nowhere else.
+  (2) **The factory is read in ONE place, opening** (`openTerms`: pause, sanctions, rate, treasury).
+  Close, margin, deposit, poke and withdraw never read it, so for an account that EXISTS a pause, a
+  broken FeeRouter, a reverting treasury or a hostile factory upgrade can stop or price its next
+  position and nothing else. Never add a factory read to an exit path, and never call the pause
+  "trading paused". **Do not shorten that to "an upgrade cannot touch member funds"** — the first
+  draft did, and review caught it: the admin and upgrader ARE trusted with the code of every account
+  created after a template change or upgrade (only `hashPerp()` is checked), with the coin of a first
+  open (`createAccountAndOpen` passes `msg.value` through factory code), and with what `accountOf`
+  answers. In the app, **no address is used until the account ITSELF names the member as `owner()`**
+  — the factory's answer included — and an address confirmed that way is remembered on the device
+  (`hashperp_accounts`, public, not in the backup) and KEPT while it names the member: a factory that
+  cannot be read (`factoryUnread`) or that later answers differently (`factoryDisagrees`) removes the
+  ticket, never the exits, and never overwrites the remembered address. A device that has not yet
+  confirmed an account still depends on the factory to find it.
+  (3) **Fee = FeeRouter service `hashperp.open`, `ConfigOnly`, cap 250 bps, rate 0 at launch, on
+  ENTRY NOTIONAL ONLY**, in the chain's native coin, computed by the ACCOUNT (the factory supplies a
+  rate and a payee, never an amount), bound by `MAX_FEE_BPS` in the account's code and by the
+  member's `maxFeeBps`. **`maxFeeBps` alone is NOT the consent here**: the member types a size in
+  hashrate, so the fee's base is the index at inclusion, and a rate ceiling bounds the amount only
+  when the base is a number the member typed (the spec-060 wrappers). The account also takes
+  `maxFee` in wei and reverts `FeeAboveMaximum` above it; the app passes the quote plus 10% and sends
+  exactly that for the fee, so it cannot be made up from margin or the balance at the market, and the
+  ticket states the ceiling in coin. The unused part is credited to the account. The app quotes from
+  the router the FACTORY holds (`lib/hashperp/reads.js#readOpenFeeQuote`), not the configured one.
+  (4) **The market's address is DERIVED, never typed.** `deployments/hashperp-create2.json` holds the
+  CREATE2 inputs (Arachnid proxy, salt, init-code hash per network); `npm run hashperp:predict --
+  --check` and `test/hashperp/Create2Record.test.js` fail on an address that disagrees with them or
+  with `frontend/src/config/hashPerp.js`. **A derived address is not a deployment**: Mordor 63 is
+  deployed; Ethereum Classic 61 is a PREDICTION from a draft parameter set (`0xebcD…2c68`), its
+  `hashPerp` key stays EMPTY until code exists there, and a changed parameter is a changed address.
+  (5) **Availability is two facts**: market recorded ⇒ the Trade ▸ Hashprice tab and a read-only
+  market; factory recorded ⇒ trading. The factory is recorded on NO network yet. HashPerp itself is
+  not compiled by this repo (0.8.28/`shanghai` vs 0.8.24/`paris`): tests deploy the recorded
+  `test/hashperp/fixtures/HashPerpHarness.json`, and `IHashPerp.sol` is the only Solidity held about
+  it. ETC and Mordor have no bundler, so a session with no signer is told so in place of the button
+  (the rail comes from `resolveWriteRail`, signer first). **Positions are never trusted to one
+  list**: HashPerp has no per-owner index and reorders its list when a position closes, so every page
+  is read at ONE block, the account's own `OpenRequested` log completes the list past the 500 bound,
+  and when that log is unread the list says it may be missing positions and offers lookup by number.
+  A close sends only what the account's balance lacks, so an empty wallet does not block an exit. Not
+  done here: on-chain Cypress coverage and the legal amendment (the texts describe perps as
+  third-party venues) — both are prerequisites of any network whose coin has value. See
+  `docs/developer-guide/hashprice-perp.md` + `docs/runbooks/hashperp-operations.md` +
+  `specs/124-hashprice-perp/`.
 - **Platform fees (spec 060) have ONE source of truth: the `FeeRouter`** (UUPS proxy, deployment keys
   `feeRouter` / `feeRouterImpl`, `contracts/fees/`). Every configurable fee lives there as a
   `bytes32 serviceId` (keccak of e.g. `earn.lend`, `polymarket.taker`) with a per-service hard cap
@@ -831,9 +886,11 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   (4) **LABELS COME FROM BOUNDED ENUMERATIONS** (`schema.js`) — never a member address, wager id or
   tx hash, which makes series count a function of usage and outgrows the tier in days.
   (5) **`infra/grafana/` IS GENERATED AND COMMITTED** — never hand-edit it (C5 regenerate-and-diff),
-  and a dashboard edited in the Grafana UI is drift that the next provision overwrites. Four sources
+  and a dashboard edited in the Grafana UI is drift that the next provision overwrites. Five sources
   are catalogued `planned` — they show as NOT YET LIVE, declare no metric, and contribute nothing to
-  any total — and they split three ways: `miniapp licenses` / `wager platform fee` exist NOWHERE (no
+  any total — and they split four ways: `fee-hashperp-open` (spec 124) is a REGISTERED FeeRouter service
+  that no collector can read, because the member's own account charges it in the chain's native coin and
+  the router emits no `FeeCharged`; `miniapp licenses` / `wager platform fee` exist NOWHERE (no
   contract has a fee); `assistant-model-api` is **built and offered on no deployment** (spec 095, flag
   commented out in `infra/vm/gateway/docker-compose.yml`; `x402-agent-payments` sat beside it until
   its deployment switched it on and promoted it to `live` in the same change); and
