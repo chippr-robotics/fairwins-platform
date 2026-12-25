@@ -187,11 +187,19 @@ describe('ControllersPanel', () => {
     expect(blobStore().listCredentials(ACCOUNT)).toEqual(['cred-0', 'cred-new'])
   })
 
-  it('warns before removing the passkey that holds the only copy of the encryption key', () => {
-    localStorage.setItem('fairwins.passkey.wrappedSeeds.v1', JSON.stringify({ [`${ACCOUNT.toLowerCase()}:cred-1`]: { v: 1 } }))
+  it('warns before removing the passkey that holds the only usable copy, and keeps that copy', async () => {
+    // cred-ghost was wrapped for an addition that never landed: it is not a controller.
+    localStorage.setItem(
+      'fairwins.passkey.wrappedSeeds.v1',
+      JSON.stringify({ [`${ACCOUNT.toLowerCase()}:cred-1`]: { v: 1 }, [`${ACCOUNT.toLowerCase()}:cred-ghost`]: { v: 1 } })
+    )
     renderPanel()
     fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
-    expect(screen.getByRole('dialog')).toHaveTextContent(/only copy of your encryption key/i)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/only copy of your encryption key/i)
+    fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
+    await waitFor(() => expect(accountState.refresh).toHaveBeenCalled())
+    expect(blobStore().listCredentials(ACCOUNT)).toContain('cred-1')
   })
 
   it.each(['stalled', 'failed'])('a %s removal keeps the wrapped encryption key and says so (B-038)', async (state) => {

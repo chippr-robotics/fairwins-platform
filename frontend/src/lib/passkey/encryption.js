@@ -81,6 +81,8 @@ export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
   const store = deps.store ?? blobStore()
   if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   const missing = await missingSeed({ account, store, deps })
+  // That took a network read. Another call may have written this passkey's copy meanwhile.
+  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
   // can SEE is: the passkey may already have been used on another device.
   const unproven = missing.code === SEED_STATES.NOT_FOUND || missing.code === SEED_STATES.UNVERIFIED
@@ -100,6 +102,7 @@ export async function createMasterSeed({ account, credentialId, deps = {} }) {
   const store = deps.store ?? blobStore()
   if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   const missing = await missingSeed({ account, store, deps })
+  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   if (!missing.canCreate) throw missing
   return firstSeed({ account, credentialId, deps })
 }

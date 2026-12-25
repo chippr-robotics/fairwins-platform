@@ -36,7 +36,7 @@ vi.mock('../hooks/useWalletManagement', () => ({
     loginMethod: 'passkey',
     signer: null, // the whole point: no EOA signer
     sendCalls,
-    chainId: 137,
+    chainId: wallet.chainId,
     provider: readProvider,
   }),
 }))
@@ -55,6 +55,7 @@ vi.mock('../utils/legalDocs.js', () => ({
 }))
 
 const buildRegisterKeyCalls = vi.fn(() => [{ target: '0xkeyRegistry', data: '0xdead', value: 0n }])
+const wallet = { chainId: 137 }
 const hasRegisteredKey = vi.fn(async () => false)
 const lookupPublicKeyState = vi.fn(async () => ({ state: 'not-registered' }))
 const registerEncryptionKey = vi.fn(async () => ({ hash: '0x1', status: 'success' }))
@@ -124,6 +125,19 @@ describe('useEncryption — passkey encrypt/decrypt surface', () => {
     })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(sendCalls).not.toHaveBeenCalled()
+  })
+
+  it('on a network with no key registry it names one to switch to, and makes no key', async () => {
+    wallet.chainId = 8453
+    try {
+      const { result } = renderHook(() => useEncryption())
+      await act(async () => {
+        await expect(result.current.registerKeyNow({ createSeed: true })).rejects.toThrow(/Switch to \w+/)
+      })
+      expect(ensurePasskeyEncryptionKeys).not.toHaveBeenCalled()
+    } finally {
+      wallet.chainId = 137
+    }
   })
 
   it('a different published key is reported, not replaced; the same one is already registered', async () => {

@@ -47,10 +47,21 @@ import {
 import { ensurePasskeyEncryptionKeys } from '../lib/passkey/encryption.js'
 import { readSession } from '../connectors/passkey.js'
 import { getCurrentDocument } from '../utils/legalDocs.js'
+import { cohortChainIds, getNetwork } from '../config/networks.js'
+import { getContractAddressForChain, isLocalOnlyChain } from '../config/contracts.js'
 import { CURRENT_ENCRYPTION_VERSION } from '../utils/crypto/constants.js'
 
 // Cache signatures in session storage (now stores JSON with version info)
 const SIGNATURE_CACHE_KEY = 'fairwins_encryption_signature'
+
+/** The networks a key can be registered on, when `chainId` is not one of them; otherwise null. */
+function registryElsewhere(chainId) {
+  if (getContractAddressForChain('keyRegistry', chainId)) return null
+  const names = cohortChainIds()
+    .filter((id) => !isLocalOnlyChain(id) && getContractAddressForChain('keyRegistry', id))
+    .map((id) => getNetwork(id).name)
+  return names.join(' or ')
+}
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
@@ -369,6 +380,10 @@ export function useEncryption() {
     if (isPasskey) {
       if (typeof sendCalls !== 'function') {
         throw new Error('This account cannot register a key on the current transaction rail.')
+      }
+      const elsewhere = registryElsewhere(chainId)
+      if (elsewhere) {
+        throw new Error(`Encryption keys cannot be registered on this network. Switch to ${elsewhere} and try again.`)
       }
       // Registering OVERWRITES the published key, so publish only on a definite "none". A failed
       // read is not a "none", and a different key belongs to a seed this browser does not hold.

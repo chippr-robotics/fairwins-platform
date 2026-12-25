@@ -42,11 +42,16 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 // User-facing guide for how losing/replacing passkeys and recovery via a linked wallet work.
 const RECOVERY_DOCS_URL = 'https://docs.FairWins.app/user-guide/account-recovery/'
 
-function holdsOnlyKeyCopy(account, credentialId, deps) {
+/**
+ * Is this passkey the last one that can USE a copy of the encryption key? A copy held by a passkey
+ * that is not a controller (an addition that never landed) opens nothing, so it does not count.
+ */
+function holdsOnlyKeyCopy(account, credentialId, controllers, deps) {
   if (!account || !credentialId) return false
   try {
     const holders = (deps.store ?? blobStore()).listCredentials(account)
-    return holders.length === 1 && holders[0] === credentialId
+    const usable = (id) => id !== credentialId && controllers.some((c) => c.credentialId === id)
+    return holders.includes(credentialId) && !holders.some(usable)
   } catch {
     return false
   }
@@ -175,10 +180,11 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
           ownerBytes: controller.ownerBytes,
           ownerCount: BigInt(account.controllerCount),
         })
+        const keepCopy = holdsOnlyKeyCopy(address, controller.credentialId, account.controllers, deps)
         // Only a removal that is ON CHAIN may drop a wrapped key; `sendCalls` also resolves for
         // one that reverted or has not landed.
         requireIncluded(await sendCalls([{ target: address, data }]))
-        if (controller.credentialId) {
+        if (controller.credentialId && !keepCopy) {
           try {
             revokeController({ account: address, credentialId: controller.credentialId, deps })
           } catch {
@@ -186,7 +192,7 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
           }
         }
       }),
-    [run, account.controllerCount, sendCalls, address, deps]
+    [run, account.controllerCount, account.controllers, sendCalls, address, deps]
   )
 
   // Confirm handlers for the informed-consent sheets: run the action, and close
@@ -444,7 +450,7 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
             ? 'This is the key on the device you are using now — after removing it you will need another passkey or linked wallet to sign in.'
             : 'This cannot be undone from here; you would have to add the key back as a new controller.'}
         </p>
-        {holdsOnlyKeyCopy(address, pendingRemoval?.credentialId, deps) && (
+        {holdsOnlyKeyCopy(address, pendingRemoval?.credentialId, account.controllers, deps) && (
           <p className="action-sheet__warn">
             This passkey holds the only copy of your encryption key we can find in this browser. Without it you may
             lose access to your Bitcoin wallet, backup and private terms for good. Move your bitcoin out first.

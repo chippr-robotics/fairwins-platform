@@ -144,6 +144,17 @@ describe('a missing seed is never replaced silently', () => {
     expect(store.listCredentials(ACCOUNT)).toEqual([])
   })
 
+  it('a second call that was still checking uses the copy the first one wrote', async () => {
+    const { store, args } = setup('not-found')
+    const slow = { ...args.deps, isNewAccount: () => true, findSeedEvidence: () => new Promise((r) => setTimeout(() => r('not-found'), 60)) }
+    const [first, second] = await Promise.all([
+      resolveMasterSeed({ ...args, deps: { ...args.deps, isNewAccount: () => true } }),
+      resolveMasterSeed({ ...args, deps: slow }),
+    ])
+    expect(Array.from(second)).toEqual(Array.from(first))
+    expect(store.listCredentials(ACCOUNT)).toEqual([CRED_A])
+  })
+
   it('the new-account mark is spent by the first seed', async () => {
     markNewAccount(ACCOUNT, CRED_A)
     const { args } = setup('not-found')
