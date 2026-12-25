@@ -496,7 +496,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `encryption-keys.counterparty-old-key` | Before sharing private terms with a counterparty who has only an old key, the member is told what is not protected | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
+| `encryption-keys.counterparty-old-key` | Before sharing private terms with a counterparty who has only an old key, the member is told what is not protected | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
 
 ## Access — gating, identity and permission
 
@@ -734,9 +734,9 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `encryption-keys.create-and-recover` | A wallet member is told how to recover their encryption secret before any data depends on it, then recovers it in a clean browser and opens their backup | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
-| `encryption-keys.legacy-read` | Private terms and backups encrypted under an earlier key version still open after the member moves to the new key | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
-| `encryption-keys.missing-secret` | A missing or unreadable secret is stated as that, never as 'no data', and nothing replaces it silently | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
+| `encryption-keys.create-and-recover` | A wallet member is told how to recover their encryption secret before any data depends on it, then recovers it in a clean browser and opens their backup | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
+| `encryption-keys.legacy-read` | Private terms and backups encrypted under an earlier key version still open after the member moves to the new key | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
+| `encryption-keys.missing-secret` | A missing or unreadable secret is stated as that, never as 'no data', and nothing replaces it silently | 🔴 absent | none | — (proposed: no-chain) | #1785 |  |
 
 ## Information — read-only surfaces
 

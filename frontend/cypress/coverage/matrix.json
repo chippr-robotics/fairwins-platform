@@ -3979,7 +3979,7 @@
           "depth": "none",
           "risk": "access",
           "tests": [],
-          "issue": "#TBD"
+          "issue": "#1785"
         },
         {
           "id": "encryption-keys.legacy-read",
@@ -3990,7 +3990,7 @@
           "depth": "none",
           "risk": "access",
           "tests": [],
-          "issue": "#TBD"
+          "issue": "#1785"
         },
         {
           "id": "encryption-keys.missing-secret",
@@ -4001,7 +4001,7 @@
           "depth": "none",
           "risk": "access",
           "tests": [],
-          "issue": "#TBD"
+          "issue": "#1785"
         },
         {
           "id": "encryption-keys.counterparty-old-key",
@@ -4012,7 +4012,7 @@
           "depth": "none",
           "risk": "disclosure",
           "tests": [],
-          "issue": "#TBD"
+          "issue": "#1785"
         }
       ]
     }
