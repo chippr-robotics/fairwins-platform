@@ -71,13 +71,16 @@ leanSPHINCS changed between devnets, so stored keys and signatures must carry th
 - **It gains the most.** The passkey account stack is deployed on 61 and 63 but has no bundler, so it cannot send.
   Frames carry account abstraction in the protocol and need no bundler.
 - **Deploy before the fork, or change its constants.** fukuii's draft calculates that EIP-8037 at ETC's ~8M gas limit
-  caps a deployment at about 5,108 bytes of code and a block at about 81 new storage slots. Our registry facets are
-  close to 24 KB, so neither a new deployment nor an upgrade of them would fit. This is an upgrade-path risk for
+  caps a deployment at about 5,108 bytes of code and a block at about 81 new storage slots. The real cap is lower,
+  because EIP-8037 counts the transaction's execution gas against the same limit. `WagerRegistry` sits against the 24 KB
+  code limit, so neither a new deployment nor an upgrade of it would fit. This is an upgrade-path risk for
   funds already in escrow, and it is worth raising while the ECIP is a draft.
 - **Capacity is small.** EIP-8141 puts a simple leanSPHINCS transfer at about 290,000 gas, so an 8M block holds
   about 27.
-- **The draft predates the current EIP-8141**, which now also requires 7997 and 8565. The draft lists 7997 as not
-  adopted.
+- **The exclusion of EIP-8151 deserves a second look.** The rule is global, but it only affects accounts that have
+  already given up ECDSA, so it is opt-in in effect.
+- **The draft predates the current EIP-8141**, which now also requires 7851, 7997 and 8565. 8565 in turn requires 8151.
+  The draft lists 7997 as not adopted.
 - fukuii refuses type `0x06` on ETC in both new RPC methods until ETC has its own profile.
 
 **Polygon is the constraint on product planning.** Membership settles there, and so do most wagers. Frame support on
