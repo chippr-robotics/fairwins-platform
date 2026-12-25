@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 126 |
-| With a member-facing flow | 100 |
-| Member-facing flows | 243 |
+| Spec directories | 127 |
+| With a member-facing flow | 101 |
+| Member-facing flows | 248 |
 | 🟢 covered | 201 |
 | 🟡 partial | 5 |
-| 🔴 absent | 28 |
+| 🔴 absent | 33 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-95 flows — 🟢 72 · 🟡 5 · 🔴 10 · ⚪ 8 · covered-but-not-proven 0
+97 flows — 🟢 72 · 🟡 5 · 🔴 12 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -377,9 +377,16 @@ establish the outcome. They are listed in full at the end of this document.
 | `wallets.offchain-vault-approval` | Vault owners approve with off-chain Safe signatures and the API executes; no owner wallet sends a transaction | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
 | `wallets.open-owner-risk` | Loading a Safe with an outside owner screens each owner and raises the vault's risk score | 🔴 absent | none | — (proposed: on-chain) | #1766 |  |
 
+### `124-hashprice-perp` — HashPerp — the ETC hashprice swap in Trade, behind a fee wrapper
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `hashperp.request-open` | A member requests a position through their own trading account; the fee reaches the treasury and the position is listed as waiting out its notice | 🔴 absent | none | — (proposed: on-chain) | #1781 |  |
+| `hashperp.manage-close-withdraw` | A member adds margin, requests a close and withdraws their account balance to their wallet, with new positions paused | 🔴 absent | none | — (proposed: on-chain) | #1781 |  |
+
 ## Disclosure — a member consents to a cost
 
-23 flows — 🟢 20 · 🟡 0 · 🔴 2 · ⚪ 1 · covered-but-not-proven 0
+24 flows — 🟢 20 · 🟡 0 · 🔴 3 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -479,9 +486,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `api.locked-policy` | A full session reaches no origin outside the app, the API and the two named exceptions | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
 
+### `124-hashprice-perp` — HashPerp — the ETC hashprice swap in Trade, behind a fee wrapper
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `hashperp.fee-disclosure` | The ticket shows notional, required margin, the price of a request and the platform fee before signature; a zero fee shows no fee line and an unreadable rate reads 'could not be confirmed' | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
+
 ## Access — gating, identity and permission
 
-62 flows — 🟢 49 · 🟡 0 · 🔴 13 · ⚪ 0 · covered-but-not-proven 1
+63 flows — 🟢 49 · 🟡 0 · 🔴 14 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -705,9 +718,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `tenant.feature-off-absent` | A build with a feature off has none of its routes, nav entries or outside hosts | 🔴 absent | none | — (proposed: no-chain) | #1768 |  |
 
+### `124-hashprice-perp` — HashPerp — the ETC hashprice swap in Trade, behind a fee wrapper
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `hashperp.network-absent` | A network without the market or without the wrapper names what is missing and offers no control that would throw | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
+
 ## Information — read-only surfaces
 
-59 flows — 🟢 57 · 🟡 0 · 🔴 2 · ⚪ 0 · covered-but-not-proven 12
+60 flows — 🟢 57 · 🟡 0 · 🔴 3 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -967,6 +986,12 @@ establish the outcome. They are listed in full at the end of this document.
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
 | `api.third-parties-through-api` | Prices, history, earn data, Predict reads and a Predict order reach only the app and API origins | 🔴 absent | none | — (proposed: no-chain) | #1765 |  |
+
+### `124-hashprice-perp` — HashPerp — the ETC hashprice swap in Trade, behind a fee wrapper
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `hashperp.market-read` | Trade ▸ Hashprice renders index, mark, funding and open interest from the market's own chain; an unreadable market is stated and shows no zero | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
 
 ## No member consequence
 
