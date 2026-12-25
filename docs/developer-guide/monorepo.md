@@ -111,6 +111,21 @@ function of when the lockfile was last resolved. `@chainlink/contracts` floating
 changed `ChainlinkFunctionsOracleAdapter`'s bytecode; only the byte-diff gate caught it.
 `test/config/CompilerTargets.test.js` fails on a floating range.
 
+**The mini-app bytes follow the BUNDLER, not vite, so rolldown is held by an override.** Measured
+2026-12-25 on one source tree: vite 8.3.8 on rolldown 1.2.8 reproduces all nine committed files;
+the same vite on rolldown 1.2.19 changes `entry.js` and `manifest.json` in two of three packages.
+The root `overrides` therefore pins `vite` ▸ `rolldown` to `1.2.8`, which let vite take its
+dev-server security fixes (it declares `~1.2.18`) without moving a byte that is keccak-committed
+on-chain. That combination is below vite's declared floor: it is what the mini-app build, the
+frontend build, the dev server and the test suites were run on, and it is the first thing to
+suspect if vite misbehaves. Removing or raising the hold is the toolchain byte move of
+`docs/runbooks/miniapp-registry-operations.md` §7.1 (baseline re-record, version bump, re-publish
+and re-approval on each cohort, issue #1707) — never a routine bump. The manifests declare vite
+as `~8.3.8` for the same reason: a full re-resolve keeps rolldown where the override puts it, and
+a caret would let vite float to a minor that expects a much newer bundler than the one held.
+`npm run check:deps` enforces both halves: the lockfile must carry the held version, and the
+locked vite must declare a rolldown range on the same major.minor as the hold.
+
 **A shared package must be resolvable by plain Node** — extensioned imports and an explicit
 `exports` map. `frontend/src` has ~2,966 extensionless imports while the gateway is Node ESM, and
 that asymmetry is precisely why the EIP-712 structs stayed duplicated for so long.

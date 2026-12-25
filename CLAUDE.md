@@ -995,6 +995,12 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   were scripts nobody was required to run, and the mini-app one reported "output bytes unchanged"
   after a *failed* build. A gate firing here is not a chore — getting it green means deliberately
   re-recording a baseline, i.e. accepting that deployed bytecode or a published package changed.
+  **The mini-app bytes follow rolldown, not vite**
+  (measured 2026-12-25: vite 8.3.8 on rolldown 1.2.8 reproduces every committed file, on 1.2.19 it
+  does not), so the root `overrides` holds `vite` ▸ `rolldown` at `1.2.8` — below vite's declared
+  floor, on purpose, so vite can take security fixes without an on-chain re-publish — and vite is
+  declared `~8.3.8`, not a caret, so a re-resolve cannot pair a newer minor with the held bundler.
+  Raising or removing that hold IS the toolchain byte move (#1707, runbook §7.1), never a routine bump.
   See `specs/075-monorepo-workspaces/`.
 
 - **End-to-end coverage has a source of truth, and assertion depth is a separate fact from coverage
