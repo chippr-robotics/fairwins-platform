@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 127 |
-| With a member-facing flow | 101 |
-| Member-facing flows | 248 |
+| Spec directories | 128 |
+| With a member-facing flow | 102 |
+| Member-facing flows | 252 |
 | 🟢 covered | 201 |
 | 🟡 partial | 5 |
-| 🔴 absent | 33 |
+| 🔴 absent | 37 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -386,7 +386,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Disclosure — a member consents to a cost
 
-24 flows — 🟢 20 · 🟡 0 · 🔴 3 · ⚪ 1 · covered-but-not-proven 0
+25 flows — 🟢 20 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -492,9 +492,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `hashperp.fee-disclosure` | The ticket shows notional, required margin, the price of a request and the platform fee before signature; a zero fee shows no fee line and an unreadable rate reads 'could not be confirmed' | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
 
+### `125-wallet-independent-encryption-keys` — Encryption keys that do not depend on the wallet key
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `encryption-keys.counterparty-old-key` | Before sharing private terms with a counterparty who has only an old key, the member is told what is not protected | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
+
 ## Access — gating, identity and permission
 
-63 flows — 🟢 49 · 🟡 0 · 🔴 14 · ⚪ 0 · covered-but-not-proven 1
+66 flows — 🟢 49 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -723,6 +729,14 @@ establish the outcome. They are listed in full at the end of this document.
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
 | `hashperp.network-absent` | A network without the market or without the wrapper names what is missing and offers no control that would throw | 🔴 absent | none | — (proposed: no-chain) | #1781 |  |
+
+### `125-wallet-independent-encryption-keys` — Encryption keys that do not depend on the wallet key
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `encryption-keys.create-and-recover` | A wallet member is told how to recover their encryption secret before any data depends on it, then recovers it in a clean browser and opens their backup | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
+| `encryption-keys.legacy-read` | Private terms and backups encrypted under an earlier key version still open after the member moves to the new key | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
+| `encryption-keys.missing-secret` | A missing or unreadable secret is stated as that, never as 'no data', and nothing replaces it silently | 🔴 absent | none | — (proposed: no-chain) | #TBD |  |
 
 ## Information — read-only surfaces
 
