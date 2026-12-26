@@ -65,7 +65,7 @@ router** → module routers → engine webhook → error handler.
 | `GET /v1/bitcoin/:network/fees` | :153 | ANONYMOUS | Esplora | sync |
 | `POST /v1/bitcoin/:network/tx` | :173 | **ADDRESS** (irreversible broadcast) | Esplora broadcast; 256 kb body cap | sync |
 | `GET /v1/bitcoin/:network/tx/:txid` | :202 | ANONYMOUS | Esplora | sync |
-| `GET /v1/bitcoin/:network/stamps` | :232 | ANONYMOUS | `BTC_STAMPS_URL` (optional; absent ⇒ fail-safe "protected") | sync |
+| `GET /v1/bitcoin/:network/stamps` | :236 | ANONYMOUS | `BTC_STAMPS_URL` (optional; absent ⇒ fail-safe "protected") | sync |
 | `GET /v1/bridge/:chainId/quote` | bridge/routes.js:100 | ANONYMOUS | Across (`app.across.to/api/suggested-fees`) | sync |
 | `GET /v1/bridge/:chainId/status` | :153 | ANONYMOUS | Across deposit status | sync |
 | `GET /v1/member/openapi.json` | memberApi (contract id `openapi`) | **none** — never priced | serves the generated OpenAPI 3.1 doc | sync |
