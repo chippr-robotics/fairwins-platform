@@ -21,7 +21,7 @@
 .trade-confirm {
   background: var(--surface-color, var(--bg-secondary));
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
@@ -44,13 +44,13 @@
   justify-content: space-between;
 }
 .trade-confirm-header h3 {
-  font-size: 1.02rem;
+  font-size: 1rem;
   margin: 0;
 }
 .trade-confirm-close {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   min-height: 44px;
@@ -78,7 +78,7 @@
 .trade-confirm-amount-row input {
   background: var(--input-bg);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   flex: 1;
   font-size: 1rem;
@@ -124,15 +124,15 @@
 
 .trade-confirm-warn {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
 .trade-confirm-fee-note {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -144,7 +144,7 @@
 .trade-confirm-cancel {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   min-height: 44px;
   padding: 0.5rem 1rem;
@@ -152,7 +152,7 @@
 .trade-confirm-submit {
   background: var(--primary-button);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--primary-button-text);
   cursor: pointer;
   font-weight: 600;
@@ -168,7 +168,7 @@
 .trade-confirm-blocked,
 .trade-confirm-error {
   background: var(--bg-tertiary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
 }
 .trade-confirm-blocked p,

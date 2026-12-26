@@ -21,13 +21,13 @@
 }
 .privacy-prefs-sub {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .privacy-prefs-switch {
   appearance: none;
   background: var(--surface-color, var(--bg-secondary));
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   cursor: pointer;
   flex: none;
   height: 24px;

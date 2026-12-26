@@ -7,7 +7,7 @@
    MyMarketsModal.css (`.mm-table*`), including the ≤640px stacked-card restyle. */
 
 .wc-outcome {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 .wc-outcome.positive { color: var(--brand-primary); }
@@ -30,7 +30,7 @@
 .mm-table-draw {
   display: block;
   margin-top: 0.2rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--chart-series-c);
 }
@@ -38,7 +38,7 @@
 /* ── Decrypted private terms (spec 018 FR-002), rendered in the detail view ── */
 .wc-terms {
   background: var(--bg-primary);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 13px 15px;
   margin-bottom: 14px;
 }
@@ -58,9 +58,9 @@
   padding: 0.2rem 0.5rem;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -78,15 +78,13 @@
 }
 
 .wc-terms-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
   color: var(--text-muted);
-  text-transform: uppercase;
 }
 
 .wc-terms-text {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
   margin-top: 4px;
   font-weight: 500;
@@ -98,7 +96,7 @@
   text-align: center;
   font-size: 0.875rem;
   font-weight: 700;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 10px 14px;
   cursor: pointer;
   border: 1.5px solid transparent;
@@ -148,7 +146,7 @@
   flex: 0 0 auto;
   padding: 0.3rem 0.6rem;
   font-size: 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin-right: 0.375rem;
 }
 

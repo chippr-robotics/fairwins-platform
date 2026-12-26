@@ -50,7 +50,7 @@ import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 // Stake token options derived from the active chain's tokens. The token
 // metadata is sourced from useDex() at render time so the Testnet/Mainnet
 // toggle picks up the right addresses without a reload.
-const CUSTOM_TOKEN_OPTION = { id: 'CUSTOM', symbol: 'Custom', name: 'Custom Token', address: '', icon: '🔧' }
+const CUSTOM_TOKEN_OPTION = { id: 'CUSTOM', symbol: 'Custom', name: 'Custom Token', address: '' }
 
 // Participant-resolved (people settle it) resolution types, in enum order.
 // Oracle-resolved types are computed per-chain at render time (adapter-gated).
@@ -125,20 +125,6 @@ const RESOLUTION_TAB_LABELS = {
   [ResolutionType.ChainlinkDataFeed]: 'Chainlink Data Feed',
   [ResolutionType.ChainlinkFunctions]: 'Chainlink Functions',
   [ResolutionType.UMA]: 'UMA',
-}
-
-// Glyphs paired with each tab label. The participant settlers use plain emoji;
-// the oracle tabs share a single oracle glyph (no Polymarket logo asset ships
-// with the app yet — swap in an <img> here when one does).
-const RESOLUTION_TAB_ICONS = {
-  [ResolutionType.Creator]: '👤',
-  [ResolutionType.Opponent]: '👥',
-  [ResolutionType.Either]: '🤝',
-  [ResolutionType.ThirdParty]: '⚖️',
-  [ResolutionType.Polymarket]: '🔮',
-  [ResolutionType.ChainlinkDataFeed]: '🔮',
-  [ResolutionType.ChainlinkFunctions]: '🔮',
-  [ResolutionType.UMA]: '🔮',
 }
 
 // End-date timeline formatters (compact-chips redesign) live in
@@ -888,7 +874,6 @@ function FriendMarketsModal({
           return {
             symbol: 'Custom',
             address: formData.customStakeTokenAddress,
-            icon: '🔧',
             decimals: 18 // Default to 18 for custom tokens
           }
         }
@@ -1188,7 +1173,6 @@ function FriendMarketsModal({
                             options={resolutionTabTypes.map((t) => ({
                               value: t,
                               label: RESOLUTION_TAB_LABELS[t],
-                              icon: RESOLUTION_TAB_ICONS[t],
                               disabled: isTabLocked(t),
                               disabledReason: isTabLocked(t) ? oracleAvailability[t]?.lockedReason : undefined,
                             }))}
@@ -1523,7 +1507,7 @@ function FriendMarketsModal({
                           >
                             {STAKE_TOKEN_OPTIONS.map(token => (
                               <option key={token.id} value={token.id}>
-                                {token.icon} {token.symbol}
+                                {token.symbol}
                               </option>
                             ))}
                           </select>
@@ -1810,14 +1794,12 @@ function FriendMarketsModal({
                                 End-to-end encrypted. Only participants can decrypt wager details.
                               </p>
 
-                              <div className="fm-encryption-subhead">What gets encrypted?</div>
-                              <div className="fm-encryption-fields">
-                                <div className="fm-field-encrypted"><span className="fm-field-icon">🔒</span><span>Bet description &amp; terms</span></div>
-                                <div className="fm-field-encrypted"><span className="fm-field-icon">🔒</span><span>Wager metadata</span></div>
-                                <div className="fm-field-public"><span className="fm-field-icon">🌐</span><span>Participant addresses</span></div>
-                                <div className="fm-field-public"><span className="fm-field-icon">🌐</span><span>Stake amount &amp; token</span></div>
-                                <div className="fm-field-public"><span className="fm-field-icon">🌐</span><span>Wager timing</span></div>
-                              </div>
+                              <dl className="fm-encryption-fields">
+                                <dt>Encrypted</dt>
+                                <dd>Description, terms and wager metadata</dd>
+                                <dt>Public</dt>
+                                <dd>Participant addresses, stake, token and timing</dd>
+                              </dl>
 
                               {!encryptionInitialized && !encryptionInitializing && (
                                 <div className="fm-encryption-warning">

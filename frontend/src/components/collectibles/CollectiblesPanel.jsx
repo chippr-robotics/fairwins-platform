@@ -5,6 +5,7 @@ import EmptyState from '../account/EmptyState'
 import CollectibleDetailSheet from './CollectibleDetailSheet'
 import BitcoinStampsSection from './BitcoinStampsSection'
 import './CollectiblesPanel.css'
+import NavIcon from '../nav/NavIcon'
 
 const OPENSEA_EXPLORE_URL = 'https://opensea.io'
 
@@ -24,7 +25,7 @@ function CollectibleCard({ item, onOpen }) {
             <img src={item.imageUrl} alt="" loading="lazy" onError={() => setImageFailed(true)} />
           ) : (
             <span className="collectible-card-placeholder" aria-hidden="true">
-              🖼
+              <NavIcon name="image" size={28} />
             </span>
           )}
           {item.quantity > 1 && <span className="collectible-card-quantity">×{item.quantity}</span>}
@@ -63,7 +64,7 @@ export default function CollectiblesPanel() {
             below IS the answer to "what is this", the empty state says where collectibles come
             from, and every action a member can take lives on the item they open. A sentence
             describing the controls underneath it is prose a member has to read past twice. */}
-        <h3>Collect</h3>
+        <h3 className="section-title">Collect</h3>
         {status === 'ready' || status === 'empty' ? (
           <button type="button" className="collectibles-refresh" onClick={refresh}>
             Refresh

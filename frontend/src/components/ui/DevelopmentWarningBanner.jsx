@@ -104,9 +104,8 @@ function DevelopmentWarningBanner() {
       aria-live="polite"
     >
       <div className="dev-warning-content">
-        <span className="dev-warning-icon" aria-hidden="true">⚠️</span>
         <span className="dev-warning-text">
-          This site is under active development. Check back soon!{' '}
+          This site is under active development.{' '}
           <a
             href="https://chipprbots.com"
             target="_blank"

@@ -189,7 +189,7 @@ describe('what the member is told', () => {
   it('states the 1:1 rate rather than implying a price', async () => {
     render(<WrapView />)
     await userEvent.type(amountBox(), '3')
-    expect(screen.getByText('1:1 — no price, no slippage')).toBeInTheDocument()
+    expect(screen.getByText('1:1')).toBeInTheDocument()
     expect(screen.getByText('3 WETC')).toBeInTheDocument() // received, same number
   })
 

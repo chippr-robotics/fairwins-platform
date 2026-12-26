@@ -392,7 +392,7 @@ Versions are from `package-lock.json` (resolved), declarations from the respecti
 | Any MPC / TSS / Shamir library | No threshold key splitting |
 | MD5, SHA-1, DES, RC4, AES-ECB | No deprecated primitives found in `contracts/`, `frontend/src`, `services/`, `packages/`, `scripts/` |
 | `eth_sign` as a signing method | Appears **only** in the passkey connector's **refusal** set (`frontend/src/connectors/passkey.js:35`) |
-| `Math.random()` in any crypto path | One hit, in a demo component (`frontend/src/components/StateManagementDemo.jsx:126`) — not crypto |
+| `Math.random()` in any crypto path | None found |
 
 ---
 

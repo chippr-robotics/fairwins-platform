@@ -22,7 +22,7 @@
   background: var(--bg-primary);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 14px);
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.25rem 1.4rem;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
   animation: pwaSheetUp 0.2s ease-out;
@@ -45,7 +45,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-secondary);
   color: var(--text-secondary);
   cursor: pointer;
@@ -66,7 +66,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--brand-primary) 14%, transparent);
   overflow: hidden;
 }
@@ -75,12 +75,12 @@
 .pwa-install-title {
   margin: 0 0 0.25rem;
   font-weight: 600;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
 }
 
 .pwa-install-desc {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--text-secondary);
 }
@@ -92,7 +92,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
 }
 .pwa-install-ios-steps li { line-height: 1.5; }
@@ -111,10 +111,10 @@
   padding: 0.8rem 1rem;
   margin-bottom: 0.85rem;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--primary-button);
   color: var(--primary-button-text);
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   transition: filter 0.15s ease;
@@ -135,7 +135,7 @@
   border: none;
   background: none;
   padding: 0.35rem 0.15rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 .pwa-install-secondary { color: var(--text-primary); font-weight: 500; }
@@ -159,7 +159,7 @@
     display: block;
     width: 40px;
     height: 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--border-color);
     margin: 0 auto 0.9rem;
   }

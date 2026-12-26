@@ -36,7 +36,7 @@
 .hp-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   min-width: 0;
 }
@@ -76,12 +76,12 @@
 }
 .hp-sides legend {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin-bottom: 0.3rem;
 }
 .hp-side {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: grid;
   gap: 0.1rem 0.5rem;
@@ -117,15 +117,15 @@
   gap: 0.35rem;
 }
 .hp-field label {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .hp-view .hp-field input {
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
-  font-size: 1.05rem;
+  font-size: 1rem;
   min-height: 44px;
   min-width: 0;
   padding: 0.5rem 0.75rem;
@@ -133,7 +133,7 @@
 }
 .hp-hint {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .hp-breakdown {
   display: flex;
@@ -158,8 +158,8 @@
 .hp-warning,
 .hp-notice,
 .hp-error {
-  border-radius: 8px;
-  font-size: 0.82rem;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
   padding: 0.5rem 0.65rem;
 }
 .hp-warning {
@@ -207,7 +207,7 @@
 .hp-view .hp-btn-primary {
   background: var(--primary-button);
   border: 1px solid var(--primary-button);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--primary-button-text);
   cursor: pointer;
   font-weight: 700;
@@ -219,10 +219,10 @@
   align-self: flex-start;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--accent-color);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   min-height: 36px;
   min-width: 36px;
@@ -245,7 +245,7 @@
 }
 .hp-position {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -259,11 +259,10 @@
 }
 .hp-pill {
   border: 1px solid currentColor;
-  border-radius: 6px;
-  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.1rem 0.45rem;
-  text-transform: uppercase;
 }
 .hp-pill-long {
   color: var(--semantic-win);
@@ -284,7 +283,7 @@
   font-variant-numeric: tabular-nums;
 }
 .hp-address {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .hp-footer {
@@ -292,7 +291,7 @@
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   gap: 0.4rem;
   padding-top: 0.7rem;
 }
@@ -303,5 +302,5 @@
   padding-top: 0.4rem;
 }
 .hp-sheet p {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }

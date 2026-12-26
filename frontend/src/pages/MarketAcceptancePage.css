@@ -66,9 +66,9 @@
 
 .map-btn {
   padding: 0.875rem 2rem;
-  background: var(--gradient-primary-button);
+  background: var(--primary-button);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--primary-button-text);
   font-size: 1rem;
   font-weight: 600;
@@ -78,5 +78,4 @@
 
 .map-btn:hover {
   opacity: 0.9;
-  transform: translateY(-1px);
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { getDeployedNetworks } from '../config/contracts'
-import NetworkCrawler from '../components/fairwins/NetworkCrawler'
+import DeployedNetworks from '../components/landing/DeployedNetworks'
 
 describe('getDeployedNetworks()', () => {
   it('lists every chain with a live wagerRegistry, excluding local Hardhat', () => {
@@ -29,24 +29,17 @@ describe('getDeployedNetworks()', () => {
   })
 })
 
-describe('<NetworkCrawler />', () => {
-  it('renders a "Deployed on" label', () => {
-    render(<NetworkCrawler />)
-    expect(screen.getAllByText('Deployed on').length).toBeGreaterThan(0)
-  })
-
-  it('shows each deployed network once for assistive tech (the loop clone is aria-hidden)', () => {
-    render(<NetworkCrawler />)
-    const content = screen.getByTestId('network-crawler-content')
-    getDeployedNetworks().forEach((net) => {
-      expect(within(content).getByText(net.name)).toBeInTheDocument()
-    })
-  })
-
-  it('flags testnets', () => {
-    render(<NetworkCrawler />)
-    const content = screen.getByTestId('network-crawler-content')
-    const testnetCount = getDeployedNetworks().filter((n) => n.isTestnet).length
-    expect(within(content).getAllByText('testnet')).toHaveLength(testnetCount)
+describe('<DeployedNetworks />', () => {
+  it('lists each deployed network once and links it to its published contract', () => {
+    render(<DeployedNetworks />)
+    const list = screen.getByRole('list', { name: 'Deployed contracts' })
+    const networks = getDeployedNetworks()
+    expect(within(list).getAllByRole('listitem')).toHaveLength(networks.length)
+    networks
+      .filter((net) => net.contractUrl)
+      .forEach((net) => {
+        const name = net.isTestnet ? `${net.name} (testnet)` : net.name
+        expect(within(list).getByRole('link', { name })).toHaveAttribute('href', net.contractUrl)
+      })
   })
 })

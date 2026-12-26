@@ -1,7 +1,7 @@
 /* Membership Vouchers page (spec 026). Plain CSS with vch-* prefix + shared theme custom properties. */
 
 .vch-page {
-  max-width: 760px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 1.5rem 1rem 3rem;
   display: flex;
@@ -11,6 +11,9 @@
 
 .vch-header h1 {
   margin: 0 0 0.4rem;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 .vch-sub {
@@ -19,19 +22,13 @@
   line-height: 1.5;
 }
 
-.vch-privacy {
-  border: 1px solid var(--border-color);
-  border-left: 4px solid var(--brand-primary);
-  border-radius: var(--radius-md, 8px);
-  background: var(--bg-secondary);
-  padding: 0.85rem 1rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
+.vch-sub + .vch-sub {
+  margin-top: 0.5rem;
 }
 
 .vch-unavailable {
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
   padding: 0.85rem 1rem;
   color: var(--text-secondary);
@@ -39,7 +36,7 @@
 
 .vch-status {
   min-height: 1.25rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 .vch-error {
@@ -51,8 +48,8 @@
 
 .vch-card {
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
-  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
@@ -61,7 +58,7 @@
 .vch-card h2 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1.15rem;
+  font-size: 1.125rem;
 }
 
 .vch-tiers {
@@ -74,7 +71,7 @@
 }
 .vch-tiers legend {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-bottom: 0.4rem;
 }
 .vch-tier {
@@ -82,7 +79,7 @@
   align-items: center;
   gap: 0.5rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   padding: 0.55rem 0.75rem;
   cursor: pointer;
   transition: var(--transition-base, all 0.15s ease);
@@ -94,10 +91,10 @@
 .vch-tier-badge {
   display: inline-block;
   padding: 0.15rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .vch-tier-price {
   color: var(--text-primary);
@@ -108,48 +105,21 @@
 .vch-help {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   line-height: 1.5;
-}
-
-.vch-redeem-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
-.vch-redeem-row label {
-  color: var(--text-secondary);
 }
 .vch-input {
   flex: 1 1 8rem;
   min-width: 6rem;
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.vch-preview {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  color: var(--text-secondary);
-}
-
-.vch-terms {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.vch-success,
-.vch-ok {
+.vch-success {
   color: var(--success-color);
 }
 .vch-warn {
@@ -167,11 +137,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
-}
-.vch-field-grow {
-  flex: 1 1 16rem;
 }
 .vch-field em {
   font-style: normal;
@@ -188,7 +155,7 @@
 /* Gift / transfer address fields take the full row (single line) with the
    address-book + QR buttons sitting next to the input. */
 .vch-field label {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   margin-bottom: 0.3rem;
   display: block;
@@ -201,7 +168,7 @@
   gap: 0.6rem;
   padding: 0.85rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
 }
 .vch-subhead {
@@ -229,7 +196,7 @@
   background: none;
   border: none;
   color: var(--brand-primary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 .vch-refresh:disabled {
@@ -240,10 +207,10 @@
   margin: 0.25rem 0 0.75rem;
   padding: 0.85rem 1rem;
   border: 1px dashed var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .vch-voucher-list {
@@ -257,7 +224,7 @@
 .vch-voucher-list legend {
   padding: 0;
   margin-bottom: 0.4rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 .vch-voucher-item {
@@ -266,7 +233,7 @@
   gap: 0.6rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .vch-voucher-item.is-selected {
@@ -275,7 +242,7 @@
 }
 .vch-voucher-meta {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .vch-voucher-id {
   margin-left: auto;

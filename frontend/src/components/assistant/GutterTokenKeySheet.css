@@ -16,7 +16,7 @@
 
 .guttertoken-key-sheet__label {
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -33,7 +33,7 @@
   /* Inherit, not restate: `input` does not inherit the root face by default and would fall back
      to the UA font — the composer in AssistantPanel.css records the same lesson. */
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   flex: 1;
   min-height: 40px;
   min-width: 0;
@@ -59,14 +59,14 @@
 
 .guttertoken-key-sheet__error {
   color: var(--danger-text);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   margin: 0;
 }
 
 .guttertoken-key-sheet__get {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   margin: 14px 0 0;
 }

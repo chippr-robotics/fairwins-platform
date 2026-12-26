@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 
 import { ATTESTATIONS } from './attestations'
+import './MembershipAttestation.css'
 
 /**
  * MembershipAttestation (Spec 007 — US5, FR-035/FR-036/FR-037/FR-038)

@@ -15,6 +15,7 @@
   justify-content: space-between;
 }
 .predict-orders-header h4 {
+  font-size: 1.125rem;
   margin: 0;
 }
 .predict-orders-status {
@@ -33,13 +34,13 @@
 .predict-order {
   align-items: center;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   gap: 0.6rem;
   padding: 0.5rem 0.7rem;
 }
 .predict-order-side {
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -59,7 +60,7 @@
 .predict-order-cancel {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   margin-left: auto;

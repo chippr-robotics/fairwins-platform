@@ -12,16 +12,13 @@
   gap: 1rem;
   justify-content: space-between;
 }
-.predict-panel-header h3 {
-  margin: 0;
-}
 
 .predict-search input {
   background: var(--input-bg);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   min-height: 44px;
   padding: 0.55rem 0.75rem;
   width: 100%;
@@ -29,9 +26,9 @@
 
 .predict-stale-banner {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
@@ -42,7 +39,7 @@
 
 .predict-degraded {
   background: var(--bg-tertiary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.75rem 0.9rem;
 }
 .predict-degraded p {
@@ -88,11 +85,9 @@
 }
 .predict-panel .predict-chip-label {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
   margin: 0;
-  text-transform: uppercase;
 }
 .predict-panel .predict-chips {
   display: flex;
@@ -102,10 +97,10 @@
 .predict-panel .predict-chip {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   min-height: 44px;
   min-width: 44px;
   padding: 0.3rem 0.9rem;
@@ -131,13 +126,13 @@
   align-items: center;
   color: var(--text-secondary);
   display: inline-flex;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   gap: 0.5rem;
 }
 .predict-panel .predict-sort select {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   min-height: 44px;
   padding: 0.3rem 0.6rem;
@@ -148,7 +143,7 @@
 }
 .predict-panel .predict-search-note {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
@@ -156,7 +151,7 @@
   align-self: center;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   min-height: 44px;
@@ -165,16 +160,4 @@
 .predict-load-more:disabled {
   cursor: default;
   opacity: 0.55;
-}
-
-.sr-only {
-  border: 0;
-  clip: rect(0 0 0 0);
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
 }

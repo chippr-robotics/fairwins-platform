@@ -17,27 +17,8 @@
   gap: 0.4rem;
 }
 
-.ab-panel-head-titles h3 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
 /* Screen-reader-only text (search label keeps its accessible name while the
    visual affordance is the icon + placeholder). */
-.ab-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* Address input + inline QR scan button inside the contact edit modal. */
 .ab-input-with-scan {
   display: flex;
@@ -57,7 +38,7 @@
   width: 42px;
   min-width: 42px;
   border: 1px solid var(--border-color);
-  border-radius: 0.625rem;
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: inherit;
   cursor: pointer;
@@ -98,7 +79,7 @@
 
 .ab-field label,
 .ab-addresses-fieldset legend {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -107,7 +88,7 @@
 .ab-field select {
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 0.625rem;
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: var(--text-primary);
   font: inherit;
@@ -141,9 +122,9 @@
   width: 100%;
   padding: 0.75rem 1.1rem 0.75rem 2.6rem;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-secondary);
   color: var(--text-primary);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
@@ -192,6 +173,7 @@
   }
 
   .ab-add-btn .ab-icon {
+    flex: none;
     width: 1.2rem;
     height: 1.2rem;
   }
@@ -216,7 +198,7 @@
 }
 
 :root.theme-dark .ab-meta-review {
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .ab-contact-grid {
@@ -228,7 +210,7 @@
 /* Compact expandable roster card (issue #1023, design 3a). */
 .ab-contact-card {
   border: 1px solid var(--border-color);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 0.9rem 1rem;
   background: var(--bg-secondary);
   color: var(--text-primary);
@@ -296,12 +278,12 @@
 .ab-contact-tag {
   display: inline-flex;
   align-items: center;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
   padding: 0.26rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--brand-secondary);
   background: rgba(var(--brand-secondary-rgb), 0.14);
   border: 1px solid rgba(var(--brand-secondary-rgb), 0.35);
@@ -343,11 +325,11 @@
   background: transparent;
   padding: 0.45rem 0 0.45rem 0.6rem;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--brand-primary);
   line-height: 1;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-md);
 }
 
 .ab-details-btn:hover,
@@ -395,10 +377,8 @@
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
@@ -412,22 +392,22 @@
 .ab-address-value,
 .ab-address-full {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   padding: 0.3rem 0.55rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: var(--text-primary);
 }
 
 .ab-address-full {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   word-break: break-all;
 }
 
 .ab-address-notes {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--text-muted);
 }
@@ -449,7 +429,7 @@
 
 .ab-empty {
   border: 1px dashed var(--border-color);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 2rem 1.5rem;
   text-align: center;
   color: var(--text-muted);
@@ -470,7 +450,7 @@
   border: none;
   background: transparent;
   color: var(--text-muted);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-md);
   padding: 0.35rem;
   font: inherit;
   font-weight: 600;
@@ -499,6 +479,11 @@
   display: none;
 }
 
+/* Export and Import keep their words at every width: two bare arrows do not say which is which. */
+.ab-import-export .ab-btn-label {
+  display: inline;
+}
+
 @media (min-width: 640px) {
   .ab-btn-label {
     display: inline;
@@ -514,18 +499,18 @@
 }
 
 .ab-btn-sm {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .ab-btn-xs {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .ab-btn-primary {
   background: var(--primary-button, var(--brand-primary));
   color: var(--primary-button-text);
   padding: 0.5rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 
@@ -580,7 +565,7 @@
 .ab-modal {
   background: var(--bg-secondary);
   color: var(--text-primary);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 1.5rem;
   width: min(560px, 100%);
   max-height: 90vh;
@@ -593,14 +578,14 @@
 
 .ab-modal-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .ab-addresses-fieldset {
   border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   padding: 0.85rem;
   display: flex;
   flex-direction: column;
@@ -615,13 +600,13 @@
 
 .ab-error {
   color: var(--danger-color);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
 .ab-warn {
-  color: var(--warning-color);
-  font-size: 0.78rem;
+  color: var(--warning-text);
+  font-size: 0.8125rem;
 }
 
 /* Export/Import controls plus the plain-text disclosure that sits under them
@@ -644,8 +629,7 @@
    than only in the docs. */
 .ab-plaintext-note {
   margin: 0;
-  max-width: 34ch;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.35;
   color: var(--text-muted);
   text-align: right;
@@ -663,7 +647,7 @@
 
 .ab-conflict {
   border: 1px solid var(--border-color);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   padding: 0.5rem;
   display: flex;
   flex-direction: column;
@@ -673,12 +657,12 @@
 .ab-conflict-choices {
   display: flex;
   gap: 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* "Nothing screens this network" — a fact about coverage, not a verdict about the address, so it
    is stated in words rather than dressed as a status tag (issue #1458). */
 .ab-address-nosource {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }

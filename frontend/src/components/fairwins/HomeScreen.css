@@ -71,7 +71,7 @@
   gap: 0.5rem;
   padding: 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .pay-confirm-amount {
@@ -84,20 +84,15 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .pay-confirm-row .k {
   color: var(--text-muted);
 }
 
-.pay-confirm-actions,
-.request-result-actions {
+.pay-confirm-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
-}
-
-.fm-pay-status {
-  text-align: center;
 }

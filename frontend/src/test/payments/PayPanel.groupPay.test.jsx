@@ -283,7 +283,7 @@ describe('the group confirm discloses the whole payment', () => {
     fireEvent.click(payButton())
     const rail = screen.getByTestId('group-pay-rail')
     expect(rail).toHaveTextContent(/you pay/i)
-    expect(rail).not.toHaveTextContent(/gasless/i)
+    expect(rail).not.toHaveTextContent(/sponsored|gasless/i)
   })
 
   it('says a sequential run is N transactions that continue past a failure', async () => {

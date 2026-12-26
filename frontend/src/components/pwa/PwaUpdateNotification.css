@@ -17,7 +17,7 @@
   background: var(--bg-primary);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.24);
   animation: pwaToastUp 0.2s ease-out;
 }
@@ -46,9 +46,9 @@
   min-width: 0;
   flex: 1 1 auto;
 }
-.pwa-update-toast-text strong { font-size: 0.92rem; font-weight: 600; }
+.pwa-update-toast-text strong { font-size: 0.9375rem; font-weight: 600; }
 .pwa-update-toast-text span {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -64,10 +64,10 @@
 .pwa-update-toast-cta {
   padding: 0.45rem 0.8rem;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--primary-button);
   color: var(--primary-button-text);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   transition: filter 0.15s ease;
@@ -82,7 +82,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-secondary);
   cursor: pointer;

@@ -69,10 +69,10 @@ describe('PoolParticipants', () => {
     render(<PoolParticipants participants={P} payoutByAddress={payout} tokenSymbol="USDC" tokenDecimals={6} />)
     const cards = screen.getAllByTestId('participant-card')
     expect(cards[0]).toHaveTextContent('Amber Fox')       // highest payout first
-    expect(cards[0].textContent).toContain('🥇')
+    expect(cards[0].textContent).toContain('1st')
     expect(cards[0]).toHaveClass('in-money')
     expect(cards[1]).toHaveTextContent('Silent Owl')
-    expect(cards[1].textContent).toContain('🥈')
+    expect(cards[1].textContent).toContain('2nd')
     // Out-of-the-money card is de-emphasised and shows no payout.
     expect(cards[2]).toHaveTextContent('Prismatic Newt')
     expect(cards[2]).toHaveClass('no-payout')

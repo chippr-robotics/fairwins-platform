@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
  * Regression guard for issue #1172: `cloudbuild.yaml`/`cloudbuild.staging.yaml`
  * baked `VITE_SUBGRAPH_URL` to the abandoned v0.2.0 subgraph while
  * `config/networks.js` had already moved every chain's real endpoint to
- * v0.3.0. `drawProposalScan.js` and `useSiteStats.js` read the global env var
+ * v0.3.0. `drawProposalScan.js` and `useSiteStats.js` (since removed) read the global env var
  * directly instead of the per-chain `getSubgraphUrl(chainId)` every other
  * reader uses, so the two builds silently diverged and both features read an
  * always-empty subgraph — HTTP 200, no error, wrong answer.

@@ -227,8 +227,8 @@ export default function WrapView() {
           </button>
         </div>
         <span className="pt-hint">
-          {wrappedSymbol} is {networkName}&apos;s wrapped {nativeSymbol} — the ERC-20 form of the
-          coin, redeemable one-for-one at any time. Wrapping never changes how much you hold.
+          {wrappedSymbol} is the token form of {nativeSymbol} on {networkName}. You can swap it back
+          one-for-one at any time.
         </span>
       </div>
 
@@ -297,16 +297,12 @@ export default function WrapView() {
       {/* What it costs. Wrapping mints 1:1, so the ONLY thing worth previewing is the fee. */}
       <div className="pt-preview" aria-live="polite">
         <div className="pt-preview-row">
-          <span className="k">You {wrapping ? 'wrap' : 'unwrap'}</span>
-          <span className="v">{amount || '0'} {fromSymbol}</span>
-        </div>
-        <div className="pt-preview-row">
           <span className="k">You receive</span>
           <span className="v">{amount || '0'} {toSymbol}</span>
         </div>
         <div className="pt-preview-row">
           <span className="k">Rate</span>
-          <span className="v">1:1 — no price, no slippage</span>
+          <span className="v">1:1</span>
         </div>
         <div className="pt-preview-row">
           <span className="k">Fee</span>

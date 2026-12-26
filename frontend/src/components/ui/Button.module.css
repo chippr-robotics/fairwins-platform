@@ -3,7 +3,7 @@
   padding: 0.75rem 2rem;
   font-size: 1rem;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.3s ease;
   border: none;
@@ -17,14 +17,9 @@
 
 /* Primary Button */
 .button-primary {
-  background: var(--gradient-primary-button);
+  background: var(--primary-button);
   color: var(--primary-button-text);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.button-primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(var(--brand-primary-rgb), 0.4);
 }
 
 .button-primary:active:not(:disabled) {
@@ -41,7 +36,6 @@
 .button-secondary:hover:not(:disabled) {
   background: var(--primary-button);
   color: var(--primary-button-text);
-  transform: translateY(-2px);
 }
 
 .button-secondary:active:not(:disabled) {

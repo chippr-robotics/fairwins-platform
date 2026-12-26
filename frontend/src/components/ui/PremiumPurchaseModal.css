@@ -43,7 +43,7 @@
   max-width: 720px;
   max-height: 90vh;
   background: var(--bg-secondary);
-  border-radius: var(--radius-lg, 16px);
+  border-radius: var(--radius-lg);
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
@@ -100,7 +100,7 @@
   justify-content: center;
   background: transparent;
   border: none;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
   font-size: 1.5rem;
   cursor: pointer;
@@ -226,7 +226,7 @@
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.5rem;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -235,136 +235,9 @@
   font-size: 1.125rem;
 }
 
-.ppm-section-desc {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
 /* ===========================
    Role Cards Grid
    =========================== */
-
-.ppm-roles-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.ppm-role-card {
-  position: relative;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
-  transition: all 0.2s ease;
-  overflow: hidden;
-}
-
-.ppm-role-card:hover:not(.owned) {
-  border-color: var(--brand-primary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.ppm-role-card.selected {
-  border-color: var(--brand-primary);
-  background: rgba(var(--brand-primary-rgb), 0.03);
-  box-shadow: 0 4px 16px rgba(var(--brand-primary-rgb), 0.15);
-}
-
-.ppm-role-card.owned {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.ppm-role-label {
-  display: block;
-  cursor: pointer;
-  padding: 1.25rem;
-}
-
-.ppm-role-card.owned .ppm-role-label {
-  cursor: not-allowed;
-}
-
-.ppm-role-checkbox {
-  position: absolute;
-  top: 1.25rem;
-  right: 1.25rem;
-  width: 22px;
-  height: 22px;
-  accent-color: var(--brand-primary);
-  cursor: pointer;
-}
-
-.ppm-role-content {
-  padding-right: 2.5rem;
-}
-
-.ppm-role-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.875rem;
-  margin-bottom: 1rem;
-}
-
-.ppm-role-icon {
-  font-size: 1.75rem;
-  width: 3rem;
-  height: 3rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md, 8px);
-  flex-shrink: 0;
-}
-
-.ppm-role-title-group {
-  flex: 1;
-  min-width: 0;
-}
-
-.ppm-role-name {
-  display: block;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 0.125rem;
-}
-
-.ppm-role-tagline {
-  display: block;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.ppm-role-price {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--brand-primary);
-  white-space: nowrap;
-}
-
-.ppm-role-details {
-  margin-left: 3.875rem;
-}
-
-.ppm-role-duration {
-  margin-bottom: 0.75rem;
-}
-
-.ppm-duration-badge {
-  display: inline-block;
-  padding: 0.25rem 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--info-color);
-  background: rgba(var(--info-color-rgb), 0.1);
-  border-radius: 20px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
 
 .ppm-role-features {
   margin: 0 0 1rem;
@@ -388,256 +261,6 @@
   flex-shrink: 0;
 }
 
-.ppm-role-funds {
-  padding: 0.75rem;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--border-color);
-}
-
-.ppm-funds-label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.ppm-funds-destination {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-top: 0.125rem;
-}
-
-.ppm-funds-usage {
-  margin: 0.25rem 0 0;
-  font-size: 0.75rem;
-  color: var(--text-tertiary);
-  line-height: 1.4;
-}
-
-.ppm-owned-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  padding: 0.5rem 1rem;
-  background: var(--success-color);
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-bottom-left-radius: var(--radius-md, 8px);
-}
-
-/* ===========================
-   Bundle Info
-   =========================== */
-
-.ppm-bundle-info {
-  display: flex;
-  gap: 0.875rem;
-  padding: 1rem 1.25rem;
-  background: linear-gradient(135deg, rgba(var(--brand-primary-rgb), 0.08), rgba(102, 126, 234, 0.08));
-  border: 1px solid rgba(var(--brand-primary-rgb), 0.2);
-  border-radius: var(--radius-md, 8px);
-  margin-top: 1.25rem;
-}
-
-.ppm-bundle-icon {
-  font-size: 1.5rem;
-  flex-shrink: 0;
-}
-
-.ppm-bundle-info strong {
-  display: block;
-  font-size: 0.9375rem;
-  color: var(--text-primary);
-  margin-bottom: 0.25rem;
-}
-
-.ppm-bundle-info p {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-/* ===========================
-   Pricing Summary
-   =========================== */
-
-.ppm-pricing-summary {
-  margin-top: 1.25rem;
-  padding: 1rem 1.25rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
-}
-
-.ppm-pricing-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0;
-  font-size: 0.9375rem;
-  color: var(--text-secondary);
-}
-
-.ppm-pricing-row.ppm-discount {
-  color: var(--success-color);
-}
-
-.ppm-pricing-row.ppm-total {
-  padding-top: 0.75rem;
-  margin-top: 0.5rem;
-  border-top: 1px solid var(--border-color);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-/* ===========================
-   Recipient Options
-   =========================== */
-
-.ppm-recipient-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.ppm-recipient-card {
-  display: flex;
-  align-items: flex-start;
-  padding: 1.25rem;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.ppm-recipient-card:hover {
-  border-color: var(--brand-primary);
-}
-
-.ppm-recipient-card.selected {
-  border-color: var(--brand-primary);
-  background: rgba(var(--brand-primary-rgb), 0.03);
-}
-
-.ppm-recipient-card input[type="radio"] {
-  margin-top: 0.25rem;
-  accent-color: var(--brand-primary);
-}
-
-.ppm-recipient-content {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.875rem;
-  margin-left: 0.75rem;
-  flex: 1;
-}
-
-.ppm-recipient-icon {
-  font-size: 1.5rem;
-  flex-shrink: 0;
-}
-
-.ppm-recipient-content strong {
-  display: block;
-  font-size: 0.9375rem;
-  color: var(--text-primary);
-  margin-bottom: 0.25rem;
-}
-
-.ppm-recipient-content p {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.ppm-address-preview {
-  display: inline-block;
-  margin-top: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  font-family: var(--font-mono);
-  background: var(--bg-secondary);
-  border-radius: var(--radius-sm, 4px);
-  color: var(--text-secondary);
-}
-
-/* ===========================
-   Form Fields
-   =========================== */
-
-.ppm-field {
-  margin-bottom: 1rem;
-}
-
-.ppm-field:last-child {
-  margin-bottom: 0;
-}
-
-.ppm-field label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-}
-
-.ppm-required {
-  color: var(--danger-color);
-}
-
-.ppm-field input[type="text"],
-.ppm-field textarea {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  font-size: 0.9375rem;
-  font-family: inherit;
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
-  transition: all 0.2s ease;
-  outline: none;
-}
-
-.ppm-field input:focus,
-.ppm-field textarea:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.15);
-}
-
-.ppm-field input.error,
-.ppm-field textarea.error {
-  border-color: var(--danger-color);
-}
-
-.ppm-field input:disabled,
-.ppm-field textarea:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.ppm-field textarea {
-  resize: vertical;
-  min-height: 80px;
-  font-family: var(--font-mono);
-}
-
-.ppm-hint {
-  font-size: 0.8125rem;
-  color: var(--text-tertiary);
-  margin-top: 0.375rem;
-  line-height: 1.4;
-}
-
 /* Shown when tier prices fall back to hardcoded estimates (MembershipManager
    unreachable / per-tier read failed) so the amount may not match on-chain. */
 .ppm-price-estimate {
@@ -655,16 +278,6 @@
 }
 
 /* ===========================
-   ZK Section
-   =========================== */
-
-.ppm-zk-section {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border-color);
-}
-
-/* ===========================
    Info Card
    =========================== */
 
@@ -674,14 +287,8 @@
   gap: 0.75rem;
   padding: 1rem;
   background: rgba(var(--info-color-rgb), 0.08);
-  border-left: 3px solid var(--info-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   margin-bottom: 1rem;
-}
-
-.ppm-info-icon {
-  font-size: 1.25rem;
-  flex-shrink: 0;
 }
 
 .ppm-info-card strong {
@@ -708,13 +315,8 @@
   padding: 1.25rem;
   background: rgba(var(--warning-color-rgb), 0.08);
   border: 1px solid rgba(var(--warning-color-rgb), 0.3);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   margin-bottom: 1.5rem;
-}
-
-.ppm-warning-icon {
-  font-size: 1.5rem;
-  flex-shrink: 0;
 }
 
 .ppm-warning-content strong {
@@ -750,7 +352,7 @@
 .ppm-review-card {
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -762,8 +364,6 @@
   color: var(--text-primary);
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .ppm-review-recipient {
@@ -796,17 +396,11 @@
 
 .ppm-recipient-badge {
   padding: 0.25rem 0.5rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--brand-primary);
   background: rgba(var(--brand-primary-rgb), 0.1);
-  border-radius: 4px;
-  text-transform: uppercase;
-}
-
-.ppm-recipient-badge.ppm-gift {
-  color: var(--info-color);
-  background: rgba(var(--info-color-rgb), 0.1);
+  border-radius: var(--radius-sm);
 }
 
 .ppm-review-roles {
@@ -830,17 +424,13 @@
   align-items: center;
   padding: 0.75rem;
   background: var(--bg-secondary);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
 }
 
 .ppm-review-role-info {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-}
-
-.ppm-review-role-icon {
-  font-size: 1.25rem;
 }
 
 .ppm-review-role-name {
@@ -876,44 +466,12 @@
   color: var(--text-secondary);
 }
 
-.ppm-review-pricing-row.ppm-discount {
-  color: var(--success-color);
-}
-
-.ppm-discount-amount {
-  font-weight: 600;
-}
-
 .ppm-review-pricing-row.ppm-total {
   padding-top: 0.625rem;
   margin-top: 0.375rem;
   border-top: 1px dashed var(--border-color);
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ppm-review-funds-info {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  padding: 1rem 1.25rem;
-  background: rgba(var(--brand-primary-rgb), 0.05);
-}
-
-.ppm-funds-icon {
   font-size: 1.125rem;
-  flex-shrink: 0;
-}
-
-.ppm-review-funds-info p {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.ppm-review-funds-info strong {
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -929,7 +487,7 @@
   padding: 1rem;
   background: rgba(var(--warning-color-rgb), 0.08);
   border: 1px solid var(--warning-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   margin-top: 1rem;
 }
 
@@ -960,7 +518,7 @@
   color: #000;
   background: var(--warning-color);
   border: none;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -977,11 +535,6 @@
   text-align: center;
 }
 
-.ppm-success-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
-}
-
 .ppm-complete-title {
   margin: 0 0 0.5rem;
   font-size: 1.5rem;
@@ -995,74 +548,6 @@
   color: var(--text-secondary);
 }
 
-.ppm-purchase-results {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  margin-bottom: 1.5rem;
-  text-align: left;
-}
-
-.ppm-result-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md, 8px);
-}
-
-.ppm-result-item.success {
-  border-left: 3px solid var(--success-color);
-}
-
-.ppm-result-item.failed {
-  border-left: 3px solid var(--danger-color);
-}
-
-.ppm-result-icon {
-  font-size: 1.25rem;
-  width: 2rem;
-  height: 2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.ppm-result-item.success .ppm-result-icon {
-  background: rgba(var(--success-color-rgb), 0.1);
-  color: var(--success-color);
-}
-
-.ppm-result-item.failed .ppm-result-icon {
-  background: rgba(229, 62, 62, 0.1);
-  color: var(--danger-color);
-}
-
-.ppm-result-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.ppm-result-name {
-  display: block;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.ppm-result-status {
-  font-size: 0.8125rem;
-  color: var(--success-color);
-}
-
-.ppm-result-error {
-  font-size: 0.8125rem;
-  color: var(--danger-color);
-}
-
 .ppm-tx-link {
   font-size: 0.8125rem;
   font-weight: 500;
@@ -1072,43 +557,6 @@
 
 .ppm-tx-link:hover {
   text-decoration: underline;
-}
-
-/* ===========================
-   What's Next
-   =========================== */
-
-.ppm-whats-next {
-  text-align: left;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md, 8px);
-  padding: 1.25rem;
-}
-
-.ppm-whats-next h4 {
-  margin: 0 0 0.875rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.ppm-whats-next ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ppm-whats-next li {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-.ppm-whats-next li span {
-  font-size: 1rem;
 }
 
 /* ===========================
@@ -1137,7 +585,7 @@
   color: var(--text-primary);
   background: var(--bg-secondary);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1159,19 +607,13 @@
   color: var(--primary-button-text);
   background: var(--primary-button);
   border: none;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .ppm-btn-primary:hover:not(:disabled) {
   background: var(--primary-button-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(var(--brand-primary-rgb), 0.3);
-}
-
-.ppm-btn-primary:active:not(:disabled) {
-  transform: translateY(0);
 }
 
 .ppm-btn-primary:disabled {
@@ -1268,20 +710,11 @@
   background: var(--bg-primary);
 }
 
-:root.theme-dark .ppm-role-card,
-:root.theme-dark .ppm-recipient-card,
-:root.theme-dark .ppm-field input,
-:root.theme-dark .ppm-field textarea,
-:root.theme-dark .ppm-pricing-summary,
-:root.theme-dark .ppm-review-card,
-:root.theme-dark .ppm-result-item,
-:root.theme-dark .ppm-whats-next {
+:root.theme-dark .ppm-review-card {
   background: var(--bg-primary);
   border-color: var(--border-color);
 }
 
-:root.theme-dark .ppm-role-icon,
-:root.theme-dark .ppm-role-funds,
 :root.theme-dark .ppm-review-card h4,
 :root.theme-dark .ppm-review-role-item {
   background: var(--bg-secondary);
@@ -1319,7 +752,7 @@
   padding: 1.25rem;
   background: var(--bg-primary);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1359,9 +792,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--chippr-gunmetal);
-  border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  border-radius: var(--radius-sm);
 }
 
 .ppm-tier-price {
@@ -1376,13 +807,13 @@
   gap: 0.5rem;
   padding: 0.75rem;
   background: rgba(0, 0, 0, 0.03);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
 }
 
 .ppm-limit-item {
   display: flex;
   justify-content: space-between;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .ppm-limit-label {
@@ -1392,26 +823,6 @@
 .ppm-limit-value {
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.ppm-tier-features {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ppm-tier-features li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin-bottom: 0.25rem;
-}
-
-.ppm-tier-features li .ppm-feature-check {
-  color: var(--success);
-  font-size: 0.75rem;
 }
 
 /* Review Tier Badge */
@@ -1432,7 +843,7 @@
 .ppm-tier-summary {
   background: var(--bg-primary);
   padding: 1.25rem;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   margin-bottom: 1.5rem;
 }
 
@@ -1453,50 +864,6 @@
   color: var(--text-secondary);
 }
 
-/* Multi-role benefits display */
-.ppm-multi-role-benefits {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.ppm-role-benefit-section {
-  padding: 0.75rem;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-sm, 6px);
-  border-left: 3px solid var(--tier-color);
-}
-
-.ppm-role-benefit-section h5 {
-  margin: 0 0 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--text-primary);
-}
-
-.ppm-role-summary-section {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.ppm-role-summary-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.ppm-role-summary-section h5 {
-  margin: 0 0 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-primary);
-}
-
 /* ===========================
    Responsive Design
    =========================== */
@@ -1508,7 +875,7 @@
 
   .ppm-modal {
     max-height: 95vh;
-    border-radius: var(--radius-md, 12px);
+    border-radius: var(--radius-md);
   }
 
   .ppm-header {
@@ -1530,30 +897,11 @@
   }
 
   .ppm-step-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   .ppm-content {
     padding: 1rem;
-  }
-
-  .ppm-role-header {
-    flex-wrap: wrap;
-    gap: 0.625rem;
-  }
-
-  .ppm-role-price {
-    margin-left: auto;
-  }
-
-  .ppm-role-details {
-    margin-left: 0;
-    margin-top: 0.75rem;
-  }
-
-  .ppm-recipient-content {
-    flex-direction: column;
-    gap: 0.5rem;
   }
 
   .ppm-footer {
@@ -1587,11 +935,6 @@
     font-size: 1rem;
   }
 
-  .ppm-role-card .ppm-role-checkbox {
-    top: 1rem;
-    right: 1rem;
-  }
-
   .ppm-review-recipient {
     flex-direction: column;
     align-items: flex-start;
@@ -1615,15 +958,9 @@
   }
 
   .ppm-step,
-  .ppm-role-card,
-  .ppm-recipient-card,
   .ppm-btn-secondary,
   .ppm-btn-primary {
     transition: none;
-  }
-
-  .ppm-btn-primary:hover:not(:disabled) {
-    transform: none;
   }
 }
 
@@ -1648,12 +985,12 @@
 
 .ppm-key-reg-success {
   background: rgba(var(--success-color-rgb), 0.08);
-  border-left-color: var(--success-color);
+  border-color: var(--success-color);
 }
 
 .ppm-key-reg-warn {
   background: rgba(var(--warning-color-rgb), 0.08);
-  border-left-color: var(--warning-color);
+  border-color: var(--warning-color);
 }
 
 @media print {
@@ -1666,18 +1003,6 @@
    Purchase Progress (spec 022)
    Dedicated processing view: per-wallet-interaction step indicator.
    =========================== */
-
-.ppm-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 
 .ppm-progress {
   display: flex;
@@ -1692,7 +1017,7 @@
 }
 
 .ppm-progress-position {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1700,14 +1025,14 @@
 .ppm-progress-bar {
   width: 100%;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-primary);
   overflow: hidden;
 }
 
 .ppm-progress-bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--brand-primary);
   transition: width 0.3s ease;
 }
@@ -1727,7 +1052,7 @@
   align-items: flex-start;
   padding: 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
@@ -1784,10 +1109,8 @@
 }
 
 .ppm-progress-step-kind {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
   color: var(--text-tertiary);
 }
 
@@ -1796,17 +1119,17 @@
 }
 
 .ppm-progress-step-detail {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
 .ppm-progress-step-status {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--brand-primary);
 }
 
 .ppm-progress-step-error {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   color: var(--error-color);
 }
 
@@ -1843,7 +1166,7 @@
 .ppm-voucher-alt-text {
   margin: 0.25rem 0 0.75rem;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .ppm-voucher-alt-actions {

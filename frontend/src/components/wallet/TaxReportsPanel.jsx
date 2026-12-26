@@ -208,8 +208,7 @@ export default function TaxReportsPanel({ hookOptions, previewOpenSheet = false 
     <div className="tax-reports-section">
       <header className="statement-centre-head">
         <div className="statement-centre-copy">
-          <h3>Statements</h3>
-          <p>A record of your on-chain activity you can file, share or hand to an accountant.</p>
+          <h3 className="section-title">Statements</h3>
         </div>
         <button
           type="button"

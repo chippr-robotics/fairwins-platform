@@ -8,7 +8,7 @@
 
 .home-preferences-note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
 }
 
@@ -23,7 +23,7 @@
 
 .home-preferences-legend {
   padding: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -39,9 +39,9 @@
   gap: 0.4rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .home-preferences-option.active {

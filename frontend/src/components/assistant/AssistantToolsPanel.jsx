@@ -51,10 +51,7 @@ export default function AssistantToolsPanel({ openSection = null }) {
 
   return (
     <div className="assistant-tools" data-testid="assistant-tools-panel">
-      <p className="assistant-tools__intro">
-        The assistant and your own tools. Choose who answers the assistant and on whose credits, keep
-        a GutterToken key, and mint API keys for agents you run yourself. Open a card to change it.
-      </p>
+      <h2 className="section-title">Assistant</h2>
 
       <AccordionGroup openId={openSection}>
         <AssistantPreferencesCard membership={membership} byokEnabled={byokEnabled} />
@@ -83,8 +80,8 @@ export default function AssistantToolsPanel({ openSection = null }) {
             </li>
           )}
           <li>
-            On either rail, the assistant reads your own wagers and membership only after you sign a
-            short-lived, read-only grant — and it tells you before asking.
+            The assistant reads your wagers and membership only after you sign a short-lived,
+            read-only permission. It tells you before asking.
           </li>
           <li>
             The conversation itself stays on this device. It is not backed up, not synced between your

@@ -6,14 +6,14 @@
   gap: 0.5rem;
   background: var(--fm-surface-2);
   border: 1px solid var(--fm-accent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.75rem 0.9rem;
   margin: 0.75rem 0;
 }
 
 .oc-code {
   flex: 1;
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   letter-spacing: 0.04em;
   word-spacing: 0.18em;
   color: var(--fm-accent);
@@ -31,7 +31,7 @@
   padding: 0;
   background: transparent;
   border: 1px solid var(--fm-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--fm-accent);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -42,19 +42,6 @@
   border-color: var(--fm-accent);
 }
 
-.oc-terms-body {
-  background: var(--fm-surface-2);
-  border: 1px solid var(--fm-border);
-  border-radius: 8px;
-  padding: 0.7rem;
-  font-size: 0.85rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 220px;
-  overflow: auto;
-  margin: 0;
-}
-
 .oc-qr {
   display: flex;
   flex-direction: column;
@@ -63,21 +50,21 @@
   margin: 0.75rem 0;
   padding: 0.9rem;
   background: #fff;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   width: fit-content;
   align-self: center;
 }
 
 .oc-qr-caption {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-primary);
   text-align: center;
   max-width: 220px;
 }
 
 .oc-notice {
-  font-size: 0.88rem;
-  border-radius: 8px;
+  font-size: 0.875rem;
+  border-radius: var(--radius-md);
   padding: 0.65rem 0.8rem;
   margin: 0.5rem 0;
   line-height: 1.4;
@@ -101,7 +88,7 @@
   counter-increment: oc-step;
   position: relative;
   padding: 0.35rem 0 0.35rem 2rem;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--fm-text-muted);
 }
@@ -116,7 +103,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 50%;
   border: 1px solid var(--fm-border);
@@ -145,9 +132,6 @@
 }
 
 /* Datetime inputs for the maker's accept/resolve deadlines. */
-.oc-datetime {
-  color-scheme: dark;
-}
 
 .oc-deadline-warn {
   color: var(--warning-text);
@@ -190,17 +174,10 @@
 
 .oc-tile-edit {
   margin-top: 0.125rem;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   text-decoration: underline;
   text-decoration-style: dotted;
-}
-
-.oc-manual-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  margin-top: 0.25rem;
 }
 
 /* Resolve-by node on the shared timeline track (spec 038 --timeline-resolve). */
@@ -217,7 +194,7 @@
   padding: 0.5rem 0.7rem;
   background: var(--fm-surface-2);
   border: 1px solid var(--fm-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .oc-deadline {
@@ -227,14 +204,12 @@
 }
 
 .oc-deadline-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
   color: var(--fm-text-muted);
 }
 
 .oc-deadline-value {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   color: var(--fm-text);
 }
 
@@ -243,12 +218,12 @@
 .oc-tx-note {
   margin: 0.85rem 0 0;
   text-align: center;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--fm-text-muted);
 }
 
 .oc-tx-hash {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   opacity: 0.8;
 }
 
@@ -267,7 +242,7 @@
 
 .oc-backup-ok {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   color: var(--fm-accent);
   line-height: 1.4;
 }
@@ -284,7 +259,7 @@
 
 .oc-recover-item {
   border: 1px solid var(--fm-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.7rem;
 }
 
@@ -296,13 +271,13 @@
 }
 
 .oc-recover-title {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--fm-text);
   word-break: break-word;
 }
 
 .oc-recover-sub {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--fm-text-muted);
 }
 
@@ -332,7 +307,7 @@
 #ooc-market-picker {
   max-height: min(52vh, 460px);
   overflow-y: auto;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 /* Phones present this modal as a bottom sheet — let the picker claim most of the

@@ -23,7 +23,7 @@
 .legal-doc-version {
   margin: 0 0 1rem;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   word-break: break-all;
 }
 
@@ -31,7 +31,7 @@
   margin: 0 0 2rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--border-color);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .legal-doc-nav a {

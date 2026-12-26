@@ -81,7 +81,7 @@
   position: relative;
   height: 8px;
   background: var(--bg-primary);
-  border-radius: var(--radius-full, 999px);
+  border-radius: var(--radius-full);
   overflow: hidden;
 }
 

@@ -421,9 +421,8 @@ function WalletPage() {
           {!isConnected ? (
             <div className="connect-section">
               <div className="connect-prompt">
-                <div className="connect-icon" aria-hidden="true">{'\uD83D\uDD17'}</div>
-                <h3>Connect Your Wallet</h3>
-                <p>Sign in with a passkey or connect your Web3 wallet to access all features, manage your membership, and create wagers.</p>
+                <h3>Connect your wallet</h3>
+                <p>Sign in with a passkey or connect a wallet to continue.</p>
 
                 {/* Spec 045 FR-001: no inline connector list \u2014 every entry
                     point opens the ONE shared connect surface. */}
@@ -451,10 +450,8 @@ function WalletPage() {
                     <MyAccountView />
 
                     {hasRole(ROLES.ADMIN) && (
-                      <div className="section admin-section">
-                        <h3>Administration</h3>
-                        <p className="section-description">Manage roles and permissions for users</p>
-                        <button onClick={handleNavigateToAdmin} className="admin-panel-btn">Role Management</button>
+                      <div className="admin-section">
+                        <button onClick={handleNavigateToAdmin} className="admin-panel-btn">Open admin console</button>
                       </div>
                     )}
                   </div>
@@ -494,54 +491,48 @@ function WalletPage() {
 
                 {activeTab === 'membership' && (
                   <div className="membership-section" role="tabpanel">
-                    <CallsignPanel />
-                    <div className="section">
-                      <h3>Your Roles</h3>
-                      {roles.length > 0 ? (
-                        <div className="user-roles-list">
-                          {roles.map(role => {
-                            const roleInfo = ROLE_INFO[role]
-                            return (
-                              <div key={role} className="user-role-item">
-                                <div className="role-header">
-                                  <span className="role-badge">{roleInfo?.name || role}</span>
-                                  {roleInfo?.premium && <span className="premium-badge">Premium</span>}
-                                </div>
-                                <p className="role-desc">{roleInfo?.description || 'No description'}</p>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      ) : (
-                        <div className="no-roles-message">
-                          <p>You don't have any roles yet. Get a membership to create and accept wagers.</p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="section">
-                      <h3>Membership</h3>
+                    <section aria-labelledby="membership-title">
+                      <h3 id="membership-title" className="section-title">Membership</h3>
                       {membershipUnknown ? (
                         <div className="membership-inactive">
                           <p>
-                            Your membership could not be read right now, so this may be out of
-                            date. It is not a sign that you have none — check back in a moment.
+                            Your membership could not be read right now. That does not mean you have
+                            none; check back in a moment.
                           </p>
-                          <button onClick={handleOpenPurchaseModal} className="get-roles-btn">View Membership</button>
+                          <button onClick={handleOpenPurchaseModal} className="get-roles-btn">View membership</button>
                         </div>
                       ) : membershipActive ? (
                         <div className="membership-active">
                           <div className="membership-status-badge active">Active</div>
-                          <p>You have access to create and accept P2P wagers.</p>
+                          <p>You can create and accept wagers.</p>
                           <button onClick={handleOpenPurchaseModal} className="renew-btn">Renew / Upgrade</button>
                         </div>
                       ) : (
                         <div className="membership-inactive">
-                          <p>Get access to create and accept encrypted P2P wagers with friends.</p>
+                          <p>A membership lets you create and accept wagers.</p>
                           <button onClick={handleOpenPurchaseModal} className="get-roles-btn">Get Membership</button>
                         </div>
                       )}
-                    </div>
+                    </section>
+
+                    {roles.length > 0 && (
+                      <section aria-labelledby="membership-roles-title">
+                        <h3 id="membership-roles-title">Your roles</h3>
+                        <ul className="user-roles-list">
+                          {roles.map(role => {
+                            const roleInfo = ROLE_INFO[role]
+                            return (
+                              <li key={role} className="user-role-item">
+                                <span className="role-badge">{roleInfo?.name || role}</span>
+                                {roleInfo?.description && <p className="role-desc">{roleInfo.description}</p>}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </section>
+                    )}
+
+                    <CallsignPanel onUpgrade={handleOpenPurchaseModal} />
                   </div>
                 )}
 
@@ -558,9 +549,7 @@ function WalletPage() {
                         line, so the tab opens as a scannable list rather than a stack of fully
                         expanded panels; one section is open at a time, and every consequential
                         or destructive action confirms in a bottom sheet. */}
-                    <p className="security-section__intro">
-                      Everything that protects your access to this account. Open a section to see or change it.
-                    </p>
+                    <h2 className="section-title">Recovery</h2>
                     <AccordionGroup openId={hashOpenSection}>
                       {/* Data backup — encrypted backup/restore of device-local data (spec 032). */}
                       <BackupPanel />
@@ -694,9 +683,7 @@ function WalletPage() {
                         list of COLLAPSED cards: each states its current value in the header, so
                         the whole tab scans in one screen and the member opens only what they
                         came for. One card is open at a time. */}
-                    <p className="settings-section__intro">
-                      How this app looks and behaves. Open a card to change it.
-                    </p>
+                    <h2 className="section-title">Settings</h2>
                     <AccordionGroup openId={hashOpenSection}>
                       {/* Each preference panel supplies its own card header + summary. */}
                       <HomePreferencesPanel />

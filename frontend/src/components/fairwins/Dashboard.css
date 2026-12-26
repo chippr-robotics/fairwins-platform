@@ -25,19 +25,19 @@
   padding: 1rem 1.25rem;
   background: rgba(var(--brand-primary-rgb), 0.08);
   border: 1px solid rgba(var(--brand-primary-rgb), 0.2);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   margin-bottom: 1rem;
 }
 
 .cta-banner-content strong {
   display: block;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   color: var(--text-primary);
   margin-bottom: 0.25rem;
 }
 
 .cta-banner-content p {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -51,10 +51,10 @@
 
 .cta-banner-btn {
   padding: 0.5rem 1rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: opacity 0.2s ease;
   white-space: nowrap;
@@ -114,24 +114,12 @@
   font-weight: 700;
   color: var(--text-primary);
   margin: 0 0 0.25rem 0;
-  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-accent) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 .header-title-row {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-
-
-.dashboard-subtitle {
-  font-size: 0.95rem;
-  color: var(--text-secondary);
-  margin: 0;
 }
 
 /* ============================================================================
@@ -142,167 +130,57 @@
   margin-bottom: 2rem;
 }
 
-.section-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.section-header h3 {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.section-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 0.5rem;
-  background: rgba(var(--success-color-rgb), 0.15);
-  color: var(--brand-primary);
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
 /* ============================================================================
    QUICK ACTIONS GRID
    ============================================================================ */
 
-/* The quick-actions surface is a 3-column grid. Group headers span the full
-   row (grid-column: 1 / -1) so the six tiles read as two labeled intent
-   clusters: "Start a wager" and "Track & share". Every tile shares the single
-   site-green brand accent (--qa-accent / --qa-accent-rgb, set on
-   .quick-action-card) which feeds the rail, icon chip, hover glow and arrow;
-   tiles are told apart by icon, tag and label rather than color. */
 .quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.75rem;
   align-items: stretch;
 }
 
-/* --- Group headers --- */
-
-/* The header states its own colour rather than inheriting one: it is a
-   role="presentation" wrapper, so whatever an ancestor happened to set was
-   being measured as the contrast of the text inside it (issue #1247). */
-.qa-group-header {
+.qa-group-title {
   grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.75rem;
+  margin: 1rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
-.qa-group-header:first-child {
+.qa-group-title:first-child {
   margin-top: 0;
 }
 
-/* SMALL TEXT, so --accent-color (Teal 700) and not --brand-primary. Chippr
-   Teal is a large-text-and-fill colour: at 12.5px bold it needs 4.5:1 and
-   measures 4.01:1 on the Cloud page background — it only clears AA on pure
-   white, which is not what this sits on (issue #1247). Teal 700 is 7.2:1 here
-   and 7.6:1 in dark. Same reasoning for .qa-tag below at 10px. */
-.qa-group-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--accent-color);
-}
-
-.qa-group-sub {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-/* --- Action tile --- */
-
 .quick-action-card {
-  /* Single site-green brand accent shared by every tile (hex + rgb channels
-     kept in sync so the rgba() tints match the solid color). */
-  --qa-accent: var(--brand-primary);
-  --qa-accent-rgb: var(--brand-primary-rgb);
-  /* The accent as TEXT. --qa-accent is a fill/icon colour (the rail, the 52px
-     icon, the hover glow) where the 3:1 UI-component floor applies; the tag
-     under it is 10px, so it takes the small-text step of the ladder. */
-  --qa-accent-text: var(--accent-color);
   position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 0.9rem;
-  padding: 1.15rem 1.15rem 1.15rem 1.35rem;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
   background: var(--surface-color);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease,
-    border-color 0.2s ease, background 0.2s ease;
   text-align: left;
   color: inherit;
   font-family: inherit;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-/* Creation tiles are the primary group: a faint accent wash lifts them above
-   the track/QR utility tiles. */
-.quick-action-card.qa-create {
-  background:
-    linear-gradient(135deg, rgba(var(--qa-accent-rgb), 0.07), rgba(var(--qa-accent-rgb), 0) 55%),
-    var(--surface-color);
-}
-
-/* Left accent rail — the site-green brand signature on every tile. */
-.qa-rail {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: linear-gradient(180deg, var(--qa-accent), rgba(var(--qa-accent-rgb), 0.45));
 }
 
 .quick-action-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(var(--qa-accent-rgb), 0.5);
-  box-shadow: 0 12px 28px rgba(var(--qa-accent-rgb), 0.18);
+  border-color: var(--brand-primary);
 }
 
 .quick-action-card:focus-visible {
-  outline: 2px solid var(--qa-accent, var(--brand-primary));
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 
 .quick-action-icon {
-  color: var(--qa-accent, var(--brand-primary));
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  background: rgba(var(--qa-accent-rgb), 0.12);
-  border-radius: 14px;
-  transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.quick-action-card:hover .quick-action-icon {
-  background: rgba(var(--qa-accent-rgb), 0.18);
-  transform: scale(1.04);
+  color: var(--brand-primary);
 }
 
 .quick-action-content {
@@ -311,46 +189,23 @@
   min-width: 0;
 }
 
-/* Small accent eyebrow on each tile — a non-color cue to its role (e.g.
-   "People settle", "Oracle settles", "Scan", "Share"). */
-.qa-tag {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--qa-accent-text, var(--accent-color));
-  margin-bottom: 0.2rem;
-}
-
 .quick-action-content h4 {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
-  margin: 0 0 0.2rem 0;
+  margin: 0;
 }
 
 .quick-action-content p {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0;
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
-/* Trailing arrow affordance — dim by default (visible on touch) and brightens
-   + slides on hover. */
 .qa-arrow {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--qa-accent, var(--brand-primary));
-  opacity: 0.35;
-  transform: translateX(-3px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.quick-action-card:hover .qa-arrow {
-  opacity: 1;
-  transform: translateX(0);
+  color: var(--text-secondary);
 }
 
 /* Action-needed badge (My Wagers) — pinned to the top-right corner so it never
@@ -362,142 +217,18 @@
   z-index: 2;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .quick-action-card,
-  .quick-action-icon,
-  .qa-arrow {
-    transition: none;
-  }
-  .quick-action-card:hover {
-    transform: none;
-  }
-  .quick-action-card:hover .quick-action-icon {
-    transform: none;
-  }
-}
-
-/* ============================================================================
-   WAGER CARDS GRID
-   ============================================================================ */
-
-.wagers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1rem;
-}
-
-.wager-card {
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 1.25rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.wager-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  border-color: rgba(var(--success-color-rgb), 0.3);
-}
-
-.wager-card:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-}
-
-.wager-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.wager-time {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.wager-card-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 1rem 0;
-  line-height: 1.4;
-}
-
-.wager-card-details {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-
-.wager-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.wager-detail-label {
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.wager-detail-value {
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.wager-card-participants {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.participant-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.6rem;
-  background: rgba(var(--success-color-rgb), 0.1);
-  border-radius: 12px;
-  font-size: 0.7rem;
-  font-family: var(--font-mono);
-  color: var(--text-secondary);
-}
-
 /* ============================================================================
    STATUS BADGES
    ============================================================================ */
 
-.wager-status-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
 .status-pending {
   background: rgba(253, 203, 110, 0.2);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .status-active {
   background: rgba(var(--success-color-rgb), 0.2);
   color: var(--success-color);
-}
-
-.status-resolving {
-  background: rgba(9, 132, 227, 0.2);
-  color: var(--info-color);
 }
 
 .status-disputed {
@@ -513,81 +244,6 @@
 .status-expired {
   background: rgba(99, 110, 114, 0.2);
   color: var(--text-muted);
-}
-
-/* ============================================================================
-   HOW IT WORKS CARD
-   ============================================================================ */
-
-.how-it-works-card {
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.how-it-works-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: 1rem 1.25rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: inherit;
-  font-family: inherit;
-}
-
-.how-it-works-toggle h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.toggle-chevron {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.how-it-works-steps {
-  padding: 0 1.25rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.how-step {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-}
-
-.how-step-number {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-button);
-  color: var(--primary-button-text);
-  border-radius: 50%;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.how-step-content strong {
-  font-size: 0.9rem;
-  color: var(--text-primary);
-}
-
-.how-step-content p {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin: 0.25rem 0 0;
-  line-height: 1.4;
 }
 
 /* ============================================================================
@@ -607,7 +263,7 @@
   text-align: center;
   padding: 3rem 2rem;
   background: var(--surface-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px dashed var(--border-color);
 }
 
@@ -618,7 +274,7 @@
 
 .empty-state p {
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0;
 }
 
@@ -647,12 +303,6 @@
    RESPONSIVE DESIGN
    ============================================================================ */
 
-@media (max-width: 1024px) {
-  .quick-actions-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 @media (max-width: 768px) {
   .dashboard-container {
     padding: 1rem;
@@ -667,17 +317,6 @@
     font-size: 1.5rem;
   }
 
-  .quick-actions-grid {
-    gap: 0.75rem;
-  }
-
-  .quick-action-card {
-    padding: 1rem 1rem 1rem 1.15rem;
-  }
-
-  .wagers-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 560px) {
@@ -691,425 +330,14 @@
     gap: 0.6rem;
   }
 
-  .quick-action-icon {
-    width: 46px;
-    height: 46px;
-  }
-
-  .quick-action-content h4 {
-    font-size: 0.9rem;
-  }
-
-  .quick-action-content p {
-    font-size: 0.75rem;
-  }
-
-  /* Keep the arrow visible on touch where there's no hover state. */
-  .qa-arrow {
-    opacity: 0.5;
-    transform: none;
-  }
-
   .header-content h1 {
     font-size: 1.25rem;
   }
 }
 
 /* ============================================================================
-   WELCOME VIEW (disconnected wallet onboarding)
-   ============================================================================ */
-
-.welcome-view {
-  display: flex;
-  flex-direction: column;
-  gap: 3rem;
-  padding-bottom: 2rem;
-}
-
-/* --- Hero prompt --- */
-
-.welcome-hero {
-  text-align: center;
-  padding: 2.5rem 1rem 2rem;
-}
-
-.welcome-hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.9rem;
-  border-radius: 20px;
-  background: rgba(var(--brand-primary-rgb), 0.12);
-  color: var(--brand-primary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  margin-bottom: 1.25rem;
-}
-
-.welcome-hero-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand-primary);
-  animation: welcome-pulse 2s ease-in-out infinite;
-}
-
-@keyframes welcome-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-.welcome-hero-title {
-  font-size: 2.25rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--text-primary);
-  margin: 0 0 1rem 0;
-  letter-spacing: -0.5px;
-}
-
-.welcome-hero-subtitle {
-  font-size: 1.05rem;
-  color: var(--text-secondary);
-  margin: 0 auto 1.75rem;
-  max-width: 520px;
-  line-height: 1.55;
-}
-
-.welcome-connect-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.85rem 1.75rem;
-  background: var(--primary-button);
-  color: var(--primary-button-text);
-  border: none;
-  border-radius: 10px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  font-family: inherit;
-}
-
-.welcome-connect-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 24px rgba(var(--brand-primary-rgb), 0.35);
-  filter: brightness(1.08);
-}
-
-.welcome-connect-btn:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 3px;
-}
-
-/* --- Section label --- */
-
-.welcome-section-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--brand-primary);
-  margin: 0 0 1.25rem 0;
-}
-
-/* --- Steps grid --- */
-
-.welcome-steps-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-}
-
-.welcome-step-card {
-  position: relative;
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 1.5rem 1.25rem;
-  text-align: center;
-  transition: border-color 0.2s ease;
-}
-
-.welcome-step-card:hover {
-  border-color: rgba(var(--brand-primary-rgb), 0.35);
-}
-
-.welcome-step-number {
-  position: absolute;
-  top: -10px;
-  left: 16px;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-button);
-  color: var(--primary-button-text);
-  border-radius: 50%;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.welcome-step-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 0.75rem;
-  background: rgba(var(--brand-primary-rgb), 0.1);
-  border-radius: 14px;
-  color: var(--brand-primary);
-}
-
-.welcome-step-card h3 {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 0.4rem 0;
-}
-
-.welcome-step-card p {
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.45;
-}
-
-/* --- Resolution methods grid --- */
-
-.welcome-resolution-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
-}
-
-.welcome-resolution-card {
-  position: relative;
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 1.25rem;
-  overflow: hidden;
-  transition: border-color 0.2s ease;
-}
-
-.welcome-resolution-card:hover {
-  border-color: rgba(var(--brand-primary-rgb), 0.3);
-}
-
-.welcome-resolution-accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-}
-
-.welcome-resolution-accent-either { background: linear-gradient(90deg, var(--brand-primary), var(--brand-accent)); }
-.welcome-resolution-accent-initiator { background: linear-gradient(90deg, var(--chart-series-d), var(--chart-series-c)); }
-.welcome-resolution-accent-receiver { background: linear-gradient(90deg, var(--info-color), var(--info-color)); }
-.welcome-resolution-accent-thirdparty { background: linear-gradient(90deg, var(--danger-color), var(--danger-color)); }
-
-.welcome-resolution-card h3 {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 0.35rem 0;
-}
-
-.welcome-resolution-card p {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin: 0 0 0.75rem 0;
-  line-height: 1.4;
-}
-
-.welcome-resolution-tag {
-  display: inline-block;
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  background: rgba(var(--brand-primary-rgb), 0.1);
-  color: var(--brand-primary);
-}
-
-/* --- Example wager preview --- */
-
-.welcome-preview-card {
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 1.5rem;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.welcome-preview-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.welcome-preview-live {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brand-primary);
-  animation: welcome-pulse 2s ease-in-out infinite;
-}
-
-.welcome-preview-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.welcome-preview-type {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  background: rgba(var(--brand-secondary-rgb), 0.15);
-  color: var(--brand-secondary);
-}
-
-.welcome-preview-question {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 1.25rem;
-  line-height: 1.35;
-}
-
-.welcome-preview-stakes {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  margin-bottom: 1rem;
-  padding: 1rem;
-  background: rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
-}
-
-.theme-dark .welcome-preview-stakes {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.welcome-preview-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.welcome-preview-side-label {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.welcome-preview-side-value {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.welcome-preview-vs {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--text-muted);
-  letter-spacing: 1px;
-}
-
-.welcome-preview-footer {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-/* --- Bottom CTA --- */
-
-.welcome-bottom-cta {
-  text-align: center;
-  padding: 2rem 1rem;
-  background: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-}
-
-.welcome-bottom-cta p {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 1.25rem 0;
-}
-
-/* ============================================================================
    WELCOME VIEW — RESPONSIVE
    ============================================================================ */
-
-@media (max-width: 768px) {
-  .welcome-hero-title {
-    font-size: 1.75rem;
-  }
-
-  .welcome-hero-subtitle {
-    font-size: 0.95rem;
-  }
-
-  .welcome-steps-grid {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-
-  .welcome-resolution-grid {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-
-  .welcome-view {
-    gap: 2rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .welcome-hero {
-    padding: 1.5rem 0.5rem 1rem;
-  }
-
-  .welcome-hero-title {
-    font-size: 1.5rem;
-  }
-
-  .welcome-connect-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .welcome-preview-card {
-    padding: 1rem;
-  }
-
-  .welcome-preview-stakes {
-    gap: 0.75rem;
-    padding: 0.75rem;
-  }
-}
 
 /* ============================================================================
    ANIMATIONS
@@ -1130,22 +358,82 @@
   animation: fadeInUp 0.4s ease-out;
 }
 
-.welcome-hero {
-  animation: fadeInUp 0.5s ease-out;
+/* Welcome view: shown until a wallet connects. */
+.welcome-view {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
 }
 
-.welcome-steps {
-  animation: fadeInUp 0.5s ease-out 0.1s both;
+.welcome-hero-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
 }
 
-.welcome-resolution {
-  animation: fadeInUp 0.5s ease-out 0.2s both;
+.welcome-hero-subtitle {
+  margin: 0.5rem 0 1.25rem;
+  font-size: 1rem;
+  color: var(--text-secondary);
 }
 
-.welcome-preview {
-  animation: fadeInUp 0.5s ease-out 0.3s both;
+.welcome-connect-btn {
+  min-height: 44px;
+  padding: 0 1.5rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--primary-button);
+  color: var(--primary-button-text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.welcome-bottom-cta {
-  animation: fadeInUp 0.5s ease-out 0.4s both;
+.welcome-connect-btn:hover {
+  background: var(--primary-button-hover);
+}
+
+.welcome-connect-btn:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.welcome-section-label {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.welcome-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+.welcome-list--steps {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.welcome-list h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.welcome-list p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }

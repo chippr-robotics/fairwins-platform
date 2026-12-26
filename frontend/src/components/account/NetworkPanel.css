@@ -1,32 +1,38 @@
 /* NetworkSettings — My Account → Network tab */
 
-.network-settings .section h3 {
-  margin: 0 0 16px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
 .network-card-list {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 1rem 0 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .network-card {
-  padding: 16px;
-  background: var(--color-surface-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-border);
 }
 
-.network-card.active {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 1px var(--color-primary);
+/* Everything a member checks occasionally — capabilities, explorer, RPC endpoint —
+   sits behind one control so the list reads as a list of networks. */
+.network-details > summary {
+  width: fit-content;
+  padding: 0.25rem 0;
+  font-size: 0.8125rem;
+  color: var(--accent-color);
+  cursor: pointer;
+}
+
+.network-details > summary:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.network-details[open] {
+  padding-bottom: 0.5rem;
+}
+
+.network-custom-endpoint {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
 }
 
 .network-card-header {
@@ -44,51 +50,39 @@
 }
 
 .network-name {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--color-text);
 }
 
 .network-kind {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
-/* MAINNET is a CLASSIFICATION, not a status — it is not "good news", it is which
-   estate you are looking at. Green here read as a success signal competing with
-   the brand teal beside it (spec 090 screenshot round 1), so it takes the brand
-   tint. Testnet keeps amber, which IS a signal: real funds behave differently. */
-.network-kind.mainnet {
-  color: var(--accent-color);
-  background: var(--highlight-color);
-}
-
-.network-kind.testnet {
+/* Only testnets are marked: a mainnet is what a member expects, and a label on
+   every row would hide the ones that differ. */
+.network-kind {
   color: var(--warning-text);
   background: var(--warning-bg);
 }
 
 .network-active-badge {
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-primary);
-  padding: 6px 12px;
-  border: 1px solid var(--color-primary);
-  border-radius: 6px;
+  color: var(--accent-color);
   white-space: nowrap;
 }
 
 .network-switch-btn {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--primary-button-text);
-  background: var(--primary-button);
-  border: none;
-  border-radius: 6px;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   padding: 8px 16px;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -96,7 +90,7 @@
 }
 
 .network-switch-btn:hover:not(:disabled) {
-  opacity: 0.9;
+  border-color: var(--brand-primary);
 }
 
 .network-switch-btn:disabled {
@@ -117,10 +111,10 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
   cursor: default;
 }
@@ -155,7 +149,7 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .network-doc-row dt {
@@ -182,12 +176,11 @@
 /* Non-EVM display-only cards (spec 061): no switch affordance, neutral badge. */
 .network-display-only-badge {
   color: var(--color-text-secondary);
-  border-color: var(--color-border, var(--color-text-secondary));
 }
 
 .network-display-only-note {
   margin: 10px 0 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
@@ -198,10 +191,10 @@
 .network-reload-note {
   margin: 0 0 12px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-surface-alt);
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .network-endpoint-row {
@@ -221,17 +214,15 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .network-endpoint-source {
   padding: 2px 8px;
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 
 .network-endpoint-source.default {
@@ -250,22 +241,20 @@
 
 .network-endpoint-auth-badge {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--color-surface-alt);
   color: var(--color-text-secondary);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.75rem;
 }
 
 .network-endpoint-edit-btn,
 .network-endpoint-btn {
   padding: 6px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
@@ -298,7 +287,7 @@
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-surface-alt);
 }
 
@@ -309,7 +298,7 @@
 }
 
 .network-endpoint-field label {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text);
 }
@@ -319,10 +308,10 @@
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-surface, transparent);
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .network-endpoint-field input:disabled {
@@ -342,10 +331,10 @@
   flex: 0 0 auto;
   padding: 0 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -356,37 +345,37 @@
   margin: 0;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .network-endpoint-auth legend {
   padding: 0 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .network-endpoint-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
 .network-endpoint-error {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-error);
 }
 
 .network-endpoint-warning {
   margin: 0;
-  font-size: 12px;
-  color: var(--color-warning);
+  font-size: 0.75rem;
+  color: var(--warning-text);
 }
 
 .network-endpoint-probe {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .network-endpoint-probe.ok {
@@ -399,7 +388,7 @@
 
 .network-endpoint-saved {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-success);
 }
 

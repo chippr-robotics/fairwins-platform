@@ -7,11 +7,8 @@
    surfaces are OPAQUE tokens (--success-bg / --warning-bg / --danger-bg), never an alpha tint whose
    contrast would depend on what sits behind it. */
 
-.assistant-tools__intro {
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
-  margin: 0 0 14px;
+.assistant-tools > .section-title {
+  margin-bottom: 1rem;
 }
 
 /* --- Assistant card ------------------------------------------------------- */
@@ -41,7 +38,7 @@
 
 .assistant-prefs__sub {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
@@ -49,7 +46,7 @@
   appearance: none;
   background: var(--surface-color);
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   cursor: pointer;
   flex: none;
   height: 24px;
@@ -110,7 +107,7 @@
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
-  font-size: 0.92rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   gap: 0.6rem;
   min-height: 36px;
@@ -165,7 +162,7 @@
 .assistant-prefs__reason {
   border-radius: var(--radius-sm);
   display: inline-block;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   padding: 0.25rem 0.5rem;
   width: fit-content;
@@ -188,7 +185,7 @@
 
 .assistant-prefs__effective {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   margin: 0;
 }
@@ -202,13 +199,13 @@
 
 .assistant-prefs__count {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 
 /* --- GutterToken key card ------------------------------------------------- */
 .guttertoken-key__lead {
   color: var(--text-secondary);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
 }
@@ -224,13 +221,13 @@
 
 .guttertoken-key__value-label {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .guttertoken-key__masked {
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -252,14 +249,14 @@
 }
 
 .guttertoken-key__confirm p {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   margin: 0;
 }
 
 .guttertoken-key__outcome {
   border-radius: var(--radius-md);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   margin: 0;
   padding: 0.5rem 0.7rem;
@@ -290,13 +287,13 @@
 .assistant-prefs__link,
 .assistant-tools__link {
   color: var(--accent-color);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .guttertoken-key__disclosure {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 
@@ -314,14 +311,14 @@
 .guttertoken-key__can h4,
 .assistant-tools__disclosure h4 {
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0 0 0.5rem;
 }
 
 .guttertoken-key__can ul,
 .assistant-tools__disclosure ul {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0 0 0.5rem;
   padding-left: 1.1rem;
@@ -349,7 +346,7 @@
   border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   min-height: 36px;
   padding: 0.45rem 0.85rem;

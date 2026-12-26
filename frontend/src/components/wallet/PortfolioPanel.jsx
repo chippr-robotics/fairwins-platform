@@ -50,7 +50,7 @@ function formatAggregateBalance(aggregate) {
  * pauses on it, so the name is announced as distinct fields rather than one run-on phrase.
  */
 function Sep() {
-  return <span className="portfolio-visually-hidden">, </span>
+  return <span className="sr-only">, </span>
 }
 
 function AggregateRow({ aggregate, onOpen }) {
@@ -74,7 +74,7 @@ function AggregateRow({ aggregate, onOpen }) {
             <span className="portfolio-row-network">
               {singleInstance
                 ? singleInstance.network
-                : `${aggregate.instances.length} instances · ${networks.size} network${networks.size === 1 ? '' : 's'}`}
+                : `${networks.size} network${networks.size === 1 ? '' : 's'}`}
             </span>
           </span>
         </span>
@@ -85,7 +85,7 @@ function AggregateRow({ aggregate, onOpen }) {
           {aggregate.usd == null ? (
             <span className="portfolio-row-usd portfolio-row-usd-unavailable">
               <span aria-hidden="true">—</span>
-              <span className="portfolio-visually-hidden">price unavailable</span>
+              <span className="sr-only">price unavailable</span>
             </span>
           ) : (
             <SensitiveValue className="portfolio-row-usd">{formatUsdFull(aggregate.usd)}</SensitiveValue>
@@ -100,6 +100,8 @@ function CategorySection({ group, collapsed, onToggle, onOpen, extra }) {
   const { category, aggregates, subtotalUsd } = group
   const regionId = `portfolio-category-${category.id}`
   const expanded = !collapsed
+  // A category where nothing has a price has no subtotal. "$0.00" there would say it is worthless.
+  const priced = aggregates.some((aggregate) => aggregate.usd != null)
   return (
     <section className="portfolio-category">
       <div className="portfolio-category-heading-row">
@@ -116,7 +118,9 @@ function CategorySection({ group, collapsed, onToggle, onOpen, extra }) {
             </span>
             <span className="portfolio-category-label">{category.label}</span>
             <Sep />
-            <SensitiveValue className="portfolio-category-subtotal">{formatUsdFull(subtotalUsd)}</SensitiveValue>
+            {priced && (
+              <SensitiveValue className="portfolio-category-subtotal">{formatUsdFull(subtotalUsd)}</SensitiveValue>
+            )}
           </button>
         </h3>
         <InfoTip label={`About ${category.label}`} className="portfolio-category-info">
@@ -187,7 +191,7 @@ function CollectiblesEstimateRow({ valuationState, priceMap }) {
               {status === 'degraded' || valuation.estimatedUsd == null ? (
                 <span className="portfolio-row-usd portfolio-row-usd-unavailable">
                   <span aria-hidden="true">—</span>
-                  <span className="portfolio-visually-hidden">
+                  <span className="sr-only">
                     {status === 'degraded' ? 'collectibles data unavailable' : 'estimate unavailable'}
                   </span>
                 </span>
@@ -318,7 +322,7 @@ function PortfolioBody({ portfolio }) {
     // Placeholders are aria-hidden; the status text carries the semantics.
     return (
       <div className="portfolio-root" aria-busy="true">
-        <p className="portfolio-visually-hidden" role="status">
+        <p className="sr-only" role="status">
           Loading portfolio…
         </p>
         <PortfolioSkeleton />
@@ -352,15 +356,18 @@ function PortfolioBody({ portfolio }) {
       ))}
 
       <footer className="portfolio-disclosures">
-        {!portfolio.showTestnetAssets && (
-          <p>Testnet tokens are hidden — enable them under Preferences → Portfolio.</p>
-        )}
-        {!portfolio.showZeroBalances && (
-          <p>Zero-balance assets are hidden — enable them under Preferences → Portfolio.</p>
+        {(!portfolio.showTestnetAssets || !portfolio.showZeroBalances) && (
+          <p>
+            {[
+              !portfolio.showTestnetAssets && 'Testnet tokens',
+              !portfolio.showZeroBalances && 'Zero balances',
+            ].filter(Boolean).join(' and ').replace('and Zero', 'and zero')}{' '}
+            are hidden. Change this in Settings, under Portfolio.
+          </p>
         )}
         <p>
           Classifications are informational, not legal or investment advice. Only assets in the
-          app&apos;s curated registry are scanned; prices come from on-chain sources (oracle
+          app&apos;s asset list are scanned; prices come from on-chain sources (oracle
           feeds, DEX pools) and USD totals include only priced assets.
         </p>
       </footer>

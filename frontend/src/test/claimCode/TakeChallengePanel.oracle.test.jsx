@@ -24,7 +24,7 @@ import { incompleteError, INCOMPLETE_SENTENCE } from '../fixtures/frameTransacti
 
 const CONDITION = '0xc0ffee00000000000000000000000000000000000000000000000000000000ab'
 
-// A connected taker — the "Lock In!" accept button only renders with a wallet address.
+// A connected taker — the "Accept wager" accept button only renders with a wallet address.
 const connectedWallet = { address: '0xTaker', account: '0xTaker', openConnectModal: () => {} }
 
 const oracleWager = (over = {}) => ({
@@ -124,7 +124,7 @@ describe('TakeChallengePanel — oracle bet summary (spec 041, US2)', () => {
 
     expect(screen.getByText('Will ETH flip BTC?')).toBeInTheDocument()
     expect(screen.getByText(/live market info unavailable/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /lock in/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /accept wager/i })).toBeEnabled()
   })
 
   it('side labels follow on-chain creatorIsYes in both directions (D6)', () => {
@@ -154,13 +154,13 @@ describe('TakeChallengePanel — oracle bet summary (spec 041, US2)', () => {
     liveHolder.market = liveMarket({ closed: true, outcomes: [{ name: 'Yes', price: 0.7 }, { name: 'No', price: 0.3 }] })
     renderPanel()
     expect(screen.getByText(/already closed/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /lock in/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /accept wager/i })).toBeEnabled()
   })
 
   it('blocks acceptance with an explanation when the outcome is already public (FR-015/D8)', () => {
     liveHolder.market = liveMarket({ closed: true, outcomes: [{ name: 'Yes', price: 1 }, { name: 'No', price: 0 }] })
     renderPanel()
-    const btn = screen.getByRole('button', { name: /lock in/i })
+    const btn = screen.getByRole('button', { name: /accept wager/i })
     expect(btn).toBeDisabled()
     expect(screen.getByText(/can no longer be taken fairly/i)).toBeInTheDocument()
     expect(screen.getByText(/can no longer be taken fairly/i).parentElement).toHaveTextContent(/Yes/)
@@ -174,7 +174,7 @@ describe('TakeChallengePanel — oracle bet summary (spec 041, US2)', () => {
     expect(screen.queryByText(/settled automatically by/i)).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByLabelText(/stake and payout/i)).toHaveTextContent(/10 USDC/)
-    expect(screen.getByRole('button', { name: /lock in/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /accept wager/i })).toBeEnabled()
   })
 })
 
@@ -187,7 +187,7 @@ describe('TakeChallengePanel and an incomplete outcome (spec 126)', () => {
   it('sends once', async () => {
     accept.mockRejectedValue(incompleteError())
     renderPanel()
-    const button = screen.getByRole('button', { name: 'Lock In!' })
+    const button = screen.getByRole('button', { name: 'Accept wager' })
     fireEvent.click(button)
     expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
     expect(button).toBeDisabled()
@@ -198,7 +198,7 @@ describe('TakeChallengePanel and an incomplete outcome (spec 126)', () => {
   it('keeps the retry and the text of an ordinary failure', async () => {
     accept.mockRejectedValue(new Error('the node refused it'))
     renderPanel()
-    const button = screen.getByRole('button', { name: 'Lock In!' })
+    const button = screen.getByRole('button', { name: 'Accept wager' })
     fireEvent.click(button)
     expect(await screen.findByText('the node refused it')).toBeInTheDocument()
     expect(button).toBeEnabled()

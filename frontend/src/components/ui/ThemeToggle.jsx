@@ -1,5 +1,6 @@
 import { useTheme } from '../../hooks/useTheme'
 import './ThemeToggle.css'
+import NavIcon from '../nav/NavIcon'
 
 /**
  * ThemeToggle component
@@ -15,9 +16,7 @@ export default function ThemeToggle() {
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
       title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
     >
-      <span className="theme-toggle-icon" aria-hidden="true">
-        {isDark ? '☀️' : '🌙'}
-      </span>
+      <NavIcon name={isDark ? 'sun' : 'moon'} size={20} />
       <span className="sr-only">
         {`Currently in ${mode} mode. Click to switch to ${isDark ? 'light' : 'dark'} mode.`}
       </span>

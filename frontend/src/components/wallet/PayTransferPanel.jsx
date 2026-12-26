@@ -83,14 +83,14 @@ export default function PayTransferPanel() {
           gasless badge, all of which are read from the chain and stay true when the copy would
           not. The tabs that DO carry one say something the form cannot show — what a bridge or a
           wager does to your money — rather than describing the controls underneath them. */}
-      <div className="pt-tabs" role="tablist" aria-label="Transfer sections">
+      <div className="section-tabs" role="tablist" aria-label="Transfer sections">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            className={`pt-tab ${tab === t.id ? 'active' : ''}`}
+            className={`section-tab ${tab === t.id ? 'active' : ''}`}
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -99,7 +99,7 @@ export default function PayTransferPanel() {
       </div>
 
       {tab === 'transfer' && (
-        <div role="tabpanel" aria-label="Transfer" data-attention="transfer-send">
+        <div role="tabpanel" aria-label="Transfer" className="form-column" data-attention="transfer-send">
           {/* Nothing to redirect to on success any more: the send reports its own outcome through
               the notification, and the full history lives in My Account ▸ Activity. Staying put
               also leaves the member where they can send again. */}
@@ -107,7 +107,7 @@ export default function PayTransferPanel() {
         </div>
       )}
       {tab === 'bridge' && (
-        <div role="tabpanel" aria-label="Bridge" data-attention="transfer-bridge">
+        <div role="tabpanel" aria-label="Bridge" className="form-column" data-attention="transfer-bridge">
           <BridgeTab />
         </div>
       )}
@@ -121,8 +121,7 @@ export default function PayTransferPanel() {
               if nothing happens. The rest of what this paragraph used to explain — who settles,
               what each wager type does — is on the cards directly below it. */}
           <p className="pt-intro">
-            Your stake is escrowed by the contract, not sent to the other party, and refunded if the
-            wager is never accepted or resolved.
+            Stakes are held by the contract and refunded if a wager is never accepted or resolved.
           </p>
           <Dashboard />
         </div>

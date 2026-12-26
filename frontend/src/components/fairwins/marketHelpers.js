@@ -1,6 +1,6 @@
-// Shared helpers for friend-market UIs. Imported by FriendMarketsModal,
-// MyMarketsModal, and ShareWagerModal so the same display logic and
-// acceptance-URL format apply everywhere.
+// Shared helpers for friend-market UIs. Imported by FriendMarketsModal
+// and MyMarketsModal so the same display logic and acceptance-URL format apply
+// everywhere.
 
 import { isOpenChallengeMarket } from './wagerCardHelpers'
 

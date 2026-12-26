@@ -77,7 +77,7 @@
 .app-footer-build {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   letter-spacing: 0.01em;
   color: var(--text-tertiary, var(--text-muted));
