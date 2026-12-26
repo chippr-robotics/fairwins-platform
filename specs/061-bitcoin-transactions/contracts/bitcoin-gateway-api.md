@@ -56,8 +56,14 @@ member verbatim-safe). Never cached. Rate-limited per-IP (stricter than reads).
 ## GET /v1/bitcoin/:network/tx/:txid
 
 Response 200: `{ "txid": "…", "confirmed": true, "blockHeight": 903210, "confirmations": 2 }`
-(`confirmations` derived from tip). 404 `{ error: "tx_not_found" }` while
-unknown to upstream (client keeps it pending with retry/backoff). TTL 15s.
+(`confirmations` derived from tip). 404 `{ error: "tx_not_found" }` when
+unknown to upstream (client keeps it pending with retry/backoff). That covers a
+fresh broadcast that has not propagated yet and a transaction since replaced or
+evicted; a 404 replaces any earlier cached answer. TTL 15s, not-found included.
+After that TTL an outage answers 502, never an old not-found.
+An upstream outage (5xx, timeout, transport) serves the last answer, or 502 when
+there is none. Existence is read from upstream `GET /tx/:txid`, not
+`/tx/:txid/status`.
 
 ## GET /v1/bitcoin/:network/stamps?addresses=a,b,c
 

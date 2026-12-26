@@ -137,9 +137,18 @@ export function createEsploraClient({ baseUrl, timeoutMs = 5000, retries = 1, fe
       return txid.trim()
     },
 
-    /** GET /tx/:txid/status — {confirmed, block_height, ...}; upstream 404 while unknown. */
+    /**
+     * The `status` object ({confirmed, block_height, ...}) of GET /tx/:txid; upstream 404 when
+     * unknown. Deliberately not GET /tx/:txid/status, which is believed to answer 200
+     * {confirmed: false} for a txid it has never seen. A body with no readable status is an
+     * upstream fault, never "unconfirmed".
+     */
     async getTxStatus(txid) {
-      return http.json(`/tx/${encodeURIComponent(txid)}/status`)
+      const tx = await http.json(`/tx/${encodeURIComponent(txid)}`)
+      if (typeof tx?.status?.confirmed !== 'boolean') {
+        throw new BitcoinUnavailableError('esplora returned a transaction without a status')
+      }
+      return tx.status
     },
 
     /** GET /blocks/tip/height — current chain tip (plain-text integer). */

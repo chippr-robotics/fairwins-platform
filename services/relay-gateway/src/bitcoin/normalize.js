@@ -121,7 +121,7 @@ export function normalizeFeeRates(body, maxFeeRate) {
   return { fast: fastClamped, normal: normalClamped, slow: clamp(slow, normalClamped) }
 }
 
-/** Esplora GET /tx/:txid/status -> confirmation DTO (confirmations derived from the tip). */
+/** Esplora tx `status` object -> confirmation DTO (confirmations derived from the tip). */
 export function normalizeTxStatus(txid, status, tipHeight) {
   const confirmed = Boolean(status?.confirmed)
   const blockHeight = confirmed && Number.isInteger(status?.block_height) ? status.block_height : null
