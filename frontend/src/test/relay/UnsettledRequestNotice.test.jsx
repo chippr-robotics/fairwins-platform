@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 
-const h = vi.hoisted(() => ({ chain: { used: false }, how: 'IntentNonceUsed', account: null, send: vi.fn() }))
+const h = vi.hoisted(() => ({ chain: { used: false, down: false, ahead: 0, reads: 0 }, how: 'IntentNonceUsed', account: null, send: vi.fn() }))
 vi.mock('../../hooks/useWeb3', () => ({ useWeb3: () => ({ account: h.account, signer: {}, chainId: 137 }) }))
 vi.mock('../../hooks/useActiveAccount', () => ({ useActiveAccount: () => ({ identity: null }) }))
 vi.mock('../../lib/relay/intentClient', () => ({ makeRelayer: () => null }))
@@ -11,11 +11,14 @@ vi.mock('../../lib/relay/useIntentSender', () => ({ useIntentSender: () => h.sen
 vi.mock('../../lib/chains/publicClient', () => ({
   getLogScanClient: () => ({ client: null, maxRange: 5000 }),
   getPublicClient: () => ({
-    getBlock: async () => ({ number: 5n, timestamp: BigInt(Math.floor(Date.now() / 1000)) }),
+    getBlock: async () => {
+      if (h.chain.down) throw new Error('rpc down')
+      return { number: 5n, timestamp: BigInt(Math.floor(Date.now() / 1000) + h.chain.ahead) }
+    },
     getLogs: async ({ event }) => (event.name === h.how ? [{ transactionHash: '0xc' }] : []),
   }),
 }))
-vi.mock('../../lib/chains/readContract', () => ({ readContract: async () => h.chain.used }))
+vi.mock('../../lib/chains/readContract', () => ({ readContract: async () => ((h.chain.reads += 1), h.chain.used) }))
 
 import UnsettledRequestNotice from '../../components/intents/UnsettledRequestNotice'
 import RelayDecisionHost from '../../components/intents/RelayDecisionHost'
@@ -46,6 +49,8 @@ beforeEach(() => {
   forgetUnsettled(intent)
   window.localStorage.clear()
   h.chain.used = false
+  h.chain.down = false
+  h.chain.ahead = 0
   h.how = 'IntentNonceUsed'
   h.account = ME
   h.send.mockReset()
@@ -112,15 +117,120 @@ describe('UnsettledRequestNotice', () => {
     expect(listOpen([ME])).toHaveLength(0)
   })
 
-  it('lets the member dismiss what is past its time limit and unconfirmed, and nothing earlier', () => {
+  const settle = () => act(async () => {})
+  const past = () => ({ ...intent, validBefore: Math.floor(Date.now() / 1000) - 121 })
+
+  it('lets the member dismiss what is past its time limit and unconfirmed, and nothing earlier', async () => {
     rememberUnsettled(intent)
     view()
+    await settle()
     expect(screen.queryByTestId('unsettled-dismiss')).toBeNull()
-    act(() => rememberUnsettled({ ...intent, validBefore: Math.floor(Date.now() / 1000) - 121 }))
+    act(() => rememberUnsettled(past()))
+    await settle()
     expect(screen.getByTestId('unsettled-notice').textContent).toMatch(/time limit has passed/)
     fireEvent.click(screen.getByTestId('unsettled-dismiss'))
     expect(listOpen([ME])).toHaveLength(0)
     expect(screen.queryByTestId('unsettled-notice')).toBeNull()
+  })
+
+  it('a device clock that runs ahead offers no Dismiss', async () => {
+    rememberUnsettled(intent)
+    h.chain.ahead = -7200 // the chain says it is two hours earlier than this device does
+    act(() => rememberUnsettled(past()))
+    view()
+    await settle()
+    expect(screen.queryByTestId('unsettled-dismiss')).toBeNull()
+    expect(screen.getByTestId('unsettled-notice').textContent).not.toMatch(/time limit has passed/)
+  })
+
+  it('offers no Dismiss for age while the block time cannot be read', async () => {
+    h.chain.down = true
+    rememberUnsettled(past())
+    view()
+    await settle()
+    expect(screen.queryByTestId('unsettled-dismiss')).toBeNull()
+  })
+
+  it('while one is being asked about, no other row can be dismissed or reviewed', async () => {
+    const second = { ...past(), params: { ...intent.params, wagerId: '6' }, uniquenessMarker: '0x' + 'bb'.repeat(32) }
+    rememberUnsettled(intent)
+    rememberUnsettled(second)
+    view()
+    await settle()
+    const dismiss = () => screen.getByTestId('unsettled-dismiss')
+    expect(dismiss()).toHaveAttribute('aria-disabled', 'false')
+    await act(async () => fireEvent.click(screen.getAllByTestId('unsettled-review')[0]))
+    expect(dismiss()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(dismiss())
+    expect(listOpen([ME])).toHaveLength(2)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })))
+    forgetUnsettled(second)
+  })
+
+  it.each([
+    ['switches account', '0x' + 'b2'.repeat(20)],
+    ['disconnects', null],
+  ])('closes its question when the member %s, sending nothing', async (_name, next) => {
+    rememberUnsettled(intent)
+    const ui = () => (
+      <>
+        <UnsettledRequestNotice />
+        <RelayDecisionHost />
+      </>
+    )
+    const { rerender } = render(ui())
+    await review()
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    h.account = next
+    await act(async () => rerender(ui()))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByTestId('relay-progress').textContent).toBe('')
+    expect(h.send).not.toHaveBeenCalled()
+    expect(listOpen([ME])).toHaveLength(1)
+    // And the claim is let go.
+    const release = await claimSend('137:declareWinner:5')
+    expect(release).toBeTruthy()
+    release()
+  })
+
+  it('a wallet prompt answered after the switch: nothing further is read or asked', async () => {
+    let refuse
+    h.send.mockImplementation(() => new Promise((_, reject) => (refuse = reject)))
+    rememberUnsettled(intent)
+    const ui = () => (
+      <>
+        <UnsettledRequestNotice />
+        <RelayDecisionHost />
+      </>
+    )
+    const { rerender } = render(ui())
+    await review()
+    await act(async () => fireEvent.click(screen.getByTestId('relay-decision-cancel-button')))
+    h.account = '0x' + 'b2'.repeat(20)
+    await act(async () => rerender(ui()))
+    expect(screen.getByTestId('relay-progress').textContent).toBe('')
+    const reads = h.chain.reads
+    await act(async () => refuse(Object.assign(new Error('User rejected'), { code: 4001 })))
+    expect(h.chain.reads).toBe(reads)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('an account switch while it is still checking asks nothing afterwards', async () => {
+    rememberUnsettled(intent)
+    const ui = () => (
+      <>
+        <UnsettledRequestNotice />
+        <RelayDecisionHost />
+      </>
+    )
+    const { rerender } = render(ui())
+    act(() => {
+      fireEvent.click(screen.getByTestId('unsettled-review'))
+    })
+    h.account = '0x' + 'b2'.repeat(20)
+    await act(async () => rerender(ui()))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByTestId('relay-progress').textContent).toBe('')
   })
 
   it('makes every unsettled request reachable', async () => {

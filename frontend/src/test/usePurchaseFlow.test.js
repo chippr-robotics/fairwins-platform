@@ -489,6 +489,14 @@ describe('usePurchaseFlow — an unconfirmed relayed payment', () => {
     expect(t.result.current.retryLabel).toBe('Check this request')
   })
 
+  it('cannot look from here: still offers only the check', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', status: 'cannot-look', error: Object.assign(unconfirmed(), { resumable: true }) })
+    await t.press()
+    expect(t.result.current.retryLabel).toBe('Check this request')
+    expect(t.run).toHaveBeenCalledTimes(1)
+  })
+
   it('record gone: says what is known and offers a plainly named start', async () => {
     const t = await started()
     gasless.check.mockResolvedValue({ via: 'relay', status: 'no-record' })

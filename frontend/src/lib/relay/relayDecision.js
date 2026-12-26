@@ -37,13 +37,14 @@ export function showRelayProgress(progress) {
  *   Optional: `accepted` (the relayer has it, unconfirmed), `failed` (it gave up on it), `standalone` (asked from the standing notice).
  *   For a question about a request from before this press: `earlier: true`, `sentAt` (ms)
  *   and `details: {amount, winner, opponent, recipient}` as strings ready to show.
+ * @param {{signal?: AbortSignal}} [options] - aborting takes the question down, answered 'stop'
  * @returns {Promise<'check'|'send'|'cancel'|'stop'>}
  */
-export function askRelayDecision(request) {
-  if (!host) return Promise.resolve('stop')
+export function askRelayDecision(request, { signal } = {}) {
+  if (!host || signal?.aborted) return Promise.resolve('stop')
   return new Promise((resolve) => {
     open.add(resolve)
-    host(request).then((choice) => {
+    host(request, signal).then((choice) => {
       open.delete(resolve)
       resolve(choice)
     })

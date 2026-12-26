@@ -85,7 +85,7 @@ function setup(over = {}) {
     })
     return out
   }
-  return { ...props, view, run }
+  return { ...props, props, view, run }
 }
 
 /** Answer the member's question from a script; records what was offered. */
@@ -772,9 +772,120 @@ describe('check()', () => {
     nothingSent(t)
   })
 
-  it('leaves a different request alone and signs nothing', async () => {
-    const t = await open({ wantedFor: () => ({ params: { wagerId: '7', other: 1 } }) })
-    expect((await check(t)).status).toBe('no-record')
+  it('about another wager: leaves the request just made alone and signs nothing', async () => {
+    const t = await open()
+    let out
+    await act(async () => {
+      out = await t.view.result.current.check('8')
+    })
+    expect(out.status).toBe('no-record')
+    nothingSent(t)
+    expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toHaveLength(1)
+  })
+
+  describe('from another account or network', () => {
+    const OTHER = '0x00000000000000000000000000000000000000cc'
+    const opened = async () => {
+      const seen = { account: ME }
+      const t = await open({ getAccount: async () => seen.account })
+      return { t, seen }
+    }
+    it.each([
+      ['another account', { account: OTHER }, /connect account 0x0000…00bb/i],
+      ['an account that cannot be read', { account: null }, /connect account 0x0000…00bb/i],
+      ['another network', { chainId: 8453 }, /switch your wallet to Polygon/i],
+    ])('%s: says what is needed, never "no record", and keeps the check', async (_name, change, needed) => {
+      const { t, seen } = await opened()
+      if ('account' in change) seen.account = change.account
+      if (change.chainId) {
+        t.props.chainId = change.chainId
+        t.view.rerender()
+      }
+      const out = await check(t)
+      expect(out.status).toBe('cannot-look')
+      expect(out.error.message).toMatch(needed)
+      expect(out.error.message).toMatch(/may still go through/)
+      expect(out.error.message).not.toMatch(/no longer waiting|start it again/i)
+      expect(out.error.code).toBe(OUTCOME_UNRESOLVED)
+      expect(out.error.resumable).toBe(true)
+      nothingSent(t)
+    })
+
+    it('also after a reload, when this session cannot say who is asking', async () => {
+      relayer()
+      const t = setup({ wantedFor: same, getAccount: async () => null })
+      const out = await check(t)
+      expect(out.status).toBe('cannot-look')
+      expect(out.error.message).toMatch(/connect the account/i)
+      nothingSent(t)
+    })
+  })
+
+  describe('a request settled somewhere else since', () => {
+    const elsewhere = async (over) => {
+      const t = await open(over)
+      forgetUnsettled(claim())
+      return t
+    }
+
+    it('done: reported done with its transaction, never "start again"', async () => {
+      const t = await elsewhere()
+      h.chain.used = true
+      const out = await check(t)
+      expect(out).toMatchObject({ txHash: '0xchain' })
+      expect(out.error).toBeUndefined()
+      expect(t.view.result.current.status).toBe(INTENT_STATUS.CONFIRMED)
+      nothingSent(t)
+    })
+
+    it('done, seen from another account and network: the same', async () => {
+      const seen = { account: ME }
+      const t = await elsewhere({ getAccount: async () => seen.account })
+      seen.account = null
+      t.props.chainId = 8453
+      t.view.rerender()
+      h.chain.used = true
+      expect(await check(t)).toMatchObject({ txHash: '0xchain' })
+    })
+
+    it('done or cancelled and unreadable which: says so', async () => {
+      const t = await elsewhere()
+      Object.assign(h.chain, { used: true, how: null })
+      expect((await check(t)).error.message).toContain(DONE_OR_CANCELLED_MESSAGE)
+      nothingSent(t)
+    })
+
+    it('not provably settled: kept again, and said to be open', async () => {
+      const t = await elsewhere()
+      const out = await check(t)
+      expect(out.error.resumable).toBe(true)
+      expect(out.error.message).toMatch(/could not confirm your request/)
+      expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toHaveLength(1)
+      nothingSent(t)
+    })
+
+    it('an EARLIER request done elsewhere is not this press’s success', async () => {
+      relayer()
+      rememberUnsettled(claim())
+      const t = setup({ wantedFor: () => ({ params: { wagerId: '7', other: 1 } }) })
+      await t.run('7') // asked about the earlier one, left open
+      forgetUnsettled(claim())
+      h.chain.used = true
+      const out = await check(t)
+      expect(out.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+      expect(out.error.resumable).toBeFalsy()
+      nothingSent(t)
+    })
+  })
+
+  it('checks the earlier request the last press was about, not "no record"', async () => {
+    relayer()
+    rememberUnsettled(claim())
+    const t = setup({ wantedFor: () => ({ params: { wagerId: '7', other: 1 } }) })
+    await t.run('7')
+    const out = await check(t)
+    expect(out.status).toBeUndefined()
+    expect(out.error.message).toMatch(/earlier request is not confirmed yet/i)
     nothingSent(t)
   })
 

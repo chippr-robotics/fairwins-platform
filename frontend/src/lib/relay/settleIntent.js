@@ -31,12 +31,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * @param {boolean} [options.earlier] - the request is from before this press: the dialog says what it was
  * @param {boolean} [options.standalone] - nothing is waiting to carry on afterwards
  * @param {number} [options.sentAt] - when it was posted (ms)
+ * @param {AbortSignal} [options.signal] - aborted when whoever asked is gone: no further question
  * @returns {Promise<{kind: 'executed'|'cancelled'|'used'|'not-sent'|'accepted'|'left',
  *   txHash?: string, intentId?: string, asked: boolean}>} `left` is still unsettled
  */
 export async function settleIntent(
   signed,
-  { relayer, sendTransaction, followAccepted = false, earlier = false, standalone = false, sentAt, rounds = 3, intervalMs = 3000 } = {}
+  { relayer, sendTransaction, followAccepted = false, earlier = false, standalone = false, sentAt, signal, rounds = 3, intervalMs = 3000 } = {}
 ) {
   const chainId = Number(signed.chainId)
   // The one notice on screen while nothing is being asked; replaced at each step, removed at the end.
@@ -45,6 +46,8 @@ export async function settleIntent(
     done()
     done = kind ? showRelayProgress({ kind, chainId }) : () => {}
   }
+  const takeDown = () => progress(null)
+  signal?.addEventListener('abort', takeDown, { once: true })
   const settled = (found) => FINAL.has(found.kind) || (followAccepted && found.kind === 'accepted')
 
   try {
@@ -57,6 +60,7 @@ export async function settleIntent(
     }
     let problem = null
     for (;;) {
+      if (signal?.aborted) return { kind: 'left', asked: false }
       const usable = typeof sendTransaction === 'function'
       const cancel = cancelTransaction(signed)
       progress(null)
@@ -71,7 +75,7 @@ export async function settleIntent(
         ...(found.failed ? { failed: true } : {}),
         ...(standalone ? { standalone } : {}),
         ...(earlier ? { earlier, sentAt, details: detailsOf(signed) } : {}),
-      })
+      }, { signal })
       if (choice !== 'check' && choice !== 'send' && choice !== 'cancel') return { kind: 'left', asked: true }
       problem = null
       progress(choice)
@@ -82,6 +86,8 @@ export async function settleIntent(
             ? { kind: 'executed', txHash: receipt?.hash ?? receipt?.transactionHash, asked: true }
             : { kind: 'cancelled', asked: true }
         } catch (e) {
+          // Whoever asked has gone while the wallet was open: nothing more to tell them.
+          if (signal?.aborted) return { kind: 'left', asked: true }
           // A revert here is often the relayed copy having landed first; the chain says.
           problem = walletProblem(e)
           progress('check')
@@ -92,6 +98,7 @@ export async function settleIntent(
       problem ??= 'We checked again and still cannot tell.'
     }
   } finally {
+    signal?.removeEventListener('abort', takeDown)
     progress(null)
   }
 }

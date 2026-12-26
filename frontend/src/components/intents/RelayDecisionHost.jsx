@@ -68,8 +68,20 @@ function RelayDecisionHost() {
   useEffect(
     () =>
       setRelayDecisionHost(
-        (request) =>
-          new Promise((resolve) => setQueue((q) => [...q, { request, resolve, askedAt: Date.now() }])),
+        (request, signal) =>
+          new Promise((resolve) => {
+            const item = { request, resolve, askedAt: Date.now() }
+            setQueue((q) => [...q, item])
+            // Whoever asked no longer stands behind the question.
+            signal?.addEventListener(
+              'abort',
+              () => {
+                setQueue((q) => q.filter((other) => other !== item))
+                resolve('stop')
+              },
+              { once: true }
+            )
+          }),
         (entry) => {
           setProgress((list) => [...list, entry])
           return () => setProgress((list) => list.filter((item) => item !== entry))

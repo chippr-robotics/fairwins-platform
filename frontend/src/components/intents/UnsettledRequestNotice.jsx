@@ -6,7 +6,7 @@
  *
  * Settling here never starts a new action.
  */
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useWeb3 } from '../../hooks/useWeb3'
 import { useActiveAccount } from '../../hooks/useActiveAccount'
 import { NETWORKS } from '../../config/networks'
@@ -16,6 +16,7 @@ import { useIntentSender } from '../../lib/relay/useIntentSender'
 import {
   announceSettled,
   canDismiss,
+  chainTime,
   markUsed,
   describeRequest,
   forgetUnsettled,
@@ -37,6 +38,33 @@ const OUTCOMES = {
 
 const sentence = (text) => text.replace(/^./, (c) => c.toUpperCase())
 
+const BLOCK_TIME_EVERY_MS = 30_000
+
+/** The latest block time of each chain listed. A chain that cannot be read has none. */
+function useChainTimes(chainIds) {
+  const [times, setTimes] = useState({})
+  const key = [...new Set(chainIds.map(Number))].sort((a, b) => a - b).join(',')
+  useEffect(() => {
+    if (!key) return undefined
+    let live = true
+    const read = () => {
+      for (const chainId of key.split(',')) {
+        chainTime(chainId).then((time) => {
+          // An earlier reading stays good: block time only moves forward.
+          if (live && time != null) setTimes((all) => ({ ...all, [chainId]: time }))
+        })
+      }
+    }
+    read()
+    const timer = setInterval(read, BLOCK_TIME_EVERY_MS)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [key])
+  return times
+}
+
 /**
  * One account's notice. Remounted when the account changes, so nothing said about one account's
  * request is ever on another's screen.
@@ -46,11 +74,19 @@ function AccountNotice({ signers }) {
   useSyncExternalStore(subscribeUnsettled, unsettledVersion)
   const [working, setWorking] = useState(null)
   const [outcome, setOutcome] = useState(null)
+  // Aborted when this account's notice goes away, so its question does not outlive the account.
+  const leaving = useRef(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    leaving.current = controller
+    return () => controller.abort()
+  }, [])
 
   const open = listOpen(signers)
   // While one is being asked about it stays listed, so its button keeps focus.
   const busy = working?.uniquenessMarker
   const rows = !working || open.some((i) => i.uniquenessMarker === busy) ? open : [working, ...open]
+  const times = useChainTimes(rows.map((i) => i.chainId))
   if (!rows.length && !outcome) return null
 
   const review = async (intent) => {
@@ -72,6 +108,7 @@ function AccountNotice({ signers }) {
         standalone: true,
         sentAt: recordedAt(intent),
         rounds: 1,
+        signal: leaving.current?.signal,
       })
       if (found.kind !== 'left') {
         // Used but unexplained is kept: it may be readable later.
@@ -106,20 +143,21 @@ function AccountNotice({ signers }) {
               const id = `unsettled-${intent.uniquenessMarker}`
               const network = NETWORKS[Number(intent.chainId)]?.name || `chain ${intent.chainId}`
               const checking = busy === intent.uniquenessMarker
+              const time = times[Number(intent.chainId)]
               return (
                 <li key={intent.uniquenessMarker} className="unsettled-notice__row">
                   <p id={id} className="unsettled-notice__text">
                     {sentence(describeRequest(intent))} on {network}.
-                    {Date.now() / 1000 > Number(intent.validBefore) ? ' Its time limit has passed.' : ''}
+                    {time > Number(intent.validBefore) ? ' Its time limit has passed.' : ''}
                   </p>
                   <div className="unsettled-notice__actions">
-                    {canDismiss(intent) ? (
+                    {canDismiss(intent, time) ? (
                       <button
                         type="button"
                         className="unsettled-notice__button"
                         data-testid="unsettled-dismiss"
                         aria-describedby={id}
-                        aria-disabled={checking}
+                        aria-disabled={Boolean(working)}
                         onClick={() => { if (!working) forgetUnsettled(intent) }}
                       >
                         Dismiss

@@ -36,6 +36,7 @@ import { NETWORKS } from '../../config/networks'
 import {
   claimSend,
   describeRequest,
+  findOut,
   forgetUnsettled,
   listUnsettled,
   markInFlight,
@@ -44,6 +45,8 @@ import {
   recordedAt,
   rememberUnsettled,
   sameRequest,
+  signerOf,
+  subjectOf,
 } from './sentIntent'
 
 /** Client lifecycle states (spec 035 data-model.md "Intent Status"). */
@@ -78,6 +81,17 @@ export const NOT_SENT_MESSAGE =
 export const DONE_OR_CANCELLED_MESSAGE =
   'Your earlier request was either done or cancelled, and we cannot tell which yet. Nothing new was sent. ' +
   'Check your history and your wallet activity on this network, then check it again from the notice or dismiss it there.'
+
+const short = (address) => `${String(address).slice(0, 6)}…${String(address).slice(-4)}`
+const networkName = (chainId) => NETWORKS[Number(chainId)]?.name || `chain ${chainId}`
+
+/** A check that cannot be made from here. It says what is needed, and never that there is nothing to check. */
+function cannotLookMessage(steps) {
+  return `This request has not been checked. ${steps}, then check again. Nothing was sent by this, and the request may still go through.`
+}
+
+const earlierNotSentMessage = (intent) =>
+  `Your earlier request (${describeRequest(intent)}) did not go through. Your new request was not sent. You can start it again.`
 
 const CANCELLED_MESSAGE = 'The request is cancelled and can no longer go through. You can start again.'
 
@@ -225,6 +239,12 @@ export function useIntentAction({
   // The signed-but-not-yet-relayed intent, kept transient-only (data-model.md: a signed intent lives
   // only in transient state with Invalidate + Self-submit actions). Cleared on confirm/invalidate.
   const unsubmittedRef = useRef(null)
+  // The request the last press was about, for `check()`: `earlier` when it was not the one asked for.
+  // Kept here because its record can be settled and removed elsewhere (the notice, another tab).
+  const aboutRef = useRef(null)
+  const about = useCallback((intent, earlier) => {
+    aboutRef.current = { intent, earlier, at: recordedAt(intent) }
+  }, [])
 
   const emit = useCallback(
     (kind, detail = {}) => {
@@ -422,6 +442,7 @@ export function useIntentAction({
   const settleEarlier = useCallback(
     async (earlier, relayer) => {
       unsubmittedRef.current = earlier
+      about(earlier, true)
       setIntent(earlier)
       const found = await settle(earlier, relayer, { earlier: true, sentAt: recordedAt(earlier) })
       const what = describeRequest(earlier)
@@ -430,10 +451,7 @@ export function useIntentAction({
           forgetUnsettled(earlier)
           return null
         }
-        return finishNotSent(
-          earlier,
-          `Your earlier request (${what}) did not go through. Your new request was not sent. You can start it again.`
-        )
+        return finishNotSent(earlier, earlierNotSentMessage(earlier))
       }
       if (found.kind === 'used') markUsed(earlier)
       else if (found.kind !== 'left') forgetUnsettled(earlier)
@@ -459,7 +477,7 @@ export function useIntentAction({
       if (found.kind === 'executed') emit('confirmed', { txHash: found.txHash, uniquenessMarker: earlier.uniquenessMarker })
       return { via: 'relay', error }
     },
-    [settle, emit, finishNotSent]
+    [settle, emit, finishNotSent, about]
   )
 
   /**
@@ -469,6 +487,7 @@ export function useIntentAction({
   const resume = useCallback(
     async (earlier, relayer, subject) => {
       unsubmittedRef.current = earlier
+      about(earlier, false)
       setIntent(earlier)
       const found = await settle(earlier, relayer, { followAccepted: true })
       if (found.kind === 'not-sent') {
@@ -490,7 +509,58 @@ export function useIntentAction({
       setError(error)
       return { via: 'relay', error }
     },
-    [settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent]
+    [settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent, about]
+  )
+
+  const cannotLook = useCallback((steps) => {
+    const e = unsettledError(cannotLookMessage(steps))
+    e.resumable = true
+    setStatus(INTENT_STATUS.PENDING)
+    setError(e)
+    return { via: 'relay', status: 'cannot-look', error: e }
+  }, [])
+
+  /**
+   * The record of the request being checked is gone: something else settled or dropped it. The chain
+   * and the relayer say which, from any account and network. It is never read as "nothing happened".
+   */
+  const lookAfterRemoval = useCallback(
+    async ({ intent: made, earlier, at }) => {
+      setStatus(INTENT_STATUS.CHECKING)
+      const found = await findOut(made, makeRelayer(Number(made.chainId)), { sentAt: at })
+      if (found.kind === 'executed') {
+        if (!earlier) return finishDone(made, found)
+        const e = unsettledError(`${EARLIER_REQUEST_DONE_MESSAGE} It was: ${describeRequest(made)}.`)
+        setStatus(INTENT_STATUS.PENDING)
+        setError(e)
+        return { via: 'relay', error: e }
+      }
+      if (found.kind === 'cancelled') return finishCancelled(made)
+      if (found.kind === 'used') return finishUsed(made)
+      if (found.kind === 'not-sent') return finishNotSent(made, earlier ? earlierNotSentMessage(made) : undefined)
+      // It can still go through, so it is kept again.
+      rememberUnsettled(made, at)
+      return finishUnsettled(made, unansweredMessage(made))
+    },
+    [finishDone, finishCancelled, finishUsed, finishNotSent, finishUnsettled]
+  )
+
+  /** `check()` for the request the last press was about. */
+  const checkAbout = useCallback(
+    async (made, signerAddress, subject) => {
+      if (recordedAt(made.intent) === undefined) return lookAfterRemoval(made)
+      const needs = []
+      const signedBy = String(signerOf(made.intent))
+      if (getAccount && signerAddress?.toLowerCase() !== signedBy.toLowerCase()) needs.push(`connect account ${short(signedBy)}`)
+      if (Number(made.intent.chainId) !== Number(chainId)) needs.push(`switch your wallet to ${networkName(made.intent.chainId)}`)
+      if (needs.length) return cannotLook(needs.join(' and ').replace(/^./, (c) => c.toUpperCase()))
+      const relayer = makeRelayer(chainId)
+      if (made.earlier) {
+        return (await settleEarlier(made.intent, relayer)) ?? finishNotSent(made.intent, earlierNotSentMessage(made.intent))
+      }
+      return (await resume(made.intent, relayer, subject || true)) ?? finishNotSent(made.intent)
+    },
+    [chainId, getAccount, lookAfterRemoval, cannotLook, settleEarlier, resume, finishNotSent]
   )
 
   /**
@@ -508,6 +578,10 @@ export function useIntentAction({
       // One at a time, across tabs where the browser can say so.
       const release = await claimSend(`${chainId}:${action}:${subject}`)
       if (!release) {
+        // What the other holder is sending, so that a later check knows what it is about.
+        const signer = getAccount ? await getAccount().catch(() => null) : null
+        const theirs = listUnsettled({ chainId, action, subject, signer })[0]
+        if (theirs) about(theirs, false)
         const e = unsettledError('This request is already being sent. Wait for it to finish.')
         e.resumable = true
         setError(e)
@@ -519,6 +593,16 @@ export function useIntentAction({
 
         // Before anything else: self-submitting around an unsettled request would send it twice too.
         const signerAddress = getAccount ? await getAccount().catch(() => null) : null
+        const made = aboutRef.current
+        if (checkOnly) {
+          if (made && (!subjectFor || subjectOf(made.intent.params) === subject)) {
+            return await checkAbout(made, signerAddress, subject)
+          }
+          // With no account to look under, "there is nothing" cannot be said.
+          if (getAccount && !signerAddress) return cannotLook('Connect the account you made it with')
+        } else {
+          aboutRef.current = null
+        }
         const unsettled = listUnsettled({ chainId, action, subject, signer: signerAddress })
         let wanted = null
         try {
@@ -566,6 +650,7 @@ export function useIntentAction({
         posted = signed
         markInFlight(signed)
         rememberUnsettled(signed)
+        about(signed, false)
         let accepted
         try {
           accepted = await relayer.relayIntent(signed, ...(relayTimeoutMs ? [{ timeoutMs: relayTimeoutMs }] : []))
@@ -622,7 +707,7 @@ export function useIntentAction({
         release()
       }
     },
-    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent]
+    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent, about, checkAbout, cannotLook]
   )
 
   const run = useCallback((...runArgs) => execute(runArgs, false), [execute])
@@ -656,6 +741,7 @@ export function useIntentAction({
 
   const reset = useCallback(() => {
     unsubmittedRef.current = null
+    aboutRef.current = null
     setStatus(INTENT_STATUS.IDLE)
     setIntent(null)
     setResult(null)

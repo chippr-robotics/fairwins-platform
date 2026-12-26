@@ -28,8 +28,14 @@ const CHAIN_READ_DEADLINE_MS = 8000
 export const EXPIRY_MARGIN_S = 120
 /** Signatures are dropped this long after expiry, by the device clock (which may be wrong). */
 const STRIP_AFTER_S = 3600
-/** Event search reaches back at most this many blocks, assuming one block a second. */
-const LOG_MAX_BLOCKS = 40_000
+/** How long a signature of ours is valid (intentClient's default): when it was signed, at the latest. */
+const SIGNED_VALIDITY_S = 3600
+/** The event search starts this long before the signing, for a device clock that is a little out. */
+const LOG_MARGIN_S = 600
+/** Never further back than this: a kept record's whole life at four blocks a second. */
+const LOG_MAX_BLOCKS = 3_000_000n
+/** Never more requests than two for each of these. */
+const LOG_MAX_WINDOWS = 30
 
 const NONCE_ABI = parseAbi([
   'function authorizationState(address, bytes32) view returns (bool)',
@@ -108,21 +114,45 @@ export function cancelTransaction(intent) {
 }
 
 /**
+ * The first block worth searching: one mined before the intent was signed. Block times differ by
+ * chain (Arbitrum makes four a second), so it is sized from the blocks' own timestamps.
+ */
+async function firstBlockFor(reads, intent, latest, sentAt) {
+  const signedBy = Number(intent.validBefore) - SIGNED_VALIDITY_S
+  const target = BigInt(Math.floor(Math.min(sentAt ? sentAt / 1000 : signedBy, signedBy)) - LOG_MARGIN_S)
+  if (target >= latest.timestamp) return latest.number
+  const sampled = latest.number > 10_000n ? 10_000n : latest.number
+  if (sampled === 0n) return 0n
+  const sample = await reads.getBlock({ blockNumber: latest.number - sampled })
+  const took = latest.timestamp - sample.timestamp
+  const ago = latest.timestamp - target
+  // With no usable sample, a block a second.
+  let span = took > 0n ? (ago * sampled) / took + 1n : ago
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (span >= LOG_MAX_BLOCKS || span >= latest.number) break
+    const block = await reads.getBlock({ blockNumber: latest.number - span })
+    if (block.timestamp <= target) return latest.number - span
+    span *= 2n
+  }
+  if (span > LOG_MAX_BLOCKS) span = LOG_MAX_BLOCKS
+  return latest.number > span ? latest.number - span : 0n
+}
+
+/**
  * Which of the two ways the nonce was used, from the events; `used` when that cannot be read.
  * History comes from the chain's log endpoint (config/logScanEndpoints.js), in the width it takes:
- * the default read endpoint of most public providers refuses or caps it.
+ * the default read endpoint of most public providers refuses or caps it. Searched forward from the
+ * signing, where the event nearly always is.
  */
-async function howUsed(reads, intent, latest, recordedAt) {
+async function howUsed(reads, intent, latest, sentAt) {
   const scan = getLogScanClient(intent.chainId)
   const client = scan.client ?? reads
   const window = BigInt(scan.maxRange)
   const events = INTENT_ACTIONS[intent.action].authOnly ? OUTCOME_EVENTS.token : OUTCOME_EVENTS.intent
   const [who, what] = events.args
-  const age = recordedAt ? Math.ceil((Date.now() - recordedAt) / 1000) + 600 : LOG_MAX_BLOCKS
-  const span = BigInt(Math.min(Math.max(age, 0), LOG_MAX_BLOCKS))
-  const floor = latest > span ? latest - span : 0n
-  for (let toBlock = latest; toBlock >= floor; toBlock -= window) {
-    const fromBlock = toBlock - window + 1n > floor ? toBlock - window + 1n : floor
+  let fromBlock = await firstBlockFor(reads, intent, latest, sentAt)
+  for (let n = 0; n < LOG_MAX_WINDOWS && fromBlock <= latest.number; n += 1, fromBlock += window) {
+    const toBlock = fromBlock + window - 1n < latest.number ? fromBlock + window - 1n : latest.number
     for (const [index, name] of events.names.entries()) {
       const logs = await client.getLogs({
         address: nonceContract(intent),
@@ -133,7 +163,6 @@ async function howUsed(reads, intent, latest, recordedAt) {
       })
       if (logs.length) return { state: index === 0 ? 'executed' : 'cancelled', txHash: logs[0].transactionHash }
     }
-    if (fromBlock === floor) break
   }
   return { state: 'used' }
 }
@@ -162,7 +191,7 @@ export async function readState(intent, { recordedAt } = {}) {
           blockNumber: block.number,
         })
       )
-      if (used) return howUsed(client, intent, block.number, recordedAt)
+      if (used) return howUsed(client, intent, block, recordedAt)
       return { state: block.timestamp > BigInt(intent.validBefore) + BigInt(EXPIRY_MARGIN_S) ? 'dead' : 'unused' }
     }
     const deadline = new Promise((_, reject) => {
@@ -183,8 +212,8 @@ export async function readState(intent, { recordedAt } = {}) {
  *   txHash?: string, intentId?: string, failed?: boolean}>} `not-sent` means it never will take effect from the relayer:
  *   the gateway says it never submitted it, or it has expired.
  */
-export async function findOut(intent, relayer) {
-  const chain = await readState(intent, { recordedAt: recordedAt(intent) })
+export async function findOut(intent, relayer, { sentAt = recordedAt(intent) } = {}) {
+  const chain = await readState(intent, { recordedAt: sentAt })
   if (chain.state === 'executed' || chain.state === 'cancelled' || chain.state === 'used') {
     return { kind: chain.state, ...(chain.txHash ? { txHash: chain.txHash } : {}) }
   }
@@ -428,8 +457,8 @@ function save(records) {
 
 const others = (intent) => load().filter((r) => r.intent.uniquenessMarker !== intent.uniquenessMarker)
 
-export function rememberUnsettled(intent) {
-  save([...others(intent), { at: Date.now(), intent }])
+export function rememberUnsettled(intent, at = Date.now()) {
+  save([...others(intent), { at, intent }])
 }
 
 export function forgetUnsettled(intent) {
@@ -442,10 +471,29 @@ export function markUsed(intent) {
   if (mine) save([...others(intent), { ...mine, used: true }])
 }
 
-/** The member may drop one that is used-but-unexplained, or past its time limit and unconfirmed. */
-export function canDismiss(intent) {
+/** The chain's latest block time in seconds, or null. A device's clock can be set; this cannot. */
+export async function chainTime(chainId) {
+  let timer
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('read deadline passed')), CHAIN_READ_DEADLINE_MS)
+    })
+    const block = await Promise.race([getPublicClient(Number(chainId)).getBlock(), deadline])
+    return Number(block.timestamp)
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * The member may drop one that is used-but-unexplained, or past its time limit and unconfirmed.
+ * "Past" is by the chain's block time (`chainTime`); with none, age is no ground.
+ */
+export function canDismiss(intent, blockTime) {
   const record = load().find((r) => r.intent.uniquenessMarker === intent.uniquenessMarker)
-  return Boolean(record?.used) || Date.now() / 1000 > Number(intent.validBefore) + EXPIRY_MARGIN_S
+  return Boolean(record?.used) || (Number.isFinite(blockTime) && blockTime > Number(intent.validBefore) + EXPIRY_MARGIN_S)
 }
 
 export function recordedAt(intent) {

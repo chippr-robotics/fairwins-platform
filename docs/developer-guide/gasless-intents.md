@@ -180,7 +180,9 @@ The chain first, then the gateway.
   one block. **A used nonce is not "done": cancelling uses it too.** The events say which
   (`IntentNonceUsed` / `NonceInvalidated`; `AuthorizationUsed` / `AuthorizationCanceled`), searched by
   signer and nonce over a bounded range, from the chain's log endpoint
-  (`config/logScanEndpoints.js`, `getLogScanClient`). If they cannot be read the answer is "done or
+  (`config/logScanEndpoints.js`, `getLogScanClient`). The range starts at a block mined before the
+  signing, found from block timestamps (chains make blocks at very different rates), and is searched
+  forward in at most 30 windows, never more than 3,000,000 blocks back. If they cannot be read the answer is "done or
   cancelled, we cannot tell yet", never a success, and the record is **kept**: it can be checked again,
   or dismissed from the notice. Unused at a block at least 120 s past `validBefore` means it never can
   take effect. A failed read means nothing.
@@ -198,8 +200,16 @@ signed request** from their wallet (only one copy can take effect); cancel it wi
 A relayer `failed` answer is not the end of a signature. While the nonce is unused and in time the
 record is kept, nothing new is signed, and the same choices are offered. A button named "Check this
 request" (membership purchase, wager acceptance) calls `check()`, which asks about that one request and
-never signs or sends; when nothing is left to check it says so and offers a plainly named start. The account, signer and network are checked at the moment of sending,
+never signs or sends. The account, signer and network are checked at the moment of sending,
 because a cancel from another account burns that account's nonce and changes nothing.
+
+A check never answers "nothing to check" for a request it cannot see:
+
+- **Another account or network is selected, or the signer cannot be read**: it says which account to
+  connect and which network to switch to, and stays a check.
+- **The record was removed since** (settled from the notice or another tab): the chain and the gateway
+  are asked again, from any account and network. Done is reported as done, never as something to start
+  again. If neither settles it, the record is kept again.
 
 **Check again never signs or sends.** If it finds the request definitely not taken (the gateway says
 `not_submitted`, or it expired unused), the record is cleared, the member is told, and they start
@@ -216,8 +226,9 @@ not wired.
 An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
 settled, including one the relayer accepted and has not confirmed. While nothing is working on it, a
 standing notice under the header (`UnsettledRequestNotice`) lists each one of this account for review
-(remounted when the account changes), with **Dismiss** for one that is used but unexplained or past its
-time limit: the button that made
+(remounted when the account changes, which also closes a question it had open), with **Dismiss** for
+one that is used but unexplained or past its time limit **by the chain's block time** (the device clock
+can be set; with no block time, age is no ground). The button that made
 it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new. The next run of the same action on the same thing, by the same
 signer, also settles it before anything new is signed. It stands in for the new
 request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
@@ -237,8 +248,9 @@ before this change still self-submit after their own 15 s timeout.
 Passkey UserOps have the same shape. A signed send without a clear refusal from the bundler is
 reported as unresolved, never as failed. The self-funded retry is made only after a refusal or silence
 that paying could get past, carries the same nonce, is not made when no nonce could be pinned and the
-first may have landed, and nothing it is told clears an earlier unanswered attempt. A closed passkey
-prompt is not followed by a retry. See `lib/passkey/sendError.js` and
+first may have landed, and nothing it is told clears an earlier unanswered attempt. A passkey prompt
+that was closed, stopped or failed (`Authentication.SignFailedError` in viem, or a bare `AbortError` /
+`SecurityError`) is never followed by a second prompt on its own. See `lib/passkey/sendError.js` and
 [transaction-lifecycle.md](./transaction-lifecycle.md).
 
 ## Frontend

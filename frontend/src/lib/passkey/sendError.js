@@ -15,11 +15,15 @@ export const SEND_ERROR = Object.freeze({
   SPONSOR: 'sponsor', // refused because of the paymaster
   OPERATION: 'operation', // refused because of the operation itself: paying for it changes nothing
   REFUSED: 'refused', // refused, for another reason
-  CEREMONY: 'ceremony', // the passkey prompt was closed or failed
+  CEREMONY: 'ceremony', // the passkey prompt was closed, stopped or failed
 })
 
 const NO_ANSWER = /^(HttpRequest|Timeout|WebSocketRequest|SocketClosed|ResponseBodyTooLarge)Error$/
-const CEREMONY = /^(CeremonyCancelled|NotAllowedError|(WebAuthnP256\.)?CredentialRequestFailedError)$/
+// The prompt itself, stopped by the member or the system. viem wraps everything a prompt throws in
+// `Authentication.SignFailedError`.
+const CEREMONY = /^(CeremonyCancelled|CeremonyUnanswered|NotAllowedError|(Authentication\.)?SignFailedError|(WebAuthnP256\.)?CredentialRequestFailedError)$/
+// The same, unwrapped. Read after NO_ANSWER: an aborted request is an endpoint that did not answer.
+const BARE_CEREMONY = /^(AbortError|SecurityError|NotSupportedError|AuthenticatorUnavailable|CredentialMismatch)$/
 // ERC-4337 rejections (see bundlerTransport.js). Not -32602: it is also used for things we cannot name.
 const REFUSAL_CODES = new Set([-32500, -32501, -32502, -32503, -32504, -32505, -32506, -32507, -32521])
 const SPONSOR_CODES = new Set([-32501, -32504, -32505])
@@ -36,6 +40,7 @@ export function readSendError(err) {
   const named = (pattern) => chain.some((e) => pattern.test(e.name))
   if (named(CEREMONY)) return SEND_ERROR.CEREMONY
   if (named(NO_ANSWER) || chain.some((e) => e.code === OUTCOME_UNRESOLVED || e.earlierUnanswered)) return SEND_ERROR.UNKNOWN
+  if (named(BARE_CEREMONY)) return SEND_ERROR.CEREMONY
   const answer = chain.find((e) => e.name === 'RpcRequestError')
   if (!answer) return SEND_ERROR.UNKNOWN
 
@@ -61,7 +66,7 @@ export const refusedOutright = (err) =>
 /**
  * Is a self-funded attempt worth it (spec 050 FR-007)? Yes for the paymaster, and for an endpoint that
  * did not answer. No when paying cannot help: the operation itself fails, its nonce is used, or the
- * member closed the prompt.
+ * prompt was closed or stopped: a second one is never put up on its own.
  */
 export const isSponsorshipUnavailable = (err) =>
   [SEND_ERROR.SPONSOR, SEND_ERROR.REFUSED, SEND_ERROR.UNKNOWN].includes(readSendError(err))

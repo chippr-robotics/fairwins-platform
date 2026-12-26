@@ -8,9 +8,12 @@ const h = vi.hoisted(() => ({ chain: {}, logs: [], reads: [], queries: [] }))
 vi.mock('../../chains/publicClient', () => ({
   getLogScanClient: (chainId) => h.scan ?? { client: null, maxRange: 5000, chainId },
   getPublicClient: () => ({
-    getBlock: async () => {
+    getBlock: async (which) => {
       if (h.chain.fail) throw new Error('rpc down')
-      return { number: h.chain.number, timestamp: h.chain.timestamp }
+      const number = which?.blockNumber ?? h.chain.number
+      // Unless a test says otherwise, one block a second.
+      const tsOf = h.chain.tsOf ?? ((n) => h.chain.timestamp - (h.chain.number - n))
+      return { number, timestamp: tsOf(number) }
     },
     getLogs: async (query) => {
       h.queries.push(query)
@@ -123,7 +126,7 @@ describe('readState', () => {
     const getLogs = vi.fn(async (q) => (q.event.name === 'IntentNonceUsed' ? [{ transactionHash: '0xhist' }] : []))
     h.scan = { client: { getLogs }, maxRange: 1000 }
     h.chain.used = true
-    await expect(readState(intent())).resolves.toEqual({ state: 'executed', txHash: '0xhist' })
+    await expect(readState(intent(), { recordedAt: Date.now() - 5_000_000 })).resolves.toEqual({ state: 'executed', txHash: '0xhist' })
     expect(getLogs.mock.calls[0][0].toBlock - getLogs.mock.calls[0][0].fromBlock).toBe(999n)
     expect(h.queries).toHaveLength(0)
   })
@@ -320,16 +323,62 @@ describe('an expired record keeps no signature, wherever it was', () => {
 })
 
 describe('a record the chain shows used but cannot explain', () => {
-  it('is kept, and may be dismissed; so may one past its time limit', () => {
+  it('is kept, and may be dismissed', () => {
     const live = intent()
     rememberUnsettled(live)
-    expect(canDismiss(live)).toBe(false)
+    expect(canDismiss(live, nowS())).toBe(false)
     markUsed(live)
     expect(canDismiss(live)).toBe(true)
     expect(listUnsettled(own)).toHaveLength(1)
-    const late = intent({ uniquenessMarker: marker('bb'), validBefore: nowS() - EXPIRY_MARGIN_S - 1 })
+  })
+
+  it('dismissal for age goes by the chain’s block time, never this device’s clock', () => {
+    const late = intent({ uniquenessMarker: marker('bb') })
     rememberUnsettled(late)
-    expect(canDismiss(late)).toBe(true)
+    vi.spyOn(Date, 'now').mockReturnValue((late.validBefore + 86_400) * 1000)
+    expect(canDismiss(late)).toBe(false) // block time unread
+    expect(canDismiss(late, late.validBefore + EXPIRY_MARGIN_S)).toBe(false)
+    expect(canDismiss(late, late.validBefore + EXPIRY_MARGIN_S + 1)).toBe(true)
+  })
+})
+
+describe('finding the event on a chain with fast or slow blocks', () => {
+  /** `perBlock` seconds a block; the head is 100_000 blocks past a round base. */
+  const chainAt = (perBlock, head = 10_000_000n) => {
+    const headTs = nowS()
+    const tsOf = (n) => BigInt(Math.floor(headTs - Number(head - n) * perBlock))
+    h.chain = { used: true, number: head, timestamp: BigInt(headTs), tsOf }
+    return head
+  }
+
+  it.each([
+    ['0.25 s (Arbitrum), an hour and a half later', 0.25, 5400],
+    ['0.25 s, three days later', 0.25, 3 * 86400],
+    ['2 s, three days later', 2, 3 * 86400],
+    ['12 s, three days later', 12, 3 * 86400],
+  ])('%s', async (_name, perBlock, ago) => {
+    const head = chainAt(perBlock)
+    const sentAt = nowS() - ago
+    // Carried out 20 s after it was signed.
+    h.logs = [{ event: 'IntentNonceUsed', block: head - BigInt(Math.floor((ago - 20) / perBlock)), transactionHash: '0xfeed' }]
+    const i = intent({ validBefore: sentAt + 3600 })
+    await expect(readState(i, { recordedAt: sentAt * 1000 })).resolves.toEqual({ state: 'executed', txHash: '0xfeed' })
+    // Bounded: forward from the signing, not back through the whole age.
+    expect(h.queries.length).toBeLessThanOrEqual(4)
+  })
+
+  it('without a record time, starts from what the signature says', async () => {
+    const head = chainAt(0.25)
+    h.logs = [{ event: 'NonceInvalidated', block: head - 20_000n, transactionHash: '0xfeed' }]
+    const i = intent({ validBefore: nowS() - 5000 + 3600 })
+    await expect(readState(i)).resolves.toEqual({ state: 'cancelled', txHash: '0xfeed' })
+  })
+
+  it('stops after a bounded number of windows', async () => {
+    chainAt(0.25)
+    await expect(readState(intent(), { recordedAt: Date.now() - 6 * 86400 * 1000 })).resolves.toEqual({ state: 'used' })
+    expect(h.queries.length).toBeGreaterThan(0)
+    expect(h.queries.length).toBeLessThanOrEqual(60)
   })
 })
 

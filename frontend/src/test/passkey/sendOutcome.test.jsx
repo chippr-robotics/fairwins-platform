@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { toWebAuthnAccount } from 'viem/account-abstraction'
 import TxProgressOverlay from '../../components/wallet/TxProgressOverlay'
 import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 import { CeremonyCancelled } from '../../lib/passkey/credentials'
@@ -184,6 +185,46 @@ describe('known: an ordinary error, or the automatic self-paid attempt', () => {
     const { sent, buildAccount } = bundlerRail({ 'a.test': [] })
     expect(await run(buildAccount(), { beforeSend: () => { throw stop } })).toBe(stop)
     expect(sent).toHaveLength(0)
+  })
+})
+
+describe('a prompt that was stopped, as real viem reports it', () => {
+  /** The real WebAuthn account, so the error is wrapped as the app receives it. */
+  const prompt = (getFn) => () =>
+    toWebAuthnAccount({
+      credential: { id: 'c', publicKey: `0x${'1'.repeat(128)}` },
+      getFn,
+      rpId: 'localhost',
+    }).sign({ hash: `0x${'3'.repeat(64)}` })
+  const rejects = (name) => async () => {
+    throw new DOMException('stopped', name)
+  }
+
+  it.each(['NotAllowedError', 'AbortError', 'SecurityError', 'NotReadableError', 'UnknownError'])(
+    '%s: no second prompt, and nobody pays',
+    async (name) => {
+      const get = vi.fn(rejects(name))
+      const { sent, buildAccount } = bundlerRail({ 'a.test': [] })
+      const build = buildAccount({ sign: prompt(get) })
+      const err = await run(build)
+      expect(err.name).toBe('Authentication.SignFailedError')
+      expect(isIncompleteOutcome(err)).toBe(false)
+      expect(get).toHaveBeenCalledTimes(1)
+      expect(build).toHaveBeenCalledTimes(1)
+      expect(sent).toHaveLength(0)
+    }
+  )
+
+  it.each(['AbortError', 'SecurityError'])('a bare %s before signing is not retried either', async (name) => {
+    const { buildAccount } = bundlerRail({ 'a.test': [] })
+    const build = buildAccount({ sign: rejects(name) })
+    await run(build)
+    expect(build).toHaveBeenCalledTimes(1)
+  })
+
+  it('an endpoint that was aborted before answering is still an endpoint that did not answer', () => {
+    const err = Object.assign(httpAnswer(0, 'aborted'), { cause: new DOMException('aborted', 'AbortError') })
+    expect(readSendError(err)).toBe('unknown')
   })
 })
 
