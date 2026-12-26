@@ -1,11 +1,12 @@
-previous: v1.21.2
-commits:  6
-  [unclassified] Merge pull request #1744 from chippr-robotics/staging
-  [unclassified] Merge pull request #1740 from chippr-robotics/chore/import-bundler-rpc-secret
-  [unclassified] Merge pull request #1742 from chippr-robotics/chore/backmerge-v1.21.2
-  [unclassified] Merge pull request #1741 from chippr-robotics/release/v1.21.2-changelog
-  [skipped] chore(release): v1.21.2 [skip release]
-  [chore -> patch] import the hand-made bundler RPC secret container
+previous: v1.21.3
+commits:  7
+  [unclassified] Merge pull request #1790 from chippr-robotics/hotfix/passkey-seed
+  [chore -> patch] restore the zod reason the renewal overwrote
+  [chore -> patch] renew the expired alert acceptances and pin exemptions to 2027-01-24
+  [fix -> patch] count only usable key copies and name the network to switch to
+  [fix -> patch] never replace an encryption key this browser cannot see
+  [unclassified] Merge pull request #1745 from chippr-robotics/release/v1.21.3-changelog
+  [skipped] chore(release): v1.21.3 [skip release]
 bump:     patch
 reason:   computed
-next:     v1.21.3
+next:     v1.21.4
