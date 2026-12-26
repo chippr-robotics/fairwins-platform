@@ -19,6 +19,7 @@ vi.mock('../../lib/passkey/encryption', () => ({ resolveMasterSeed: (...a) => h.
 vi.mock('../../connectors/passkey', () => ({ readSession: () => ({ credentialId: 'cred-passkey-1' }) }))
 
 import { useDataBackup } from '../../hooks/useDataBackup'
+import { announceSeedChange } from '../../lib/passkey/seedChange'
 import { saveAddressBook } from '../../lib/addressBook/addressBookStore'
 import { deriveKeyFromSeed, encryptBundle } from '../../lib/backup/backupCrypto'
 
@@ -141,6 +142,17 @@ describe('useDataBackup.backup', () => {
       h.fetchByCid.mockResolvedValue(sealedWith(9))
       expect((await attempt()).ok).toBe(true)
     })
+  })
+
+  it('drops the cached key when this browser starts using another seed (B-041)', async () => {
+    h.wallet = { account: ACCT, signer: null, chainId: 137, isConnected: true, switchNetwork: vi.fn(), loginMethod: 'passkey', sendCalls: vi.fn(async () => ({ state: 'included' })) }
+    const { result } = renderHook(() => useDataBackup())
+    await act(async () => { await result.current.backup() })
+    await act(async () => { await result.current.backup() })
+    expect(h.resolveMasterSeed).toHaveBeenCalledTimes(1)
+    announceSeedChange()
+    await act(async () => { await result.current.backup() })
+    expect(h.resolveMasterSeed).toHaveBeenCalledTimes(2)
   })
 
   it('passkey restore with no key here says that, and does not call the backup unreadable', async () => {

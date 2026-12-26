@@ -45,6 +45,7 @@ import {
   clearKeyCache
 } from '../utils/keyRegistryService.js'
 import { ensurePasskeyEncryptionKeys } from '../lib/passkey/encryption.js'
+import { onSeedChange } from '../lib/passkey/seedChange.js'
 import { readSession } from '../connectors/passkey.js'
 import { getCurrentDocument } from '../utils/legalDocs.js'
 import { cohortChainIds, getNetwork } from '../config/networks.js'
@@ -138,6 +139,8 @@ export function useEncryption() {
     keyPairsRef.current = kp
     setKeyPairs(kp)
   }, [])
+  // A classic wallet's keys come from its signature, so a change of passkey seed says nothing about them.
+  useEffect(() => (isPasskey ? onSeedChange(() => applyKeyPairs({ x25519: null, xwing: null })) : undefined), [isPasskey, applyKeyPairs])
   const [signature, setSignature] = useState(null)
   const [cachedVersion, setCachedVersion] = useState(null) // Track signing version of cached signature
   const [isInitializing, setIsInitializing] = useState(false)

@@ -57,9 +57,9 @@ describe('findSeedEvidence', () => {
     expect(await findSeedEvidence(ACCOUNT)).toBe('unverified')
   })
 
-  it('local records that throw are unverified, and it does not reject', async () => {
+  it('local records that throw are told apart from a chain that did not answer, and it does not reject', async () => {
     const hasVault = () => { throw new Error('corrupt') }
-    expect(await findSeedEvidence(ACCOUNT, { hasVault })).toBe('unverified')
+    expect(await findSeedEvidence(ACCOUNT, { hasVault })).toBe('records-unreadable')
   })
 
   it('a chain that never answers expires to unverified', async () => {

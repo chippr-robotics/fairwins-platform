@@ -78,10 +78,31 @@ accepts the contract-account authorization.
   for an account created in this tab within the last hour (unless a read shows
   one already exists), and otherwise throws
   `EncryptionUnavailable` with a `code` (`exists-elsewhere`, `unverified`,
-  `not-found`, `other-passkey`, `store-unreadable`, `unlock-failed`). Never add
+  `records-unreadable`, `not-found`, `other-passkey`, `store-unreadable`, `unlock-failed`). Never add
   a path that makes a seed without the member's answer: a second seed is a
   different Bitcoin wallet. `createMasterSeed` is the only other way, reached
   from Recovery ▸ Encryption key after that question.
+- **`recoveryPhrase.js` + `seedId.js`** (B-041) — the seed as 28 words, shown and
+  restored under Recovery ▸ Encryption key phrase. It uses the BIP-39 word list
+  but is not a BIP-39 mnemonic (layout in the spec 041 key-derivation contract).
+  Restoring **replaces nothing**: with no copy for this passkey the seed becomes
+  the one in use; with a different one in use it is appended to
+  `fairwins.passkey.heldSeeds.v1` and the member is told. Nothing reads a held
+  seed back yet: switching to one is B-042. `checkSeedPhrase` (`seedChecks.js`)
+  runs first and saves nothing: it compares the seed with the registered key on
+  each chain and trial-opens the backup, four-state per check, and the member
+  decides. What the app says afterwards is those checks, no more. The words are never
+  logged, stored, copied or put in an error. An error names a position.
+- **Copies are compared by `seedId`, never counted** (`holdsOnlyCopy`). Two
+  passkeys in one browser can hold different seeds, so a second copy is a spare
+  only if it names the same seed, is the one in use, and its passkey stays a
+  controller. A held copy is no spare until B-042 can switch to it. A copy
+  written before B-041 names none until it is next opened, and counts as
+  different. `revokeController` enforces this itself.
+- **`seedChange.js`**: anything that keeps a key derived from the seed in memory
+  must subscribe with `onSeedChange` and drop it.
+- **`prfCapable`** is recorded only by the browser that created the passkey.
+  `undefined` means nobody has asked, so try; only `false` means it cannot.
 - **`sendBatch.js`** — fulfills `WalletContext.sendCalls` for passkey
   sessions; counterfactual accounts activate automatically via initCode on
   the first action (FR-007).

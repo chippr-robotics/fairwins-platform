@@ -21,22 +21,32 @@
  * fully valid and only gates encrypted features off.
  */
 
-import { blobStore, initMasterSeed, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
+import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
+import { phraseToSeed, seedToPhrase } from './recoveryPhrase'
+import { announceSeedChange } from './seedChange'
+import { checkSeed } from './seedChecks'
 import { findSeedEvidence, SEED_STATES } from './seedEvidence'
 import { clearNewAccount, isNewAccount } from './newAccount'
 import { deriveKeyPairFromSeed, deriveXWingKeyPairFromSeed } from '../../utils/crypto/envelopeEncryption'
 
 const NO_SEED = {
   [SEED_STATES.EXISTS_ELSEWHERE]:
-    'this account already has an encryption key, and this browser does not hold it. Use FairWins on the device ' +
-    'or browser where you set it up, and do not clear its data. No new key was created',
+    'this account already has an encryption key, and this browser does not hold it. If you wrote down its ' +
+    'phrase, restore it under Recovery ▸ Encryption key phrase. Otherwise use FairWins on the device or browser where ' +
+    'you set it up, and do not clear its data. No new key was created',
   [SEED_STATES.UNVERIFIED]:
     'we could not check whether this account already has an encryption key, so no new one was created. Try again in a moment',
+  [SEED_STATES.RECORDS_UNREADABLE]:
+    'a record saved in this browser could not be read, so we cannot tell whether this account already has an ' +
+    'encryption key. No new one was created, and trying again will not help. Restore your key from its phrase under ' +
+    'Recovery ▸ Encryption key phrase. If that is refused too, use another browser',
   [SEED_STATES.NOT_FOUND]:
     'this browser holds no encryption key for this account. If this is your first time, create one under ' +
-    'Recovery ▸ Encryption key. If you have used it on another device or browser, use that one instead',
+    'Recovery ▸ Encryption key. If you have used Bitcoin, backup or private wagers before, restore your ' +
+    'key under Recovery ▸ Encryption key phrase, or use the device or browser that has it',
   'other-passkey':
-    'the encryption key saved in this browser belongs to a different passkey on this account. Sign in with that passkey to use it',
+    'the encryption key saved in this browser belongs to a different passkey on this account. Sign in with that passkey to use it, ' +
+    'or restore the key for this one under Recovery ▸ Encryption key phrase',
 }
 
 /** Why this session has no seed, as the error to throw. Reads chains; starts no ceremony. */
@@ -68,7 +78,7 @@ function requireCredential(account, credentialId) {
  * It NEVER quietly makes a new seed for an account that may already have one (B-038). A wrapped
  * copy for this credential is unwrapped; an account created in this very tab gets its first seed;
  * everything else throws, with `code` naming the state:
- *   store-unreadable | unlock-failed | other-passkey | exists-elsewhere | unverified | not-found
+ *   store-unreadable | unlock-failed | other-passkey | exists-elsewhere | unverified | records-unreadable | not-found
  *
  * @param {object} opts
  * @param {string} opts.account - passkey smart-account address
@@ -85,7 +95,7 @@ export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
   if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
   // can SEE is: the passkey may already have been used on another device.
-  const unproven = missing.code === SEED_STATES.NOT_FOUND || missing.code === SEED_STATES.UNVERIFIED
+  const unproven = missing.code !== 'other-passkey' && missing.code !== SEED_STATES.EXISTS_ELSEWHERE
   if (unproven && (deps.isNewAccount ?? isNewAccount)(account, credentialId)) {
     return firstSeed({ account, credentialId, deps })
   }
@@ -105,6 +115,50 @@ export async function createMasterSeed({ account, credentialId, deps = {} }) {
   if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   if (!missing.canCreate) throw missing
   return firstSeed({ account, credentialId, deps })
+}
+
+/**
+ * The 28 words for the seed in use here. Always a fresh passkey prompt, and never makes a seed:
+ * with no copy in this browser it throws the same reason `resolveMasterSeed` would.
+ */
+export async function readSeedPhrase({ account, credentialId, deps = {} }) {
+  requireCredential(account, credentialId)
+  const store = deps.store ?? blobStore()
+  if (!store.get(account, credentialId)) throw await missingSeed({ account, store, deps })
+  const seed = await unwrapMasterSeed({ account, credentialId, deps })
+  try {
+    return seedToPhrase({ account, seed })
+  } finally {
+    seed.fill(0)
+  }
+}
+
+/**
+ * Read the words offline, then compare the seed with what this account has published. Writes
+ * nothing and asks for no passkey: the member sees the answer before anything is saved.
+ */
+export async function checkSeedPhrase({ account, phrase, deps = {} }) {
+  const seed = phraseToSeed({ account, phrase })
+  try {
+    return await (deps.checkSeed ?? checkSeed)({ account, seed })
+  } finally {
+    seed.fill(0)
+  }
+}
+
+/** Save the seed a phrase holds. See `restoreMasterSeed` for the outcomes. */
+export async function restoreSeedPhrase({ account, credentialId, phrase, deps = {} }) {
+  requireCredential(account, credentialId)
+  const seed = phraseToSeed({ account, phrase })
+  try {
+    const result = await restoreMasterSeed({ account, credentialId, seed, deps })
+    if (result.outcome === 'active') announceSeedChange()
+    // The account has a seed now, so "just created here" must not make another.
+    ;(deps.clearNewAccount ?? clearNewAccount)()
+    return result
+  } finally {
+    seed.fill(0)
+  }
 }
 
 /**

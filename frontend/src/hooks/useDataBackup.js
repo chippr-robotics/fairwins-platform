@@ -20,6 +20,7 @@ import { deriveKey, deriveKeyFromSeed, encryptBundle, decryptBundle } from '../l
 import { buildBundle, parseBundle, applyBundle } from '../lib/backup/backupBundle'
 import { readPointer, writePointer, buildSetPointerCall, isBackupAvailable, CANONICAL_CHAIN_ID } from '../lib/backup/backupRegistry'
 import { resolveMasterSeed } from '../lib/passkey/encryption'
+import { onSeedChange } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
 
 const SIZE_WARN_BYTES = 1024 * 1024 // ~1 MB soft cap (FR-021)
@@ -32,6 +33,9 @@ const OP_STATE = Object.freeze({ INCLUDED: 'included', FAILED: 'failed' })
 // Session-only key cache (in-memory; cleared on reload or account change) so a backup+restore in one session
 // doesn't double-prompt for the signature/ceremony. Never persisted to disk.
 let keyCache = { account: null, key: null }
+onSeedChange(() => {
+  keyCache = { account: null, key: null }
+})
 function cachedKey(account) {
   const a = account ? String(account).toLowerCase() : null
   return keyCache.account === a ? keyCache.key : null
