@@ -143,6 +143,24 @@ describe('find_in_app (local)', () => {
     expect(hits[0]).toMatchObject({ id: 'custody', navId: 'custody', path: '/wallet?tab=custody' })
   })
 
+  it('leaves out a tab this build does not have', () => {
+    const ids = (query) => findInApp(query).hits.map((h) => h.id)
+    try {
+      // A mainnet build records no hashprice market on its own networks, and has no gateway here.
+      vi.stubEnv('VITE_NETWORK_ID', '137')
+      vi.stubEnv('VITE_RELAYER_URL', '')
+      expect(ids('hashprice')).not.toContain('trade-hashprice')
+      expect(ids('hyperliquid')).not.toContain('trade-perps')
+      // The suite's own build is a testnet one with the market on Mordor, and a gateway set here.
+      vi.stubEnv('VITE_NETWORK_ID', '63')
+      vi.stubEnv('VITE_RELAYER_URL', 'https://gateway.example')
+      expect(ids('hashprice')).toContain('trade-hashprice')
+      expect(ids('hyperliquid')).toContain('trade-perps')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('caps the hit list', () => {
     const { hits } = findInApp('a') // a broad prefix
     expect(hits.length).toBeLessThanOrEqual(FIND_IN_APP_LIMIT)

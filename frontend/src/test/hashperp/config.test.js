@@ -78,10 +78,10 @@ describe('HashPerp follows the network the wallet is on', () => {
     }
   })
 
-  it('keeps the cohort market for a testnet build whatever network the wallet is on', () => {
+  it('keeps the cohort market for a testnet build while the wallet is on a network without one', () => {
     // The suite's own build is a testnet one, with the market on Mordor.
     expect(hashPerpChainId()).toBe(63)
-    for (const active of [63, 80002, 137, undefined]) expect(hashPerpChainIdFor(active)).toBe(63)
+    for (const active of [63, 80002, 137, 61, undefined]) expect(hashPerpChainIdFor(active)).toBe(63)
   })
 
   it('does not follow a wallet onto a network the app does not let a member select', () => {

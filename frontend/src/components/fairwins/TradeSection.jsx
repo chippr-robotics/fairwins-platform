@@ -80,7 +80,8 @@ export default function TradeSection() {
       )}
       {view === 'hashprice' && (
         <div role="tabpanel" aria-label="Hashprice" data-attention="trade-hashprice">
-          <HashPerpView />
+          {/* Keyed by network: a size and margin typed for one market never carry to another. */}
+          <HashPerpView key={hashpriceChainId} />
         </div>
       )}
     </div>
