@@ -45,7 +45,7 @@ import {
   clearKeyCache
 } from '../utils/keyRegistryService.js'
 import { ensurePasskeyEncryptionKeys } from '../lib/passkey/encryption.js'
-import { onSeedChange } from '../lib/passkey/seedChange.js'
+import { onSeedChange, withSteadySeed } from '../lib/passkey/seedChange.js'
 import { readSession } from '../connectors/passkey.js'
 import { getCurrentDocument } from '../utils/legalDocs.js'
 import { cohortChainIds, getNetwork } from '../config/networks.js'
@@ -62,6 +62,26 @@ function registryElsewhere(chainId) {
     .filter((id) => !isLocalOnlyChain(id) && getContractAddressForChain('keyRegistry', id))
     .map((id) => getNetwork(id).name)
   return names.join(' or ')
+}
+
+/** Hook-state shape of a passkey's keys. `others` (B-042) are for reading and are never encrypted to. */
+const passkeyKeyPairs = (keys) => ({
+  x25519: { publicKey: keys.publicKey, privateKey: keys.privateKey },
+  xwing: { publicKey: keys.xwingPublicKey, secretKey: keys.xwingSecretKey },
+  others: (keys.others ?? []).map(passkeyKeyPairs),
+})
+
+/** Open with the key in use, then with each other saved one. When none opens it, the first error stands. */
+function openEnvelope(envelope, account, kp) {
+  let firstError
+  for (const { x25519, xwing } of [kp, ...(kp.others ?? [])]) {
+    try {
+      return decryptEnvelopeUnified(envelope, account, { x25519PrivateKey: x25519.privateKey, xwingSecretKey: xwing.secretKey })
+    } catch (err) {
+      firstError ??= err
+    }
+  }
+  throw firstError
 }
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
@@ -212,11 +232,8 @@ export function useEncryption() {
         // shapes as the EOA path, so all downstream encrypt/decrypt is identical. ----
         if (isPasskey) {
           const credentialId = readSession()?.credentialId
-          const keys = await ensurePasskeyEncryptionKeys({ account, credentialId })
-          const kp = {
-            x25519: { publicKey: keys.publicKey, privateKey: keys.privateKey },
-            xwing: { publicKey: keys.xwingPublicKey, secretKey: keys.xwingSecretKey },
-          }
+          const keys = await withSteadySeed(() => ensurePasskeyEncryptionKeys({ account, credentialId }))
+          const kp = passkeyKeyPairs(keys)
           applyKeyPairs(kp)
           setSignature(null)
           setCachedVersion(CURRENT_ENCRYPTION_VERSION)
@@ -401,17 +418,20 @@ export function useEncryption() {
       const credentialId = readSession()?.credentialId
       // A missing seed throws here, naming why. `createSeed` is set only after the member has
       // confirmed that this is their first use; nothing below decides that for them.
-      const keys = await ensurePasskeyEncryptionKeys({ account, credentialId, create: createSeed })
+      const keys = await withSteadySeed(() => ensurePasskeyEncryptionKeys({ account, credentialId, create: createSeed }))
       // Publish to hook state so backup, recovery codes, and encrypted wagers use these keys
       // immediately — no second ceremony, and the (now-written) wrapped seed unblocks those surfaces.
-      applyKeyPairs({
-        x25519: { publicKey: keys.publicKey, privateKey: keys.privateKey },
-        xwing: { publicKey: keys.xwingPublicKey, secretKey: keys.xwingSecretKey },
-      })
+      applyKeyPairs(passkeyKeyPairs(keys))
       setCachedVersion(CURRENT_ENCRYPTION_VERSION)
 
       if (published.state === KEY_LOOKUP.READ) {
         if (!sameBytes(published.publicKey, keys.publicKey)) {
+          if (keys.others?.some((other) => sameBytes(published.publicKey, other.publicKey))) {
+            throw new Error(
+              'Another encryption key saved in this browser is the one registered for this account, and it stays ' +
+                'registered. Terms sent to it still open here. Nothing was sent.'
+            )
+          }
           throw new Error(
             'A different encryption key is already registered for this account. The key in this browser cannot ' +
               'read terms sent to that one. Use the device or browser where you first set up encryption.'
@@ -533,10 +553,7 @@ export function useEncryption() {
     // on the not-yet-flushed keyPairs state, so a single ceremony unlocks the wager.
     const kp = init?.keyPairs || (keyPairs.x25519?.privateKey ? keyPairs : keyPairsRef.current)
     if (kp?.x25519?.privateKey && kp?.xwing?.secretKey) {
-      return decryptEnvelopeUnified(envelope, account, {
-        x25519PrivateKey: kp.x25519.privateKey,
-        xwingSecretKey: kp.xwing.secretKey
-      })
+      return openEnvelope(envelope, account, kp)
     }
 
     // Last-resort signer-based decryption for v1.0 only (shouldn't happen after

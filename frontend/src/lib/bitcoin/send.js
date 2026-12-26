@@ -102,6 +102,11 @@ export function prepareSend({
   }
 }
 
+/** Did the gateway or the network say no? A timeout or a server error says nothing either way. */
+const neverSent = ({ error, status }) =>
+  ['broadcast_rejected', 'quota', 'unconfigured', 'bitcoin_killed'].includes(error) ||
+  (status >= 400 && status < 500 && status !== 408)
+
 /**
  * Sign and broadcast a confirmed plan.
  *
@@ -111,10 +116,11 @@ export function prepareSend({
  *   resolves the signing key for one of OUR addresses via the ledger
  *   (memory-only material; never retained here)
  * @param {object} p.gateway    bitcoin gateway client
+ * @param {object} [p.pendingSends] pendingSendStore; records the send for `p.account`
  * @returns {Promise<{ok:true, txid, feeSats, lockedOutpoints:string[]}
  *   | {ok:false, error, message?}>}
  */
-export async function executeSend({ plan, keyFor, gateway }) {
+export async function executeSend({ plan, keyFor, gateway, pendingSends, account }) {
   if (plan.changeSats > 0 && !plan.changeAddress) {
     return { ok: false, error: 'missing_change_address' }
   }
@@ -145,8 +151,11 @@ export async function executeSend({ plan, keyFor, gateway }) {
     return { ok: false, error: 'signing_failed', message: err?.message }
   }
 
+  // On record BEFORE it leaves: a reply that never comes does not mean it did not arrive.
+  const isNew = pendingSends?.add(account, { networkId: plan.networkId, txid: signed.txid })
   const res = await gateway.broadcast(plan.networkId, signed.rawTxHex)
   if (!res.ok) {
+    if (isNew && neverSent(res)) pendingSends.remove(account, signed.txid)
     return { ok: false, error: res.error || 'broadcast_failed', message: res.message }
   }
   return {

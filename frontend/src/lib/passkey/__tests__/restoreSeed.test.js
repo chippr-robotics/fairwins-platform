@@ -105,11 +105,12 @@ describe('restoreSeedPhrase', () => {
     expect(seen).toEqual(new Uint8Array(32))
   })
 
-  it('a copy this passkey cannot open is not replaced', async () => {
+  it('a copy this passkey cannot open is kept, and the restored key is used', async () => {
     await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps({ getAssertion: assertion(1) }) })
-    const before = localStorage.getItem(BLOBS)
-    await expect(restore()).rejects.toMatchObject({ code: 'unlock-failed' })
-    expect(localStorage.getItem(BLOBS)).toBe(before)
+    const [old] = Object.values(JSON.parse(localStorage.getItem(BLOBS)))
+    expect(await restore()).toEqual({ outcome: 'active', otherKey: false, keptUnopened: true })
+    expect(await resolve()).toEqual(RESTORED)
+    expect(heldSeedStore().list(ACCOUNT, CRED)).toEqual([expect.objectContaining({ ct: old.ct, iv: old.iv, seedId: null })])
   })
 
   it('a wrong phrase asks for no passkey; one without PRF writes nothing', async () => {

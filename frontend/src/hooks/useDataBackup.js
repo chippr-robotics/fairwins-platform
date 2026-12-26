@@ -19,8 +19,8 @@ import { getUserPreference, saveUserPreference, removeUserPreference } from '../
 import { deriveKey, deriveKeyFromSeed, encryptBundle, decryptBundle } from '../lib/backup/backupCrypto'
 import { buildBundle, parseBundle, applyBundle } from '../lib/backup/backupBundle'
 import { readPointer, writePointer, buildSetPointerCall, isBackupAvailable, CANONICAL_CHAIN_ID } from '../lib/backup/backupRegistry'
-import { resolveMasterSeed } from '../lib/passkey/encryption'
-import { onSeedChange } from '../lib/passkey/seedChange'
+import { resolveSavedSeeds } from '../lib/passkey/encryption'
+import { onSeedChange, seedChangeCount, withSteadySeed } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
 
 const SIZE_WARN_BYTES = 1024 * 1024 // ~1 MB soft cap (FR-021)
@@ -32,13 +32,14 @@ const OP_STATE = Object.freeze({ INCLUDED: 'included', FAILED: 'failed' })
 
 // Session-only key cache (in-memory; cleared on reload or account change) so a backup+restore in one session
 // doesn't double-prompt for the signature/ceremony. Never persisted to disk.
-let keyCache = { account: null, key: null }
+const NO_KEYS = { account: null, keys: null }
+let keyCache = NO_KEYS
 onSeedChange(() => {
-  keyCache = { account: null, key: null }
+  keyCache = NO_KEYS
 })
-function cachedKey(account) {
+function cachedKeys(account) {
   const a = account ? String(account).toLowerCase() : null
-  return keyCache.account === a ? keyCache.key : null
+  return keyCache.account === a ? keyCache.keys : null
 }
 
 // Derive (and cache) the backup key for the active session, login-method agnostic:
@@ -46,20 +47,30 @@ function cachedKey(account) {
 //  - passkey account: one WebAuthn PRF ceremony → the account's master seed → deriveKeyFromSeed.
 // Both are deterministic per account, so a backup made under either controller restores under any controller
 // that holds the same account's key material.
-async function keyFor({ signer, account, loginMethod }) {
+// `others` come from the other keys a passkey has saved here (B-042). They open an existing backup and lock nothing.
+async function keysFor({ signer, account, loginMethod }) {
   const a = account ? String(account).toLowerCase() : null
-  const hit = cachedKey(a)
+  const hit = cachedKeys(a)
   if (hit) return hit
-  let key
+  let keys
   if (loginMethod === 'passkey') {
     const credentialId = readSession()?.credentialId
-    const seed = await resolveMasterSeed({ account, credentialId })
-    key = deriveKeyFromSeed(seed)
+    const { seed, others } = await withSteadySeed(() => resolveSavedSeeds({ account, credentialId }))
+    keys = { key: deriveKeyFromSeed(seed), others: others.map(deriveKeyFromSeed) }
   } else {
-    key = await deriveKey(signer) // wallet signature prompt
+    keys = { key: await deriveKey(signer), others: [] } // wallet signature prompt
   }
-  keyCache = { account: a, key }
-  return key
+  keyCache = { account: a, keys }
+  return keys
+}
+
+/** The bundle, or null when this key does not open it to one we can use. */
+function openBackup(key, envelope) {
+  try {
+    return parseBundle(decryptBundle(key, envelope))
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -67,7 +78,7 @@ async function keyFor({ signer, account, loginMethod }) {
  * different seed from the one that made it (B-038), and replacing it from there would hide the
  * member's real backup. So the current one must open with this key first.
  */
-async function assertBackupIsOurs(account, key) {
+async function assertBackupIsOurs(account, { key, others }) {
   const cid = await readPointer(account)
   if (cid === null) {
     throw new Error('We could not check your current backup, so it was not replaced. Try again in a moment.')
@@ -84,6 +95,12 @@ async function assertBackupIsOurs(account, key) {
   try {
     decryptBundle(key, envelope)
   } catch {
+    if (others.some((other) => openBackup(other, envelope))) {
+      throw new Error(
+        'Your current backup was made with another encryption key saved in this browser, so it was not replaced. ' +
+          'To replace it, first switch to that key under Recovery ▸ Encryption key phrase.'
+      )
+    }
     throw new Error(
       'Your current backup was made with a different encryption key, so it was not replaced. Back up from the device that made it.'
     )
@@ -163,7 +180,7 @@ export function useDataBackup() {
   // On account change: drop any cached key and refresh status. All setState happens inside the async IIFE
   // (after an await / in the no-account branch) so it never runs synchronously during the effect.
   useEffect(() => {
-    keyCache = { account: null, key: null }
+    keyCache = NO_KEYS
     let cancelled = false
     ;(async () => {
       if (!account) {
@@ -198,8 +215,10 @@ export function useDataBackup() {
     if (!requireCanonical()) return false
     setStatus('backing-up')
     try {
-      const key = await keyFor({ signer, account, loginMethod }) // signature / PRF ceremony (cached for the session)
-      if (isPasskey) await assertBackupIsOurs(account, key)
+      const keys = await keysFor({ signer, account, loginMethod }) // signature / PRF ceremony (cached for the session)
+      const { key } = keys
+      const before = seedChangeCount()
+      if (isPasskey) await assertBackupIsOurs(account, keys)
       const bundle = buildBundle(account, Date.now())
       const envelope = encryptBundle(key, bundle)
       const size = new TextEncoder().encode(JSON.stringify(envelope)).length
@@ -208,6 +227,9 @@ export function useDataBackup() {
       }
       showNotification('Storing your encrypted backup, then recording the pointer — confirm the prompts on your device…', 'info', 0)
       const { cid } = await uploadJson(envelope, { namePrefix: 'data-backup' }) // pin (await)
+      if (isPasskey && seedChangeCount() !== before) {
+        throw new Error('This browser switched to another encryption key during the backup, so your stored backup was not replaced. Back up again.')
+      }
       await persistPointer(cid) // pointer tx (await confirm)
       const now = Date.now()
       saveUserPreference(account, LAST_BACKUP_KEY, now, true)
@@ -224,7 +246,8 @@ export function useDataBackup() {
   }, [canSign, signer, account, loginMethod, isPasskey, available, requireCanonical, persistPointer, showNotification])
 
   // mode: 'merge' (additive, default, non-destructive) | 'replace'
-  const restore = useCallback(async (mode = 'merge') => {
+  // `allowOtherKey`: the member was told the backup is locked with a key that is not the one in use, and went on.
+  const restore = useCallback(async (mode = 'merge', { allowOtherKey = false } = {}) => {
     if (!canSign) { showNotification('Connect your account to restore.', 'warning'); return { restored: false, reason: 'no-wallet' } }
     if (!available) { showNotification('Backup is not available on this network yet.', 'warning'); return { restored: false, reason: 'unavailable' } }
     setStatus('restoring')
@@ -244,9 +267,9 @@ export function useDataBackup() {
         showNotification("Couldn't fetch your backup right now — your local data is unchanged. Try again later.", 'error')
         return { restored: false, reason: 'fetch-failed' }
       }
-      let key
+      let keys
       try {
-        key = await keyFor({ signer, account, loginMethod })
+        keys = await keysFor({ signer, account, loginMethod })
       } catch (e) {
         // No key is a fact about this browser, not about the backup: do not call it unreadable.
         if (e?.name !== 'EncryptionUnavailable') throw e
@@ -254,13 +277,17 @@ export function useDataBackup() {
         showNotification(`${e.message}. Your backup and your local data are unchanged.`, 'error')
         return { restored: false, reason: 'no-key' }
       }
-      let bundle
-      try {
-        bundle = parseBundle(decryptBundle(key, envelope))
-      } catch {
+      const own = openBackup(keys.key, envelope)
+      const bundle = own ?? keys.others.map((other) => openBackup(other, envelope)).find(Boolean)
+      if (!bundle) {
         setStatus('idle')
         showNotification('That backup could not be read (no usable backup). Your local data is unchanged.', 'error')
         return { restored: false, reason: 'unusable' }
+      }
+      // It opened, so it is the member's. Writing it over what they have here is still their decision.
+      if (!own && !allowOtherKey) {
+        setStatus('idle')
+        return { restored: false, reason: 'other-key' }
       }
       // Apply phase: a failure HERE may have partially written, so do NOT claim "unchanged".
       let conflictsByObject

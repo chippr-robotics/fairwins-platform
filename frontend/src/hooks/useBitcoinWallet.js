@@ -32,7 +32,7 @@ import { getNetwork } from '../config/networks'
 import { getActiveBitcoinNetworkId } from '../config/bitcoinNetworks'
 import { capability } from '../lib/passkey/prfKeys'
 import { sessionCredential } from '../lib/passkey/sessionCredential'
-import { onSeedChange } from '../lib/passkey/seedChange'
+import { onSeedChange, withSteadySeed } from '../lib/passkey/seedChange'
 import { seedId } from '../lib/passkey/seedId'
 import { resolveMasterSeed } from '../lib/passkey/encryption'
 import { deriveAccount, receivePubkey, receivePrivkey } from '../lib/bitcoin/derivation'
@@ -40,6 +40,7 @@ import { encodeAddress, formatBip21 } from '../lib/bitcoin/addresses'
 import { createBitcoinWallet, ledgerStore, classifyUtxos, nextIndex } from '../lib/bitcoin/wallet'
 import { balanceComponents } from '../lib/bitcoin/coinSelection'
 import { prepareSend, executeSend, isQuoteFresh } from '../lib/bitcoin/send'
+import { pendingSendStore } from '../lib/bitcoin/pendingSends'
 import { createBitcoinGatewayClient } from '../lib/bitcoin/gatewayClient'
 
 const DEFAULT_POLL_INTERVAL_MS = 15_000
@@ -274,6 +275,7 @@ function schedulePoll(txid, startedAt = internals.now()) {
       const outpoints = internals.txLocks.get(txid) ?? []
       for (const op of outpoints) internals.locks.delete(op)
       internals.txLocks.delete(txid)
+      pendingSendStore().remove(internals.account, txid)
       setView({
         activity: getSnapshot().activity.map((e) =>
           e.txid === txid ? { ...e, status: 'confirmed' } : e
@@ -388,7 +390,9 @@ export function useBitcoinWallet(deps = {}) {
     try {
       const resolveSeed = deps.resolveSeed ?? resolveMasterSeed
       // ONE PRF ceremony; the seed lives only in module internals.
-      const seed = await resolveSeed({ account: address, credentialId: credentialInfo?.credentialId })
+      const seed = await withSteadySeed(() =>
+        resolveSeed({ account: address, credentialId: credentialInfo?.credentialId })
+      )
       internals.seed = seed
       internals.gateway = gateway
       internals.store = store
@@ -515,8 +519,17 @@ export function useBitcoinWallet(deps = {}) {
       const { privkey, pubkey } = receivePrivkey(accounts[entry.type], entry.index)
       return { privateKey: privkey, publicKey: pubkey, scriptType: scriptTypeOf(entry.type) }
     }
-    const res = await executeSend({ plan: planToSend, keyFor, gateway: internals.gateway })
-    if (!res.ok) return res
+    const { epoch, account } = internals
+    const res = await executeSend({
+      plan: planToSend,
+      keyFor,
+      gateway: internals.gateway,
+      pendingSends: pendingSendStore(),
+      account,
+    })
+    // The wallet was closed or replaced while the broadcast ran. The send stands and is on record;
+    // its coins do not belong in the view of whatever is open now.
+    if (!res.ok || epoch !== internals.epoch) return res
 
     // Lock the spent coins against concurrent sends (FR-014) and record the
     // honest pending activity entry (never shown as final early, FR-009).

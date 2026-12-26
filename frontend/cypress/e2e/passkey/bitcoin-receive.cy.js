@@ -251,4 +251,89 @@ function addressAfterChange(prev) {
     // Its ledger was cleared, so the same key issues its first address again.
     cy.get('@original').then((original) => shownAddress().should('equal', original))
   })
+
+  it('[BTC-06] bitcoin.switch-key — switching keys shows the other wallet, and switching back returns the first one', () => {
+    /*
+     * B-042. Two keys saved for one passkey is what a member has after using two devices. The second
+     * one comes from a phrase made here: the first copy is set aside, the account gets a second key,
+     * then the first is restored from its words. As in BTC-05 the words are never logged.
+     */
+    const SEEDS = 'fairwins.passkey.wrappedSeeds.v1'
+    const LEDGER = 'fairwins.bitcoin.ledger.v1'
+    const HELD = 'fairwins.passkey.heldSeeds.v1'
+    const openWallet = () => {
+      cy.visit('/wallet?tab=settings')
+      cy.get('#wallet-display-header', { timeout: 40000 }).should('exist').click()
+      cy.contains('button', /receive bitcoin/i, { timeout: 20000 }).click()
+      cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+      return shownAddress()
+    }
+    const openCard = () => {
+      cy.visit('/wallet?tab=security#encryption-phrase')
+      cy.get('#encryption-phrase-region', { timeout: 40000 }).should('be.visible')
+    }
+    const switchKey = () => {
+      cy.contains('.encryption-phrase__keys button', /^switch$/i, { timeout: 20000 }).click()
+      cy.contains('button', /check both with my passkey/i).click()
+      // Bounded at 10 s each and run together. No answer of theirs stops a switch.
+      cy.contains(/nothing has changed yet/i, { timeout: 20000 }).should('be.visible')
+      cy.contains('button', /switch to this key/i).click()
+      cy.contains(/this browser now uses key/i, { timeout: 20000 }).should('be.visible')
+      cy.contains('[role="dialog"] button', /^done$/i).click()
+    }
+
+    openBitcoinReceive()
+    cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+    shownAddress().as('first')
+
+    let phrase
+    openCard()
+    cy.contains('button', /show my phrase/i).click()
+    cy.contains('button', /show with my passkey/i).click()
+    cy.get('.encryption-phrase__words li', { timeout: 20000 }).should('have.length', 28)
+    cy.get('.encryption-phrase__words li', { log: false }).then(($li) => {
+      phrase = [...$li].map((li) => li.textContent).join(' ')
+    })
+    cy.contains('button', /i wrote it down/i).click()
+
+    // An account made moments ago in this tab gets a key without being asked. Saying that again, with
+    // the first copy gone, is how this account comes by a second one.
+    cy.window().then((win) => {
+      const [holder] = Object.keys(JSON.parse(win.localStorage.getItem(SEEDS)))
+      const cut = holder.indexOf(':')
+      win.localStorage.removeItem(SEEDS)
+      win.localStorage.removeItem(LEDGER)
+      win.sessionStorage.setItem(
+        'fairwins.passkey.newAccount.v1',
+        JSON.stringify({ account: holder.slice(0, cut), credentialId: holder.slice(cut + 1), at: Date.now() })
+      )
+    })
+    openWallet().as('second')
+    cy.get('@first').then((first) => cy.get('@second').should('not.equal', first))
+
+    openCard()
+    cy.contains('button', /restore from a phrase/i).click()
+    cy.get('#encryption-phrase-input').then(($input) => cy.wrap($input, { log: false }).type(phrase, { log: false, delay: 0 }))
+    cy.contains('button', /check these words/i).click()
+    cy.contains('button', /restore (with my passkey|it anyway)/i, { timeout: 20000 }).click()
+    cy.contains(/already uses a different encryption key/i, { timeout: 20000 }).should('be.visible')
+    cy.contains('[role="dialog"] button', /^done$/i).click()
+
+    switchKey()
+    cy.window().then((win) => {
+      const [saved] = Object.values(JSON.parse(win.localStorage.getItem(HELD)))
+      expect(saved, 'both keys are still saved').to.have.length(2)
+    })
+    // The ledger was cleared before the second wallet opened, so the first key issues its first address again.
+    openWallet().then((address) => cy.get('@first').should('equal', address))
+
+    openCard()
+    switchKey()
+    // Its ledger was kept, so this wallet goes on where it was instead of reissuing an address.
+    openWallet().then((address) => {
+      expect(address).to.match(/^bc1q/)
+      cy.get('@second').should('not.equal', address)
+      cy.get('@first').should('not.equal', address)
+    })
+  })
 })

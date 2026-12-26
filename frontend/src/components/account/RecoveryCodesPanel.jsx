@@ -14,7 +14,7 @@ import '../fairwins/OpenChallengeModal.css'
  * migration and the existing unlock (one wallet signature) is preserved.
  */
 export default function RecoveryCodesPanel({ defaultOpen = false }) {
-  const { canUse, recoverCodes, busy } = useOpenChallengeCodeVault()
+  const { canUse, recoverCodes, busy, someLocked } = useOpenChallengeCodeVault()
   const [entries, setEntries] = useState(null) // null = not unlocked yet
   const [error, setError] = useState(null)
   const [copiedCode, setCopiedCode] = useState(null)
@@ -113,7 +113,14 @@ export default function RecoveryCodesPanel({ defaultOpen = false }) {
       <p className="section-description">
         Recover the four-word codes for open challenges you created and backed up on this device.
       </p>
-      <div className="fm-form">{body}</div>
+      <div className="fm-form">
+        {body}
+        {entries != null && someLocked && (
+          <p className="fm-hint" role="status">
+            Some codes saved here are locked with an encryption key this browser cannot open. They are kept.
+          </p>
+        )}
+      </div>
     </AccordionSection>
   )
 }

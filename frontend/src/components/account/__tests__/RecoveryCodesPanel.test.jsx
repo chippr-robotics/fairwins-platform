@@ -57,6 +57,15 @@ describe('RecoveryCodesPanel (recovery codes in Security)', () => {
     await waitFor(() => expect(screen.getByText(/no saved codes on this device yet/i)).toBeInTheDocument())
   })
 
+  it('says when some codes here did not open (B-042)', async () => {
+    vault = { ...vault, someLocked: true }
+    recoverCodes.mockResolvedValue([])
+    renderPanel()
+    expect(screen.queryByText(/cannot open/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /unlock my saved codes/i }))
+    expect(await screen.findByText(/locked with an encryption key this browser cannot open/i)).toBeInTheDocument()
+  })
+
   it('surfaces an unlock error without crashing', async () => {
     recoverCodes.mockRejectedValue(new Error('User rejected signature'))
     renderPanel()

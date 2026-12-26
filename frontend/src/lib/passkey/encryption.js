@@ -21,7 +21,7 @@
  * fully valid and only gates encrypted features off.
  */
 
-import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
+import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, unwrapSavedSeeds, EncryptionUnavailable } from './prfKeys'
 import { phraseToSeed, seedToPhrase } from './recoveryPhrase'
 import { announceSeedChange } from './seedChange'
 import { checkSeed } from './seedChecks'
@@ -87,20 +87,10 @@ function requireCredential(account, credentialId) {
  * @returns {Promise<Uint8Array>} 32-byte master seed (memory-only)
  */
 export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
-  requireCredential(account, credentialId)
-  const store = deps.store ?? blobStore()
-  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
-  const missing = await missingSeed({ account, store, deps })
-  // That took a network read. Another call may have written this passkey's copy meanwhile.
-  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
-  // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
-  // can SEE is: the passkey may already have been used on another device.
-  const unproven = missing.code !== 'other-passkey' && missing.code !== SEED_STATES.EXISTS_ELSEWHERE
-  if (unproven && (deps.isNewAccount ?? isNewAccount)(account, credentialId)) {
-    return firstSeed({ account, credentialId, deps })
-  }
-  throw missing
+  return (await seedsFor({ account, credentialId, deps, open: openOnly })).seed
 }
+
+const openOnly = async (args) => ({ seed: await unwrapMasterSeed(args), others: [] })
 
 /**
  * Make the account's first seed because the MEMBER said this is their first use. The evidence is
@@ -108,13 +98,31 @@ export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
  * Must be reached only from a control that asked the question.
  */
 export async function createMasterSeed({ account, credentialId, deps = {} }) {
+  return (await seedsFor({ account, credentialId, create: true, deps, open: openOnly })).seed
+}
+
+/**
+ * `resolveMasterSeed`, plus the other seeds this passkey has saved here, with the same ONE prompt.
+ * `others` are for reading what they locked. Lock anything new with `seed`.
+ * @returns {Promise<{seed: Uint8Array, others: Uint8Array[]}>}
+ */
+export async function resolveSavedSeeds({ account, credentialId, deps = {} }) {
+  return seedsFor({ account, credentialId, deps, open: unwrapSavedSeeds })
+}
+
+async function seedsFor({ account, credentialId, create = false, deps, open }) {
   requireCredential(account, credentialId)
   const store = deps.store ?? blobStore()
-  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
+  if (store.get(account, credentialId)) return open({ account, credentialId, deps })
   const missing = await missingSeed({ account, store, deps })
-  if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
-  if (!missing.canCreate) throw missing
-  return firstSeed({ account, credentialId, deps })
+  // That took a network read. Another call may have written this passkey's copy meanwhile.
+  if (store.get(account, credentialId)) return open({ account, credentialId, deps })
+  // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
+  // can SEE is: the passkey may already have been used on another device.
+  const unproven = missing.code !== 'other-passkey' && missing.code !== SEED_STATES.EXISTS_ELSEWHERE
+  const mayCreate = create ? missing.canCreate : unproven && (deps.isNewAccount ?? isNewAccount)(account, credentialId)
+  if (!mayCreate) throw missing
+  return { seed: await firstSeed({ account, credentialId, deps }), others: [] }
 }
 
 /**
@@ -170,11 +178,18 @@ export async function restoreSeedPhrase({ account, credentialId, phrase, deps = 
  * @param {object} opts - { account, credentialId, deps, create }; `create: true` only after the
  *   member confirmed this is their first use (see createMasterSeed)
  * @returns {Promise<{publicKey: Uint8Array, privateKey: Uint8Array,
- *   xwingPublicKey: Uint8Array, xwingSecretKey: Uint8Array}>}
+ *   xwingPublicKey: Uint8Array, xwingSecretKey: Uint8Array, others: object[]}>} `others`: the same
+ *   four keys for each other saved seed. Read with them, never encrypt to them.
  * @throws {EncryptionUnavailable} on a non-PRF authenticator or missing key material
  */
 export async function ensurePasskeyEncryptionKeys({ account, credentialId, create = false, deps = {} }) {
-  const seed = await (create ? createMasterSeed : resolveMasterSeed)({ account, credentialId, deps })
+  const { seed, others } = create
+    ? { seed: await createMasterSeed({ account, credentialId, deps }), others: [] }
+    : await resolveSavedSeeds({ account, credentialId, deps })
+  return { ...keysFromSeed(seed), others: others.map(keysFromSeed) }
+}
+
+function keysFromSeed(seed) {
   const x25519 = deriveKeyPairFromSeed(seed)
   const xwing = deriveXWingKeyPairFromSeed(seed)
   return {

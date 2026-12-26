@@ -1751,6 +1751,17 @@
           ]
         },
         {
+          "id": "bitcoin.switch-key",
+          "name": "Switch between two encryption keys saved for one passkey, see each one's Bitcoin wallet, and lose neither",
+          "status": "covered",
+          "tier": "account-native",
+          "depth": "flow",
+          "risk": "custody",
+          "tests": [
+            "frontend/cypress/e2e/passkey/bitcoin-receive.cy.js::BTC-06"
+          ]
+        },
+        {
           "id": "bitcoin.fee-quote-expiry",
           "name": "Be refused a stale fee quote rather than signing at the wrong fee",
           "status": "covered",

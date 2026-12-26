@@ -6,6 +6,9 @@ import {
   readEntries,
   removeEntry,
   hasVault,
+  hasLockedEntries,
+  readVaultEnvelope,
+  writeVaultEnvelope,
 } from '../../lib/openChallenge/codeVault'
 
 // Device-local, wallet-encrypted backup of open-challenge codes (feature 024 follow-up).
@@ -77,5 +80,43 @@ describe('open-challenge code vault', () => {
     expect(readEntries(ADDR, seedKey)[0]).toMatchObject({ code: 'passkey word word word', wagerId: '3' })
     // ...and the wallet-signature key cannot open the passkey-encrypted vault.
     expect(() => readEntries(ADDR, key)).toThrow(/different wallet/i)
+  })
+
+  // B-042: a passkey account can switch encryption keys, so one vault can hold codes locked with two.
+  describe('codes locked with more than one key', () => {
+    const codes = (...a) => readEntries(ADDR, ...a).map((e) => e.code).sort()
+    beforeEach(() => {
+      addEntry(ADDR, key, { code: 'old', wagerId: '1' })
+      addEntry(ADDR, otherKey, { code: 'new', wagerId: '2' }, [key])
+    })
+
+    it('adds with the key in use and leaves the other part as it was', () => {
+      expect(codes(otherKey, [key])).toEqual(['new', 'old'])
+      expect(codes(otherKey)).toEqual(['new'])
+      expect(codes(key)).toEqual(['old'])
+      expect(hasLockedEntries(ADDR, otherKey)).toBe(true)
+      expect(hasLockedEntries(ADDR, otherKey, [key])).toBe(false)
+    })
+
+    it('going back to the first key keeps both parts and never makes a third', () => {
+      addEntry(ADDR, key, { code: 'again' }, [otherKey])
+      expect(codes(key)).toEqual(['again', 'old'])
+      expect(codes(otherKey)).toEqual(['new'])
+      expect(JSON.parse(localStorage.getItem(`fairwins.ocCodeVault.${ADDR}`)).older).toHaveLength(1)
+    })
+
+    it('the backup carries every part', () => {
+      const saved = readVaultEnvelope(ADDR)
+      localStorage.clear()
+      writeVaultEnvelope(ADDR, saved)
+      expect(codes(otherKey, [key])).toEqual(['new', 'old'])
+    })
+
+    it('forgets a code wherever it is, and lists one saved twice once', () => {
+      addEntry(ADDR, otherKey, { code: 'old', description: 'again' }, [key])
+      expect(codes(otherKey, [key])).toEqual(['new', 'old'])
+      expect(removeEntry(ADDR, otherKey, 'old', [key]).map((e) => e.code)).toEqual(['new'])
+      expect(codes(key)).toEqual([])
+    })
   })
 })

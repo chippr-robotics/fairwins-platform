@@ -85,22 +85,47 @@ accepts the contract-account authorization.
 - **`recoveryPhrase.js` + `seedId.js`** (B-041) — the seed as 28 words, shown and
   restored under Recovery ▸ Encryption key phrase. It uses the BIP-39 word list
   but is not a BIP-39 mnemonic (layout in the spec 041 key-derivation contract).
-  Restoring **replaces nothing**: with no copy for this passkey the seed becomes
+  Restoring **deletes nothing**: with no copy for this passkey the seed becomes
   the one in use; with a different one in use it is appended to
-  `fairwins.passkey.heldSeeds.v1` and the member is told. Nothing reads a held
-  seed back yet: switching to one is B-042. `checkSeedPhrase` (`seedChecks.js`)
+  `fairwins.passkey.heldSeeds.v1` and the member is told. A copy in use that this
+  passkey cannot open is moved to that list, and the restored one is used.
+  `checkSeedPhrase` (`seedChecks.js`)
   runs first and saves nothing: it compares the seed with the registered key on
   each chain and trial-opens the backup, four-state per check, and the member
   decides. What the app says afterwards is those checks, no more. The words are never
   logged, stored, copied or put in an error. An error names a position.
 - **Copies are compared by `seedId`, never counted** (`holdsOnlyCopy`). Two
   passkeys in one browser can hold different seeds, so a second copy is a spare
-  only if it names the same seed, is the one in use, and its passkey stays a
-  controller. A held copy is no spare until B-042 can switch to it. A copy
-  written before B-041 names none until it is next opened, and counts as
-  different. `revokeController` enforces this itself.
+  only if it names the same seed and its passkey stays a controller. A held copy
+  counts, because its passkey can switch to it. A copy that names no seed never
+  does: one written before B-041 and not opened since, or one that did not open.
+  `revokeController` enforces this itself.
+- **`keySwitch.js`** (B-042) — switch this browser, for one passkey, to a held
+  seed. `prepareKeySwitch` asks for the passkey once, opens both, and runs
+  `checkSeed` on each; `applyKeySwitch` runs after the member has read that. The
+  old copy is appended to the held list and read back **before** the chosen one
+  is written, and held entries are never removed, so a stop at any step leaves an
+  extra copy. It sends no transaction and never touches the registered key.
+- **Reading with the other keys**: `resolveSavedSeeds` returns `{ seed, others }`
+  from one prompt. Private terms, backups and saved codes try `others` when `seed`
+  does not open them. **Lock new things with `seed` only.** A backup opened by
+  another key is restored only after the member is told; one the key in use does
+  not open is still never replaced. Codes locked with another key stay in their
+  own envelope, in `older`, and are not re-locked. Bitcoin never uses `others`.
+  A key held by a *different* passkey needs that passkey, so it is not tried.
+- **`lib/bitcoin/pendingSends.js`**: a switch is refused while a Bitcoin send is
+  pending. The wallet's own record of one is in memory, so the transaction id is
+  also stored, before the broadcast, and looked up when a switch is asked for.
+  Seen and unconfirmed ⇒ pending. Unknown to the network ⇒ pending for 10 minutes,
+  then dropped. No answer ⇒ refused as "could not check", for at most 14 days.
+  Sends made on another device, or before this record existed, are not known here.
 - **`seedChange.js`**: anything that keeps a key derived from the seed in memory
-  must subscribe with `onSeedChange` and drop it.
+  must subscribe with `onSeedChange` and drop it, and must get the key through
+  `withSteadySeed` so a prompt that began before a switch cannot bring the old
+  one back. Other tabs are told by the `storage` event, and look again when they
+  are shown. In them the Bitcoin wallet closes, a backup stops before it replaces
+  the stored one, and the next use asks for the passkey. A wager already being
+  sent finishes with the old key and stays readable. Text already shown stays.
 - **`prfCapable`** is recorded only by the browser that created the passkey.
   `undefined` means nobody has asked, so try; only `false` means it cannot.
 - **`sendBatch.js`** — fulfills `WalletContext.sendCalls` for passkey

@@ -17,6 +17,7 @@ import { useBitcoinWallet, __resetBitcoinWalletForTests } from '../useBitcoinWal
 import { rememberCredential } from '../../lib/passkey/credentials'
 import { addressAt } from '../../lib/bitcoin/derivation'
 import { ledgerStore } from '../../lib/bitcoin/wallet'
+import { pendingSendStore } from '../../lib/bitcoin/pendingSends'
 import { announceSeedChange } from '../../lib/passkey/seedChange'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
@@ -313,6 +314,65 @@ describe('send pipeline (FR-011…FR-014)', () => {
     gateway.state.confirmed = true
     await waitFor(() => expect(result.current.activity[0].status).toBe('confirmed'))
     await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+  })
+
+  // B-042: the record that outlives the page, and stops a key switch while a send is on its way.
+  describe('the record of a send', () => {
+    const recorded = () => pendingSendStore().list(ACCOUNT)
+    const sendVia = async (broadcast) => {
+      const ready = await readySend()
+      const real = {}
+      ready.gateway.broadcast.mockImplementation(async (networkId, raw) => {
+        real.during = recorded()
+        return broadcast(real.during[0]?.txid, networkId, raw)
+      })
+      const { plan } = ready.result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+      let res
+      await act(async () => { res = await ready.result.current.send.confirmAndSend(plan) })
+      return { ...ready, res, during: real.during }
+    }
+
+    it('is written before the broadcast, and removed once it confirms', async () => {
+      const { gateway, during } = await sendVia(async (txid) => ({ ok: true, txid }))
+      expect(during).toEqual([expect.objectContaining({ networkId: NET, txid: expect.stringMatching(/^[0-9a-f]{64}$/) })])
+      expect(recorded()).toHaveLength(1)
+      gateway.state.confirmed = true
+      await waitFor(() => expect(recorded()).toEqual([]))
+    })
+
+    it.each([
+      ['a refusal clears it', { ok: false, error: 'broadcast_rejected', status: 400 }, 0],
+      ['no answer keeps it: it may have arrived', { ok: false, error: 'timeout', stale: true }, 1],
+      ['so does a server error', { ok: false, error: 'upstream_unavailable', stale: true }, 1],
+    ])('%s', async (_, answer, left) => {
+      const { res } = await sendVia(async () => answer)
+      expect(res.ok).toBe(false)
+      expect(recorded()).toHaveLength(left)
+    })
+
+    it('a switch during the broadcast keeps the send out of the wallet opened next', async () => {
+      const { result, res } = await sendVia(async (txid) => {
+        announceSeedChange()
+        return { ok: true, txid }
+      })
+      expect(res.ok).toBe(true)
+      expect(result.current.activity).toEqual([])
+      expect(recorded()).toHaveLength(1)
+    })
+  })
+
+  it('an unlock that began before a switch does not open the old wallet', async () => {
+    passkeySession()
+    const deps = makeDeps(fundedGateway())
+    deps.resolveSeed.mockImplementationOnce(async () => {
+      announceSeedChange()
+      return SEED.slice()
+    })
+    const { result } = renderHook(() => useBitcoinWallet(deps))
+    let res
+    await act(async () => { res = await result.current.unlock() })
+    expect(res.ok).toBe(false)
+    expect(result.current.status).toBe('locked')
   })
 
   it('explains a shortfall instead of failing later', async () => {

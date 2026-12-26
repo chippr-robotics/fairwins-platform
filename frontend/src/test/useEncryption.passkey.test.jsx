@@ -213,4 +213,58 @@ describe('useEncryption — passkey encrypt/decrypt surface', () => {
     act(() => announceSeedChange())
     expect(result.current.isInitialized).toBe(false)
   })
+
+  describe('with another key saved beside the one in use (B-042)', () => {
+    const keysOf = (seed) => {
+      const a = deriveKeyPairFromSeed(seed)
+      const b = deriveXWingKeyPairFromSeed(seed)
+      return { publicKey: a.publicKey, privateKey: a.privateKey, xwingPublicKey: b.publicKey, xwingSecretKey: b.secretKey }
+    }
+    const NEW = keysOf(new Uint8Array(32).fill(8))
+    const useNew = () => ensurePasskeyEncryptionKeys.mockResolvedValueOnce({ ...NEW, others: [keysOf(new Uint8Array(32).fill(6)), PASSKEY_KEYS] })
+    const mount = () => renderHook(() => useEncryption()).result
+    beforeEach(() => lookupPublicKeyState.mockResolvedValue({ state: 'read', publicKey: PASSKEY_KEYS.publicKey }))
+
+    it.each(['xwing', 'x25519'])('terms locked with it still open (%s), with one prompt and no transaction', async (algorithm) => {
+      const old = mount()
+      const envelopes = []
+      await act(async () => {
+        for (let i = 0; i < 2; i += 1) envelopes.push((await old.current.createEncrypted(metadata, { algorithm })).envelope)
+      })
+      ensurePasskeyEncryptionKeys.mockClear()
+      useNew()
+      const now = mount()
+      for (const envelope of envelopes) {
+        await act(async () => { expect(await now.current.decryptMetadata(envelope)).toMatchObject(metadata) })
+      }
+      expect(ensurePasskeyEncryptionKeys).toHaveBeenCalledTimes(1)
+      expect(sendCalls).not.toHaveBeenCalled()
+    })
+
+    it.each(['xwing', 'x25519'])('new terms are locked with the key in use only (%s)', async (algorithm) => {
+      useNew()
+      const now = mount()
+      let envelope
+      await act(async () => { ({ envelope } = await now.current.createEncrypted(metadata, { algorithm })) })
+      const old = mount()
+      await act(async () => { await expect(old.current.decryptMetadata(envelope)).rejects.toThrow() })
+    })
+
+    it('a key asked for before a switch locks nothing', async () => {
+      ensurePasskeyEncryptionKeys.mockImplementationOnce(async () => {
+        announceSeedChange()
+        return PASSKEY_KEYS
+      })
+      const now = mount()
+      await act(async () => { await expect(now.current.createEncrypted(metadata)).rejects.toThrow(/switched/i) })
+      expect(now.current.isInitialized).toBe(false)
+    })
+
+    it('the registered key stays registered, and the member is told it is saved here', async () => {
+      useNew()
+      const now = mount()
+      await act(async () => { await expect(now.current.registerKeyNow()).rejects.toThrow(/stays registered/i) })
+      expect(sendCalls).not.toHaveBeenCalled()
+    })
+  })
 })
