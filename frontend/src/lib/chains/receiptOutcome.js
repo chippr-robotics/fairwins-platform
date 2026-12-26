@@ -22,6 +22,9 @@ export const OUTCOME_KIND = Object.freeze({
 export const PARTIAL_EXECUTION = 'PARTIAL_EXECUTION'
 export const OUTCOME_UNRESOLVED = 'OUTCOME_UNRESOLVED'
 
+/** How long each of the two extra reads may take before the answer is `unresolved`. */
+export const OUTCOME_READ_DEADLINE_MS = 10_000
+
 export const UNRESOLVED_MESSAGE =
   'This transaction did not fully succeed. We could not tell which parts took effect. ' +
   'Check it in a block explorer before you try again.'
@@ -155,6 +158,15 @@ export function incompleteOutcomeMessage(error) {
   return findIncomplete(error)?.message ?? null
 }
 
+/** `read()`, or a rejection once the deadline passes: a hung endpoint must not hang the screen. */
+function withinDeadline(read) {
+  let timer
+  const expired = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('read deadline passed')), OUTCOME_READ_DEADLINE_MS)
+  })
+  return Promise.race([read(), expired]).finally(() => clearTimeout(timer))
+}
+
 /**
  * Throw when a receipt is a type-6 failure that is not provably "nothing happened".
  *
@@ -162,24 +174,24 @@ export function incompleteOutcomeMessage(error) {
  * nothing took effect, which the caller then handles as the plain revert it is.
  *
  * ethers drops `frameReceipts`, so a receipt without them is re-read through `client`: a viem
- * public client, or a function returning one so that nothing is resolved for any other receipt.
- * Anything that cannot be read leaves the answer `unresolved`.
+ * public client, or a (possibly async) function returning one, so that nothing is resolved for any
+ * other receipt. Anything that cannot be read in time leaves the answer `unresolved`.
  */
 export async function assertCompleteOutcome(receipt, client) {
   if (!receipt || !isFrameType(receipt) || statusOf(receipt) === true) return
   const hash = receipt.transactionHash ?? receipt.hash
-  const reader = () => (typeof client === 'function' ? client() : client)
+  const reader = async () => (typeof client === 'function' ? client() : client)
   let full = receipt
   if (!Array.isArray(receipt.frameReceipts)) {
     try {
-      full = (await reader().getTransactionReceipt({ hash })) ?? receipt
+      full = (await withinDeadline(async () => (await reader()).getTransactionReceipt({ hash }))) ?? receipt
     } catch {
       full = receipt
     }
   }
   let transaction
   try {
-    transaction = await reader().getTransaction({ hash })
+    transaction = await withinDeadline(async () => (await reader()).getTransaction({ hash }))
   } catch {
     transaction = null
   }

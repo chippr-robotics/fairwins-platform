@@ -29,7 +29,12 @@ export default function DoneSheet({ address, selected, byChain, label, onClose }
     if (entry.rulesStatus === RULES_STATUS.AWAITING_APPROVAL) {
       pending.push(`Rules on ${name} are queued and take effect once your co-owners approve them.`)
     } else if (entry.rulesStatus === RULES_STATUS.INSTALL_FAILED) {
-      pending.push(`Rules on ${name} are not installed yet${entry.reason ? ` — ${entry.reason}` : ''}.`)
+      // Spec 126: after an incomplete outcome, "not installed" is not known to be true.
+      pending.push(
+        entry.incomplete
+          ? `Rules on ${name}: ${entry.reason}`
+          : `Rules on ${name} are not installed yet${entry.reason ? ` — ${entry.reason}` : ''}.`,
+      )
     }
   }
 

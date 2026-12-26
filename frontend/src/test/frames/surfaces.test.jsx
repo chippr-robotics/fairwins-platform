@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PurchaseProgressView from '../../components/ui/PurchaseProgressView'
 import TransactionProgress from '../../components/fairwins/TransactionProgress'
+import DoneSheet from '../../components/custody/createflow/DoneSheet'
 import NetworksSheet from '../../components/custody/createflow/NetworksSheet'
 import { GroupPayOutcomes } from '../../components/wallet/GroupPaySummary'
 import { buildWagerVm } from '../../components/fairwins/wagerVm'
@@ -101,5 +102,23 @@ describe('bridge origin evidence', () => {
       sourceReverted: true,
       depositIndexed: false,
     })
+  })
+})
+
+describe('the vault creation summary (spec 126)', () => {
+  const summary = (incomplete) => {
+    let state = deploymentReducer({}, { type: 'deployed', chainId: 137 })
+    state = deploymentReducer(state, { type: 'rules-failed', chainId: 137, reason: 'could not tell', incomplete })
+    render(<DoneSheet selected={[137]} byChain={state} onClose={noop} />)
+    return screen.getByRole('list', { name: 'Still pending' })
+  }
+
+  it('does not say rules are not installed after an incomplete install', () => {
+    expect(summary(true)).toHaveTextContent('Rules on Polygon: could not tell')
+    expect(document.body.textContent).not.toMatch(/not installed/)
+  })
+
+  it('still says so for an ordinary failure', () => {
+    expect(summary(false)).toHaveTextContent('Rules on Polygon are not installed yet — could not tell.')
   })
 })

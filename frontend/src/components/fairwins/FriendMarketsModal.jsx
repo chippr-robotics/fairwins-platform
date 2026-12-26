@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useWallet, useWeb3 } from '../../hooks'
 import { useEncryption } from '../../hooks/useEncryption'
 import { useFriendMarketCreation } from '../../hooks/useFriendMarketCreation'
@@ -340,6 +341,11 @@ function FriendMarketsModal({
     txHash: null,
     error: null
   })
+
+  // Spec 126. `acceptanceDeadline` is recomputed by the app on submit, so it is not an input.
+  const incompleteLock = useIncompleteLock(
+    JSON.stringify([isOpen, { ...formData, acceptanceDeadline: undefined }]),
+  )
 
   // QR Scanner state
   const [qrScannerOpen, setQrScannerOpen] = useState(false)
@@ -1056,6 +1062,7 @@ function FriendMarketsModal({
       setCreationStep('success')
     } catch (error) {
       console.error('Error creating friend market:', error)
+      incompleteLock.note(error)
       const errorMessage = error.message || 'Failed to create wager. Please try again.'
       setErrors({ submit: errorMessage })
       // Reset step to 'idle' so the error banner is visible
@@ -1901,7 +1908,7 @@ function FriendMarketsModal({
                     <button
                       type="submit"
                       className="fm-btn-primary"
-                      disabled={submitting || !isConnected || !isCorrectNetwork}
+                      disabled={submitting || !isConnected || !isCorrectNetwork || incompleteLock.locked}
                     >
                       {submitting ? (
                         <>

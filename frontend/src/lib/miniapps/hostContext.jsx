@@ -235,7 +235,8 @@ function withWait(result, chainId, notify) {
       try {
         await assertCompleteOutcome(receipt, () => getPublicClient(chainId))
       } catch (error) {
-        notify?.(error.message, 'warning')
+        // Held: a package may follow this with its own success toast, and there is one slot.
+        notify?.(error.message, 'warning', 0, { hold: true })
         throw error
       }
       return receipt
@@ -944,7 +945,7 @@ export function MiniAppHostProvider({ appId, declaredContracts = EMPTY_CONTRACTS
           const text = message == null ? '' : String(message).slice(0, MAX_TOAST_MESSAGE)
           if (!text) return
           if (typeof showNotification !== 'function') return
-          showNotification(text, TOAST_TYPES.has(type) ? type : 'info')
+          showNotification(text, TOAST_TYPES.has(type) ? type : 'info', undefined, { fromApp: true })
         },
       }),
     [showNotification],

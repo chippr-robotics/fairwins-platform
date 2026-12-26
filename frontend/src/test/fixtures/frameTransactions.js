@@ -201,3 +201,9 @@ export const ALL_CASES = [
   MISSING_FRAME_DATA,
   FUKUII_NO_OUTCOME,
 ]
+
+/** The sentence, and the error a send rail throws with it — for surface tests. */
+export const INCOMPLETE_SENTENCE =
+  'Part of this transaction went through. Step 1 of 2 succeeded; step 2 of 2 failed.'
+export const incompleteError = () =>
+  Object.assign(new Error(INCOMPLETE_SENTENCE), { code: 'PARTIAL_EXECUTION' })

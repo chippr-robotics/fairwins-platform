@@ -16,6 +16,7 @@
  * (`type ∈ intent-submitted|intent-confirmed|intent-failed|intent-expired|intent-invalidated`,
  * `domain: 'intents'`) — wire it to an ActivitySource aux buffer or a toast, as the call site prefers.
  */
+import { incompleteOutcomeMessage } from '../chains/receiptOutcome'
 import { useCallback, useRef, useState } from 'react'
 import { makeRelayer } from './intentClient'
 import { PaymentUnsupportedOnChain, RelayerUnavailable } from './errors'
@@ -167,7 +168,8 @@ export function useIntentAction({
       } catch (e) {
         setStatus(INTENT_STATUS.FAILED)
         setError(e)
-        emit('failed', { message: `${action} failed: ${e?.message || e}` })
+        // Spec 126: "failed" would be untrue when part of it may have taken effect.
+        emit('failed', { message: incompleteOutcomeMessage(e) ?? `${action} failed: ${e?.message || e}` })
         return { via: 'self-submit', reason, error: e }
       }
     },

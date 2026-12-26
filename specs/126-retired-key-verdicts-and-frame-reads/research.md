@@ -130,6 +130,10 @@ The packages are frozen at a published address. Changing them means a new releas
 approval. They only read receipts for transactions they submitted through the host, whose `wait`
 now gives the outcome first (it did not before this slice, and it is not the only reader this table
 missed: see the corrections in `contracts/receipt-outcome.md`). The next release of each picks this up.
+`token-mint`'s own panel still claims success until then.
+
+**Open before any network with type-6 transactions is offered (B-059)**: `VaultQueueView`, `usePools`,
+`useFundingPools`, `useVouchers` and `useAdminTx` show the sentence and keep a live button.
 
 ## R8. Protect on a devnet
 

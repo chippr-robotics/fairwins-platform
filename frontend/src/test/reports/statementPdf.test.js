@@ -179,3 +179,32 @@ describe('file names', () => {
     expect(renderPdf(report([item()])).type).toBe('application/pdf')
   })
 })
+
+describe('statement network-fee total with a fee that could not be read (spec 126)', () => {
+  // jsPDF writes text uncompressed, one WinAnsi byte per character; 0x97 is the em dash.
+  const textOf = async (items) => {
+    const bytes = new Uint8Array(await draw(report(items)).arrayBuffer())
+    return Array.from(bytes, (b) => String.fromCharCode(b)).join('')
+  }
+  const unread = { feeNative: null, feeNotKnown: true }
+  const DASH = `(${String.fromCharCode(0x97)}) Tj`
+
+  it('draws a dash and names the omission when nothing could be read', async () => {
+    const text = await textOf([item(unread)])
+    expect(text).toContain('Leaves out 1 transaction whose fee')
+    expect(text).toContain(DASH)
+    expect(text).not.toContain('(0 POL) Tj')
+  })
+
+  it('states a partial total and names the omission', async () => {
+    const text = await textOf([item({ feeNative: 2 }), item({ entryId: 'oc:2', ...unread })])
+    expect(text).toContain('(2 POL) Tj')
+    expect(text).toContain('Leaves out 1 transaction whose fee')
+  })
+
+  it('says nothing of an omission when every fee was read', async () => {
+    const text = await textOf([item({ feeNative: 2 })])
+    expect(text).toContain('(2 POL) Tj')
+    expect(text).not.toContain('Leaves out')
+  })
+})

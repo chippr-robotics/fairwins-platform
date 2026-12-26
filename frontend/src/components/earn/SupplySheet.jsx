@@ -72,6 +72,7 @@
  *   onClose / onActionComplete
  * ─────────────────────────────────────────────────────────────────────────────────────────
  */
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatUnits, parseUnits } from '../../lib/evm/units'
 import UniversalAssetSelect from '../ui/UniversalAssetSelect'
@@ -123,7 +124,6 @@ import { formatApy } from '../../lib/earn/format'
 import { FEE_SERVICES, bpsToPercent, fetchFeeQuote, maxFeeBpsFor } from '../../lib/fees/feeQuote'
 import { LIQUIDITY_ACTION, captureLiquidityAction } from '../../data/ledger/sources/liquidityLedgerSource'
 import './SupplySheet.css'
-import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 /** Uniswap's deadline: long enough for a slow inclusion, short enough to expire honestly. */
 const DEADLINE_SECONDS = 30 * 60
@@ -224,6 +224,9 @@ export default function SupplySheet({
   // null = not screened yet | 'clear' | 'restricted' | 'uncertain'
   const [screening, setScreening] = useState(null)
   const [txState, setTxState] = useState({ step: 'idle', txUrl: null, error: null, note: null })
+  const incompleteLock = useIncompleteLock(
+    JSON.stringify([mode, amount0Text, amount1Text, withdrawText, withdrawPercent]),
+  )
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement
@@ -632,7 +635,7 @@ export default function SupplySheet({
     } catch (err) {
       // Spec 126 — part of a frame transaction may have taken effect. The amounts are cleared so
       // one tap cannot send it again.
-      const incomplete = incompleteOutcomeMessage(err)
+      const incomplete = incompleteLock.note(err)
       if (incomplete) {
         setAmount0Text('')
         setAmount1Text('')
@@ -1389,7 +1392,7 @@ export default function SupplySheet({
                         type="button"
                         className="earn-btn primary earn-submit"
                         onClick={submitSupply}
-                        disabled={!ackDisclosure || busy || !canTransact || supplyBlocked}
+                        disabled={!ackDisclosure || busy || !canTransact || supplyBlocked || incompleteLock.locked}
                       >
                         {txState.step === 'switching'
                           ? `Switching to ${networkName}…`
@@ -1533,7 +1536,7 @@ export default function SupplySheet({
                   type="button"
                   className="earn-btn primary earn-submit"
                   onClick={submitWithdraw}
-                  disabled={busy || !canTransact || !hasPosition}
+                  disabled={busy || !canTransact || !hasPosition || incompleteLock.locked}
                 >
                   {txState.step === 'switching'
                     ? `Switching to ${networkName}…`

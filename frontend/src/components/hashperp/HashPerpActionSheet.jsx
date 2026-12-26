@@ -1,4 +1,5 @@
 /** Add margin, remove margin, request close and withdraw — one small form each. */
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useId, useState } from 'react'
 import PropTypes from 'prop-types'
 import ActionSheet from '../account/ActionSheet'
@@ -26,6 +27,8 @@ export default function HashPerpActionSheet({
   const [amount, setAmount] = useState('')
   const [error, setError] = useState(null)
   const inputId = useId()
+  // Spec 126: a changed amount, or reopening the sheet, releases it.
+  const incompleteLock = useIncompleteLock(`${action.type}:${amount}`)
   const { type, view } = action
   const needsAmount = type !== 'close'
   const value = parseAmount(amount)
@@ -56,6 +59,7 @@ export default function HashPerpActionSheet({
       await onSubmit(type, call)
       onClose()
     } catch (err) {
+      incompleteLock.note(err)
       setError(err.message)
     }
   }
@@ -114,7 +118,7 @@ export default function HashPerpActionSheet({
           </div>
         )}
         <p className="hp-hint">You also pay the network fee in {symbol}.</p>
-        <button type="submit" className="hp-btn-primary" disabled={busy || Boolean(blocker)}>
+        <button type="submit" className="hp-btn-primary" disabled={busy || incompleteLock.locked || Boolean(blocker)}>
           {busy ? 'Waiting for confirmation…' : TITLES[type]}
         </button>
         {blocker && <p className="hp-hint">{blocker}</p>}

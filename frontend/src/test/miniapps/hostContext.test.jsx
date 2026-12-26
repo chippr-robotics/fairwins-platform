@@ -957,12 +957,12 @@ describe('toast.show', () => {
   it('passes a documented type through and clamps anything else to info', () => {
     const { ref } = mountHost()
     ref.current.toast.show('Saved', 'success')
-    expect(state.showNotification).toHaveBeenCalledWith('Saved', 'success')
+    expect(state.showNotification).toHaveBeenCalledWith('Saved', 'success', undefined, { fromApp: true })
 
     // The type becomes a CSS class on host chrome, so an app-chosen string must
     // never reach it (FR-014).
     ref.current.toast.show('Odd', 'notification-danger evil')
-    expect(state.showNotification).toHaveBeenLastCalledWith('Odd', 'info')
+    expect(state.showNotification).toHaveBeenLastCalledWith('Odd', 'info', undefined, { fromApp: true })
   })
 
   it('bounds the message and ignores an empty one', () => {
@@ -1038,7 +1038,7 @@ describe('wait() and a frame transaction (spec 126)', () => {
     state.provider.waitForTransaction = vi.fn(async () => ({ type: 6, status: 0, hash: '0xdead' }))
     const result = await ref.current.wallet.submit({ to: TARGET, chainId: CHAIN })
     await expect(result.wait()).rejects.toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
-    expect(state.showNotification).toHaveBeenCalledWith(expect.stringMatching(/could not tell/), 'warning')
+    expect(state.showNotification).toHaveBeenCalledWith(expect.stringMatching(/could not tell/), 'warning', 0, { hold: true })
   })
 
   it('hands back every other receipt as it was', async () => {

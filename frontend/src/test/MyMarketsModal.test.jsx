@@ -75,6 +75,7 @@ vi.mock('../hooks/useEncryption', () => ({
 
 import { useWallet, useWeb3 } from '../hooks'
 import { useLazyMarketDecryption } from '../hooks/useEncryption'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 describe('MyMarketsModal', () => {
   const mockOnClose = vi.fn()
@@ -1379,6 +1380,101 @@ describe('MyMarketsModal', () => {
       await user.click(screen.getByRole('tab', { name: /created/i }))
       expect(await screen.findByText('Wager five on Base')).toBeInTheDocument()
       expect(await screen.findByText('Wager five on Arbitrum')).toBeInTheDocument()
+    })
+  })
+
+  describe('an incomplete outcome (spec 126)', () => {
+    const me = '0x1234567890123456789012345678901234567890'
+    const other = '0xABCDEF1234567890ABCDEF1234567890ABCDEF12'
+    const passkey = (sendCalls) => {
+      useWallet.mockReturnValue({ isConnected: true, account: me, chainId: 63 })
+      useWeb3.mockReturnValue({ signer: null, loginMethod: 'passkey', sendCalls, chainId: 63, isCorrectNetwork: true, switchNetwork: vi.fn() })
+    }
+
+    const claim = async (sendCalls) => {
+      passkey(sendCalls)
+      const user = userEvent.setup()
+      const won = {
+        id: '42', description: 'Won Wager', creator: me, opponent: other, participants: [me, other],
+        status: 'resolved', marketType: 'friend', winner: me, paid: false, chainId: 63,
+        endDate: new Date(Date.now() - 3_600_000).toISOString(),
+      }
+      await act(async () => {
+        renderWithProviders(<MyMarketsModal isOpen onClose={mockOnClose} friendMarkets={[won]} />, {
+          uiContext: { ...defaultUIContext, showNotification: vi.fn() },
+          walletContext: { ...defaultWalletContext, loginMethod: 'passkey', sendCalls, chainId: 63 },
+        })
+      })
+      await user.click(screen.getByRole('tab', { name: /history/i }))
+      await user.click(await screen.findByRole('button', { name: /^claim$/i }))
+      return user
+    }
+
+    it('claims once', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(incompleteError())
+      const user = await claim(sendCalls)
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(1))
+      await waitFor(() => {
+        const again = screen.queryByRole('button', { name: /^claim$/i })
+        expect(again === null || again.disabled).toBe(true)
+      })
+      const again = screen.queryByRole('button', { name: /^claim$/i })
+      if (again) await user.click(again) // EITHER-WAY: gone or inert; the count below is the claim
+      expect(sendCalls).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers no claim in the detail view either', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(incompleteError())
+      const user = await claim(sendCalls)
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(1))
+      await user.click(screen.getByText('Won Wager'))
+      expect(await screen.findByText('Back to list')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /claim/i })).toBeNull()
+      expect(screen.getAllByText(INCOMPLETE_SENTENCE).length).toBeGreaterThan(0)
+    })
+
+    it('keeps the claim retry after an ordinary failure', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(new Error('the node refused it'))
+      const user = await claim(sendCalls)
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(1))
+      await user.click(await screen.findByRole('button', { name: /^claim$/i }))
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(2))
+    })
+
+    const resolve = async (sendCalls) => {
+      passkey(sendCalls)
+      const user = userEvent.setup()
+      const active = {
+        id: '8', description: 'Either Bet', creator: me, opponent: other, participants: [me, other],
+        resolutionType: 0, status: 'active', marketType: 'friend', tradingEndTime: Date.now() - 86_400_000, chainId: 63,
+      }
+      await act(async () => {
+        renderWithProviders(<MyMarketsModal isOpen onClose={mockOnClose} friendMarkets={[active]} />)
+      })
+      await user.click(screen.getByRole('tab', { name: /created/i }))
+      await user.click(await screen.findByRole('button', { name: /^resolve$/i }))
+      await user.click(await screen.findByText(/Draw — both parties refunded/i))
+      await user.click(screen.getByRole('button', { name: 'Continue' }))
+      const confirm = screen.getByRole('button', { name: 'Confirm Resolution' })
+      await user.click(confirm)
+      return { user, confirm }
+    }
+
+    it('resolves once', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(incompleteError())
+      const { user, confirm } = await resolve(sendCalls)
+      expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+      expect(confirm).toBeDisabled()
+      await user.click(confirm)
+      expect(sendCalls).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the resolution retry and text after an ordinary failure', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(new Error('the node refused it'))
+      const { user } = await resolve(sendCalls)
+      expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Confirm Resolution' }))
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(2))
     })
   })
 })

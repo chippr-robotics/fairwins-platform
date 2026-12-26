@@ -1,4 +1,5 @@
 import { useState, useCallback, useContext } from 'react'
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useOpenChallengeAccept } from '../../hooks/useOpenChallengeAccept'
 import { useOpenChallengeCodeVault } from '../../hooks/useOpenChallengeCodeVault'
 import { usePolymarketMarket } from '../../hooks/usePolymarketMarket'
@@ -42,6 +43,7 @@ export default function TakeChallengePanel({ code, match, onClose, onBuyMembersh
   const [txHash, setTxHash] = useState(null)
   const [error, setError] = useState(null)
   const [codeSaved, setCodeSaved] = useState(false)
+  const { locked: sendLocked, note: noteIncomplete } = useIncompleteLock(`${code}:${String(match?.wagerId)}`)
   const found = match
 
   // Oracle-settled open challenges (spec 041): the on-chain fields are authoritative for
@@ -77,11 +79,12 @@ export default function TakeChallengePanel({ code, match, onClose, onBuyMembersh
         } catch { /* keep the take successful; manual re-entry stays available */ }
       }
     } catch (err) {
+      noteIncomplete(err)
       setError(err.message)
     } finally {
       setProgress(null)
     }
-  }, [accept, code, found, ui, canBackup, saveCode])
+  }, [accept, code, found, ui, canBackup, saveCode, noteIncomplete])
 
   if (!found) return null
 
@@ -165,7 +168,7 @@ export default function TakeChallengePanel({ code, match, onClose, onBuyMembersh
           <div className="fm-success-actions">
             <span className="fm-label-row">
               {isConnected ? (
-                <button type="button" className="fm-btn-primary" onClick={handleAccept} disabled={busy || blockedResolved}>{busy ? (progress ? `${stepLabel(progress.step)}…` : 'Locking in…') : 'Lock In!'}</button>
+                <button type="button" className="fm-btn-primary" onClick={handleAccept} disabled={busy || blockedResolved || sendLocked}>{busy ? (progress ? `${stepLabel(progress.step)}…` : 'Locking in…') : 'Lock In!'}</button>
               ) : (
                 <button type="button" className="fm-btn-primary" onClick={() => openConnectModal?.()} disabled={blockedResolved}>Connect wallet to Lock In</button>
               )}

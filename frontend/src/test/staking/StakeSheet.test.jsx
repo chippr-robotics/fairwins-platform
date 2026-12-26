@@ -5,7 +5,7 @@
  * ERC-20 stake.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 const stakeFn = vi.hoisted(() => vi.fn())
 const mockActions = vi.hoisted(() => ({ current: {} }))
@@ -15,6 +15,7 @@ vi.mock('../../hooks/useStakingActions', () => ({
 }))
 
 import StakeSheet from '../../components/earn/StakeSheet'
+import { incompleteError, INCOMPLETE_SENTENCE } from '../fixtures/frameTransactions'
 
 const ETH = 10n ** 18n
 
@@ -97,4 +98,48 @@ describe('StakeSheet and an incomplete outcome (spec 126)', () => {
     expect(document.body.textContent).not.toMatch(/nothing was moved|try again/i)
     expect(screen.getByLabelText(/Amount/)).toHaveValue('')
   })
+})
+
+describe('StakeSheet exits that take no amount (spec 126)', () => {
+  const claimFn = vi.fn()
+  const withdrawFn = vi.fn()
+  const renderExits = () => {
+    mockActions.current = { ...mockActions.current, claimRewards: claimFn, withdraw: withdrawFn }
+    return render(
+      <StakeSheet
+        option={VALIDATOR}
+        userState={{ walletBalanceRaw: ETH }}
+        position={{ stakedRaw: ETH, rewardsClaimableRaw: ETH, pendingUnbonds: [{ ready: true, amountRaw: ETH }] }}
+        onClose={() => {}}
+      />,
+    )
+  }
+  beforeEach(() => {
+    claimFn.mockReset()
+    withdrawFn.mockReset()
+  })
+
+  for (const [label, name, fn] of [['Claim', 'Claim', claimFn], ['exit Withdraw', 'Withdraw', withdrawFn]]) {
+    it(`sends ${label} once`, async () => {
+      fn.mockRejectedValue(incompleteError())
+      renderExits()
+      const button = screen.getByRole('button', { name })
+      fireEvent.click(button)
+      expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+      expect(fn).toHaveBeenCalledTimes(1)
+    })
+
+    it(`keeps ${label} after an ordinary failure`, async () => {
+      fn.mockRejectedValue(new Error('the node refused it'))
+      renderExits()
+      const button = screen.getByRole('button', { name })
+      fireEvent.click(button)
+      expect(await screen.findByText(/could not be completed/)).toBeInTheDocument()
+      expect(button).toBeEnabled()
+      fireEvent.click(button)
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(2))
+    })
+  }
 })

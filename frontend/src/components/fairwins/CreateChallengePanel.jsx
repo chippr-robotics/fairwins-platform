@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { isAddress } from 'viem'
 import { useSwitchChain } from 'wagmi'
 import { useOpenChallengeCreate, OPEN_RESOLUTION_TYPES } from '../../hooks/useOpenChallengeCreate'
@@ -166,7 +167,11 @@ function CreateChallengePanel({
     ? `${market.question} — creator takes ${sideName(side)} · settled automatically by Polymarket`
     : ''
 
-  const canCreate = Number(stake) > 0 && !busy && Boolean(stakeAsset) && !chainGateActive && (
+  const incompleteLock = useIncompleteLock(
+    JSON.stringify([description, stake, selectedAssetKey, resolutionType, arbitrator, market?.conditionId ?? null, side]),
+  )
+
+  const canCreate = !incompleteLock.locked && Number(stake) > 0 && !busy && Boolean(stakeAsset) && !chainGateActive && (
     isOracle
       ? Boolean(market && oracleTimeline?.eligible && side !== '')
       : (description.trim().length > 0 && arbitratorValid && deadlinesValid)
@@ -269,6 +274,7 @@ function CreateChallengePanel({
       const res = await createOpenChallenge(payload, (p) => setProgress(p))
       setResult(res)
     } catch (err) {
+      incompleteLock.note(err)
       setError(err.message)
     } finally {
       setProgress(null)

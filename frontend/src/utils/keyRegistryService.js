@@ -219,8 +219,11 @@ export async function registerEncryptionKey(signer, publicKeyBytes) {
     // Spec 126: this is ethers' own `wait`, which reads status 0 as a revert. A frame
     // transaction is checked first, so a partial result is not reported as one.
     if (error?.receipt) {
-      const chainId = Number((await signer.provider.getNetwork()).chainId)
-      await assertCompleteOutcome(error.receipt, () => getPublicClient(chainId))
+      // The chain is asked for only inside the read, so for every other receipt `getNetwork` is
+      // never called and cannot replace the original error.
+      await assertCompleteOutcome(error.receipt, async () =>
+        getPublicClient(Number((await signer.provider.getNetwork()).chainId)),
+      )
     }
     throw error
   }

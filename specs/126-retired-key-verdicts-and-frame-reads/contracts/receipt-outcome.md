@@ -26,7 +26,7 @@ only for a type-6 receipt whose status is 0.
 
 `waitForReceipt` throws for all three. `partial` and `unresolved` use the codes `PARTIAL_EXECUTION`
 and `OUTCOME_UNRESOLVED`, never `CALL_EXCEPTION`, because existing code reads that one as "nothing
-happened". No surface offers a retry for either.
+happened". No surface should offer a retry for either; the ones that still do are named at the end of this file.
 
 ## Corrections made while implementing (slice 3)
 
@@ -54,11 +54,27 @@ an ethers `Contract`; and the catch blocks that turned any error into "nothing h
 a retry (`useHashPerpTrade`, the Earn sheets, the purchase progress view, creation progress, wager
 rows, acceptance, resolution, vault creation, group pay, transfers, the legacy sweep).
 
-**What "no retry" means on a form.** The button that sent it is removed or disabled, or the amount
-is cleared so one tap cannot send it again. It does not stop a member from starting over once they
-have looked.
+**What "no retry" means on a form.** On the surfaces changed in this slice, one more tap does not
+send again: the sending control is removed or disabled, or the amount is cleared. Where a form keeps
+its values, `hooks/useIncompleteLock` holds the control until the member changes an input or closes
+and reopens the form. It does not stop a member from starting over once they have looked.
 
-**Left as it is.** The frozen `token-mint` package treats any `wait` error as success
-(`useTokenFactory.runCreate`); the host shows its own notice with the sentence, and the package
-needs the fix at its next release. `useTransfer` has no ledger status for an incomplete outcome, so
-the record stays "in process" with the sentence and hash on it.
+**Two extra reads have a deadline.** The receipt re-read and the transaction read each give up after
+10 seconds, and the answer is then `unresolved`.
+
+**Not closed: must be done before any network with type-6 transactions is offered (backlog B-059).**
+These surfaces show the right sentence but keep a live button, so a second tap sends again:
+
+- `VaultQueueView` (Protect queue actions)
+- `usePools` (wager pools)
+- `useFundingPools` (funding pools)
+- `useVouchers` (membership vouchers)
+- `useAdminTx` (admin console writes)
+
+**The `token-mint` package.** It is frozen, and treats any `wait` rejection as success
+(`useTokenFactory.runCreate`). The host shows the sentence as a held notice, which the package's own
+toast cannot replace; it stays until the member dismisses it or a host screen says something else.
+The package's **own panel still reads "Token created and confirmed on-chain."** beside that notice.
+The host cannot change that without never settling `wait()`, which this slice does not do. The
+package needs the fix at its next release, also before B-059 closes. `useTransfer` has no ledger
+status for an incomplete outcome, so the record stays "in process" with the sentence and hash on it.

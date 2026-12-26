@@ -73,6 +73,7 @@ vi.mock('../../data/ledger/sources/liquidityLedgerSource', async (importOriginal
 import SupplySheet from '../../components/earn/SupplySheet'
 import { POOL_KIND } from '../../lib/liquidity/liquidityRouter'
 import { LIQUIDITY_UNAVAILABLE, RETIRED_POOL_COPY } from '../../lib/liquidity/liquidityCopy'
+import { incompleteError, INCOMPLETE_SENTENCE } from '../fixtures/frameTransactions'
 
 // ---- fixtures ------------------------------------------------------------------------
 const TOKENS = {
@@ -874,5 +875,38 @@ describe('SupplySheet — a spent position never hides a live one (FR-021/FR-024
     // The change is about ORDERING, not about pretending an empty position is not empty.
     renderTrading({ positions: [spentPosition()] })
     expect(screen.getByRole('tab', { name: /Withdraw/i })).toBeDisabled()
+  })
+})
+
+describe('SupplySheet and an incomplete outcome (spec 126)', () => {
+  const openWithdraw = async (user) => {
+    renderTrading({ positions: [tradingPosition()] })
+    await user.click(screen.getByRole('tab', { name: /Withdraw/i }))
+    return screen.getByRole('button', { name: /Withdraw USDC/i })
+  }
+
+  it('sends a percentage withdrawal once, and a changed percentage releases it', async () => {
+    const user = userEvent.setup()
+    sendOnChain.mockRejectedValue(incompleteError())
+    const exit = await openWithdraw(user)
+    await user.click(exit)
+    expect(await screen.findByRole('alert')).toHaveTextContent(INCOMPLETE_SENTENCE)
+    expect(exit).toBeDisabled()
+    await user.click(exit)
+    expect(sendOnChain).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: '50%' }))
+    expect(exit).toBeEnabled()
+  })
+
+  it('keeps the retry after an ordinary failure', async () => {
+    const user = userEvent.setup()
+    sendOnChain.mockRejectedValue(new Error('the node refused it'))
+    const exit = await openWithdraw(user)
+    await user.click(exit)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(exit).toBeEnabled()
+    await user.click(exit)
+    await waitFor(() => expect(sendOnChain).toHaveBeenCalledTimes(2))
   })
 })

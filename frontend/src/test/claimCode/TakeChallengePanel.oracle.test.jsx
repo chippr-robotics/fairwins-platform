@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 // The accept flow itself is resolution-type agnostic (FR-016) — mock it out.
 const accept = vi.fn()
@@ -20,6 +20,7 @@ vi.mock('../../hooks/useChainTokens', () => ({
 
 import TakeChallengePanel from '../../components/fairwins/TakeChallengePanel'
 import { WalletContext } from '../../contexts/WalletContext'
+import { incompleteError, INCOMPLETE_SENTENCE } from '../fixtures/frameTransactions'
 
 const CONDITION = '0xc0ffee00000000000000000000000000000000000000000000000000000000ab'
 
@@ -174,5 +175,34 @@ describe('TakeChallengePanel — oracle bet summary (spec 041, US2)', () => {
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByLabelText(/stake and payout/i)).toHaveTextContent(/10 USDC/)
     expect(screen.getByRole('button', { name: /lock in/i })).toBeEnabled()
+  })
+})
+
+describe('TakeChallengePanel and an incomplete outcome (spec 126)', () => {
+  beforeEach(() => {
+    accept.mockReset()
+    Object.assign(liveHolder, { market: liveMarket(), isLoading: false, error: null })
+  })
+
+  it('sends once', async () => {
+    accept.mockRejectedValue(incompleteError())
+    renderPanel()
+    const button = screen.getByRole('button', { name: 'Lock In!' })
+    fireEvent.click(button)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(accept).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the retry and the text of an ordinary failure', async () => {
+    accept.mockRejectedValue(new Error('the node refused it'))
+    renderPanel()
+    const button = screen.getByRole('button', { name: 'Lock In!' })
+    fireEvent.click(button)
+    expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(2))
   })
 })

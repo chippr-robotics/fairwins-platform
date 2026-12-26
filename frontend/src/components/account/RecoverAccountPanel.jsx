@@ -16,6 +16,7 @@
  * actionable guidance instead of an error boundary.
  */
 
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import PropTypes from 'prop-types'
 import { encodeFunctionData } from 'viem'
@@ -37,8 +38,6 @@ import { extractAddressFromScan } from '../../lib/addressBook/scanAddress'
 import ActionSheet from './ActionSheet'
 import AccordionSection from './AccordionSection'
 import './RecoverAccountPanel.css'
-import { assertCompleteOutcome, incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
-import { getPublicClient } from '../../lib/chains/publicClient'
 
 // Human-readable fragments for the vendored Coinbase Smart Wallet MultiOwnable
 // surface (ethers v6 signer path — the wallet talks to the account directly).
@@ -73,6 +72,8 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
   const [accountResolved, setAccountResolved] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
   const [capability, setCapability] = useState(null)
+  // Spec 126: closing the wizard, or naming another account, releases it.
+  const incompleteLock = useIncompleteLock(`${open}:${accountInput}`)
 
   const networkName = useMemo(() => getNetwork(chainId)?.name || 'this network', [chainId])
 
@@ -233,7 +234,6 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
         }),
       })
       const receipt = await tx.wait()
-      await assertCompleteOutcome(receipt, () => getPublicClient(chainId))
       if (receipt?.status !== 1) throw new Error('transaction reverted')
       // Only now is the credential a real controller — record it so passkey
       // sign-in works immediately (spec 045 FR-005).
@@ -245,7 +245,7 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
       setNotice({
         kind: 'error',
         // Spec 126: "failed" would be untrue when part of it may have taken effect.
-        text: incompleteOutcomeMessage(e) ?? `Authorizing the new passkey failed: ${e.reason || e.shortMessage || e.message}`,
+        text: incompleteLock.note(e) ?? `Authorizing the new passkey failed: ${e.reason || e.shortMessage || e.message}`,
       })
     }
   }, [target, signer, deps])
@@ -432,7 +432,7 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
               <button type="button" className="btn" onClick={() => setStep('account')} disabled={busy}>
                 Back
               </button>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={recover}>
+              <button type="button" className="btn btn-primary" disabled={busy || incompleteLock.locked} onClick={recover}>
                 {phase === 'creating'
                   ? 'Waiting for your device…'
                   : phase === 'submitting'
