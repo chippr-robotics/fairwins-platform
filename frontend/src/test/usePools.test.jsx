@@ -12,6 +12,7 @@ const wallet = vi.hoisted(() => ({
 const gasless = vi.hoisted(() => ({
   closeRun: vi.fn(async () => ({ txHash: '0xgasless' })),
   approveRun: vi.fn(async () => ({ txHash: '0xgaslessapprove' })),
+  createRun: vi.fn(async () => ({ txHash: '0xgaslesscreate' })),
 }))
 
 // The ONE chain read `vote` makes (`currentProposalId`). Unset => the real module answers, so every
@@ -44,6 +45,7 @@ vi.mock('../lib/relay/useGaslessWrite', () => ({
   useGaslessWrite: (action) => {
     if (action === 'poolCloseJoining') return { run: gasless.closeRun }
     if (action === 'poolApprove') return { run: gasless.approveRun }
+    if (action === 'poolCreate') return { run: gasless.createRun }
     return { run: vi.fn(async () => ({ txHash: '0xother' })) }
   },
 }))
@@ -249,5 +251,36 @@ describe('usePools signer wiring', () => {
       try { await result.current.vote(POOL, REVIEWED) } catch (e) { thrown = e }
     })
     expect(thrown).toBeInstanceOf(ProposalChangedError)
+  })
+})
+
+describe('usePools createPool when the relayed outcome is not readable (B-054)', () => {
+  const form = { buyIn: '5', maxMembers: 5, thresholdPct: 60, acceptDeadline: 2_000_000_000, resolveDeadline: 2_000_100_000 }
+
+  beforeEach(() => {
+    wallet.signer = { provider: { getNetwork: () => Promise.resolve({ chainId: 137n }) } }
+    reads.impl = async () => 6
+  })
+
+  const create = async () => {
+    const { result } = renderHook(() => usePools())
+    let error
+    await act(async () => { error = await result.current.createPool(form).then(() => null, (e) => e) })
+    return { error, result }
+  }
+
+  it('the chain says it took effect but names no transaction: created, address unread, do not redo', async () => {
+    gasless.createRun.mockReset().mockResolvedValue({ via: 'relay', txHash: null })
+    const { error } = await create()
+    expect(error?.code).toBe('OUTCOME_UNRESOLVED')
+    expect(error.message).toMatch(/pool was created, but we could not read its address/i)
+    expect(error.message).not.toMatch(/failed/i)
+  })
+
+  it('accepted and still pending is not reported as created', async () => {
+    gasless.createRun.mockReset().mockResolvedValue({ via: 'relay', intentId: 'i1', status: 'pending' })
+    const { error } = await create()
+    expect(error?.code).toBe('OUTCOME_UNRESOLVED')
+    expect(error.message).toMatch(/not confirmed on the network yet/i)
   })
 })

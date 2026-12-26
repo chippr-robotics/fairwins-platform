@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { throwUnlessSettled } from './relayOutcome'
 import { encodeFunctionData, keccak256, stringToHex, maxUint256, zeroAddress } from 'viem'
 import { readContract, normalizeAbi } from '../lib/chains/readContract'
 import { formatUnits } from '../lib/evm/units'
@@ -259,7 +260,7 @@ export function useOpenChallengeAccept() {
       //    where a self-submitted accept still needs it.
       if (signer && !isPasskey) {
         const result = await acceptOpenWagerTx.run(wagerId, signature, stake, tokenAddr, registryAddr, symbol, onProgress)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         return { txHash: result?.txHash }
       }
       if (typeof sendCalls !== 'function') {

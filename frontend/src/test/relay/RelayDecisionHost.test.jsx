@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import RelayDecisionHost from '../../components/intents/RelayDecisionHost'
-import { askRelayDecision } from '../../lib/relay/relayDecision'
+import { askRelayDecision, showRelayProgress } from '../../lib/relay/relayDecision'
 import appSource from '../../App.jsx?raw'
 
-const request = { action: 'createWager', validBefore: 5000, canSend: true, canCancel: true, problem: null }
+const request = {
+  action: 'createWager',
+  chainId: 137,
+  validBefore: Math.floor(Date.now() / 1000) + 3600,
+  canSend: true,
+  canCancel: true,
+  problem: null,
+}
 
 function ask(over) {
   let answer
@@ -16,12 +23,15 @@ function ask(over) {
 
 describe('RelayDecisionHost', () => {
   it('renders nothing until asked, then offers every way on without calling it a failure', async () => {
-    const { container } = render(<RelayDecisionHost />)
-    expect(container).toBeEmptyDOMElement()
+    render(<RelayDecisionHost />)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     const answer = ask()
     const dialog = screen.getByRole('alertdialog', { name: 'We could not confirm your request' })
     expect(dialog.textContent).not.toMatch(/failed|nothing happened/i)
-    expect(dialog.textContent).toMatch(/request to create a wager was sent/)
+    expect(dialog.textContent).toMatch(/request to create a wager was sent on Polygon/)
+    expect(dialog.textContent).toMatch(/network fee in POL/)
+    expect(screen.queryByTestId('relay-decision-details')).toBeNull()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Check again', 'Send it from my wallet', 'Cancel it', 'Close'])
     expect(document.activeElement.textContent).toBe('Check again')
     fireEvent.click(screen.getByRole('button', { name: 'Send it from my wallet' }))
@@ -35,6 +45,57 @@ describe('RelayDecisionHost', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2)
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
     await expect(answer).resolves.toBe('stop')
+  })
+
+  it('says a question is about an earlier request and shows what it was', async () => {
+    render(<RelayDecisionHost />)
+    ask({ earlier: true, sentAt: Date.now() - 60_000, details: { amount: '5 USDC', opponent: '0xabc', winner: null } })
+    const dialog = screen.getByRole('alertdialog', { name: 'We could not confirm an earlier request' })
+    expect(dialog.textContent).toMatch(/not the one you just started/)
+    const details = screen.getByTestId('relay-decision-details').textContent
+    expect(details).toMatch(/Amount5 USDC/)
+    expect(details).toMatch(/Opponent0xabc/)
+    expect(details).toMatch(/NetworkPolygon/)
+    expect(details).toMatch(/Asked/)
+    expect(details).not.toMatch(/Winner|Recipient/)
+    expect(dialog.getAttribute('aria-describedby')).toContain('relay-decision-details')
+  })
+
+  it('past the time limit offers neither sending nor cancelling', () => {
+    render(<RelayDecisionHost />)
+    ask({ validBefore: Math.floor(Date.now() / 1000) - 60 })
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Check again', 'Close'])
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/time limit.*has passed/)
+  })
+
+  it('keeps Tab and Escape to itself and hands focus back', async () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    opener.focus()
+    let underneath = 0
+    const listen = () => { underneath += 1 }
+    document.addEventListener('keydown', listen, true)
+    render(<RelayDecisionHost />)
+    const answer = ask()
+    document.activeElement.blur() // as after a click on the backdrop
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(document.activeElement.textContent).toBe('Check again')
+    fireEvent.keyDown(document.body, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement.textContent).toBe('Close')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await expect(answer).resolves.toBe('stop')
+    expect(underneath).toBe(0)
+    expect(document.activeElement).toBe(opener)
+    document.removeEventListener('keydown', listen, true)
+    opener.remove()
+  })
+
+  it('says what is being waited for while nothing is asked, and takes it down', () => {
+    render(<RelayDecisionHost />)
+    let done
+    act(() => { done = showRelayProgress({ kind: 'cancel', chainId: 137 }) })
+    expect(screen.getByRole('status').textContent).toMatch(/Polygon to cancel your request/)
+    act(() => done())
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('is mounted by the app: without it an unanswered request has no way on', () => {

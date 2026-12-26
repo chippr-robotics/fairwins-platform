@@ -41,15 +41,19 @@ function PurchaseProgressView({
   canContinueAnyway = false,
   onRetry,
   incompleteOutcome = false,
+  resumable = false,
   onContinueAnyway,
 }) {
+  // A step whose outcome is unknown is "not confirmed", never "failed" (spec 126, B-054).
+  const unconfirmed = incompleteOutcome || resumable
+  const stateOf = (step) => (unconfirmed && step?.state === 'failed' ? 'not confirmed' : step?.state)
   const positionLabel = total > 0 ? `Step ${Math.min(completedCount + 1, total)} of ${total}` : ''
 
   return (
     <div className="ppm-progress" role="group" aria-label="Purchase progress">
       {/* Live announcement for assistive tech (FR-013) */}
       <div className="ppm-sr-only" role="status" aria-live="polite">
-        {announce(activeStep)}
+        {announce(activeStep && { ...activeStep, state: stateOf(activeStep) })}
       </div>
 
       <div className="ppm-progress-header">
@@ -72,7 +76,7 @@ function PurchaseProgressView({
       <ol className="ppm-progress-steps">
         {steps.map((step, index) => {
           const isActive = index === activeIndex && (step.state === 'active' || step.state === 'confirming')
-          const accessibleName = `${step.label}. ${KIND_LABEL[step.kind]}. ${step.state}.`
+          const accessibleName = `${step.label}. ${KIND_LABEL[step.kind]}. ${stateOf(step)}.`
           return (
             <li
               key={step.id}
@@ -83,7 +87,7 @@ function PurchaseProgressView({
               <span className="ppm-progress-step-icon" aria-hidden="true">
                 {(step.state === 'active' || step.state === 'confirming')
                   ? <span className="ppm-spinner" />
-                  : STATE_ICON[step.state]}
+                  : unconfirmed && step.state === 'failed' ? '?' : STATE_ICON[step.state]}
               </span>
               <span className="ppm-progress-step-body">
                 <span className="ppm-progress-step-label">{step.label}</span>
@@ -114,7 +118,7 @@ function PurchaseProgressView({
         <div className="ppm-progress-actions">
           {!incompleteOutcome && (
             <button type="button" className="ppm-btn-primary" onClick={onRetry}>
-              Retry
+              {resumable ? 'Check this request' : 'Retry'}
             </button>
           )}
           {canContinueAnyway && (

@@ -105,7 +105,8 @@ describe('a posted intent with no answer', () => {
     expect(t.selfSubmit).not.toHaveBeenCalled()
     expect(t.sendTransaction).not.toHaveBeenCalled()
     expect(out.error.code).toBe(OUTCOME_UNRESOLVED)
-    expect(out.error.message).toMatch(/do not know whether/)
+    expect(out.error.message).toMatch(/could not confirm your request/)
+    expect(out.error.resumable).toBe(true)
     expect(out.error.message).not.toMatch(/failed|nothing happened/i)
     expect(t.view.result.current.status).toBe(INTENT_STATUS.PENDING)
   })
@@ -203,8 +204,8 @@ describe('what the member can do about it', () => {
     const asked = member('send', 'check', 'stop')
     const t = setup({ sendTransaction: vi.fn(async () => Promise.reject(new Error('user rejected'))) })
     await t.run('7')
-    expect(asked[1].problem).toBe('user rejected')
-    expect(asked[2].problem).toBe('Still no answer.')
+    expect(asked[1].problem).toMatch(/declined it in your wallet/)
+    expect(asked[2].problem).toBe('We checked again and still cannot tell.')
   })
 
   it('cancel it: invalidateNonce on the verifying contract', async () => {

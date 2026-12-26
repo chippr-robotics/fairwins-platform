@@ -14,7 +14,10 @@
   width: 100%;
   max-width: 26rem;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 1.25rem;
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -24,6 +27,7 @@
 
 .relay-decision__panel h2 {
   margin: 0 0 0.5rem;
+  color: var(--text-primary);
   font-size: 1.15rem;
 }
 
@@ -54,4 +58,52 @@
   margin: 0.25rem 0 0;
   color: var(--text-secondary);
   font-size: 0.875rem;
+}
+
+/* The one line shown while nothing is being asked. It takes no clicks: a wallet or unlock window
+   underneath must stay usable. */
+.relay-progress {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 1rem;
+  right: 1rem;
+  z-index: 10002;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.relay-progress__line {
+  max-width: 30rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.relay-decision__details {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.relay-decision__details div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.relay-decision__details dt {
+  color: var(--text-secondary);
+}
+
+.relay-decision__details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }

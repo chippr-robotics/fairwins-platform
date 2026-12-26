@@ -1433,6 +1433,17 @@ describe('MyMarketsModal', () => {
       expect(screen.getAllByText(INCOMPLETE_SENTENCE).length).toBeGreaterThan(0)
     })
 
+    // B-054: a gasless request still kept on this device is asked about by the same button.
+    const unanswered = () => Object.assign(incompleteError(), { resumable: true })
+
+    it('keeps the claim button for an unanswered request the same button can check', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(unanswered())
+      const user = await claim(sendCalls)
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(1))
+      await user.click(await screen.findByRole('button', { name: /^claim$/i }))
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(2))
+    })
+
     it('keeps the claim retry after an ordinary failure', async () => {
       const sendCalls = vi.fn().mockRejectedValue(new Error('the node refused it'))
       const user = await claim(sendCalls)
@@ -1467,6 +1478,15 @@ describe('MyMarketsModal', () => {
       expect(confirm).toBeDisabled()
       await user.click(confirm)
       expect(sendCalls).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps Confirm usable for an unanswered request the same button can check', async () => {
+      const sendCalls = vi.fn().mockRejectedValue(Object.assign(incompleteError(), { resumable: true }))
+      const { user, confirm } = await resolve(sendCalls)
+      expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+      expect(confirm).toBeEnabled()
+      await user.click(confirm)
+      await waitFor(() => expect(sendCalls).toHaveBeenCalledTimes(2))
     })
 
     it('keeps the resolution retry and text after an ordinary failure', async () => {
