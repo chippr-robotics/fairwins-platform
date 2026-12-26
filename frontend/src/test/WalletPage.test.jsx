@@ -1,3 +1,4 @@
+import { __resetRuntimeForTests } from '../lib/native/runtime'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -421,6 +422,22 @@ describe('WalletPage — Recovery tab deep links', () => {
 })
 
 // B-038: a first key is made only when the member says this is their first time.
+describe('WalletPage — encryption key in the iOS app', () => {
+  it.each([['passkey', false], ['injected', true]])('%s session: registering offered = %s', async (loginMethod, offered) => {
+    vi.stubGlobal('webkit', { messageHandlers: { bridge: {} } })
+    __resetRuntimeForTests()
+    try {
+      renderPage({ ...connectedWalletContext, signer: {}, loginMethod }, '/wallet?tab=security#encryption-key')
+      await screen.findByRole('button', { name: /check(ing| status)/i })
+      expect(screen.queryByRole('button', { name: /register encryption key/i }) !== null).toBe(offered)
+      expect(screen.queryAllByText(/iPhone and iPad app, a passkey cannot open/).length > 0).toBe(!offered)
+    } finally {
+      vi.unstubAllGlobals()
+      __resetRuntimeForTests()
+    }
+  })
+})
+
 describe('WalletPage — creating a first encryption key', () => {
   // The deep link scrolls to its card on a timer, which these tests outlive; jsdom cannot scroll.
   beforeEach(() => {

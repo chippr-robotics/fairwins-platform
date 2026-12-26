@@ -25,6 +25,8 @@ import { getWalletLabel, getWalletIcon } from '../../utils/walletLabel'
 import { knownCredentials, isTransactComplete, forgetCredential } from '../../lib/passkey/credentials'
 import { hasSeenExplainer, markExplainerSeen } from '../../lib/passkey/explainer'
 import { PASSKEY_CONNECTOR_ID } from '../../connectors/passkey'
+import { NATIVE_CAPABILITIES } from '../../lib/native/runtime'
+import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import PasskeyExplainer from './PasskeyExplainer'
 import RecoverAccount from './RecoverAccount'
 import './ConnectModal.css'
@@ -388,6 +390,7 @@ function ConnectModalDialog() {
             >
               {pickerAccounts.length === 0 ? 'I already have a passkey' : 'Use a different passkey…'}
             </button>
+            <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />
             <button
               type="button"
               className="connect-modal__option connect-modal__option--secondary"

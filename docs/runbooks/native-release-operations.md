@@ -110,23 +110,39 @@ association are not. Run this on one iPhone below iOS 17.4 if you have one, one 
 the current iOS, and one Android phone with a Play-installed build. Record device,
 OS version, build and result for each step.
 
+**A CI artifact cannot pass step 4.** `.github/actions/native-prepare` builds the web
+bundle without `VITE_BUNDLER_URLS_*` or any other public setting, so no network can
+carry a passkey transaction and the app refuses before the passkey is asked. Mark step
+4 "not possible on this build" until the native build gets the same settings as the
+web build (tracked separately), or use a build made with them. Other surfaces that need
+a setting are absent for the same reason; that is not a passkey fault.
+
 1. **Sign up.** The sheet names the tenant's domain. The app opens on an account.
 2. **Sign out, sign in again.** Same address.
 3. **Web to app.** Sign in with a passkey made on the tenant's web app and synced to
    the phone. Same address as on the web. Then the reverse.
-4. **Sign something.** Send a small transfer, and sign a message under Protect ▸
-   Verify and check it there. These are two separate paths to the passkey.
-5. **Unlock.** Turn the app lock on, leave the app, return, unlock.
+4. **Sign something** (not on a CI artifact, see above). Send a small transfer, and sign a
+   message under Protect ▸ Verify and check it there. These are two separate paths to
+   the passkey.
+5. **App lock.** Turn it on, leave the app, return, unlock. Then, with the lock on and the
+   app open, start something that asks for the passkey. The lock listens for the app
+   leaving the foreground (`lib/native/lifecycle.js`: `willResignActive` on iOS, `pause`
+   on Android), and the system's own Face ID or passkey sheet may count as that. Record
+   whether the lock closes over the app while the sheet is up, whether the action still
+   completes, and whether unlocking locks it again.
 6. **Dismiss the sheet** at sign-in. The app returns to the choice and shows no error.
-   On Android the cancellation is recognised by the platform's English text, so also
-   try it with the phone in another language, and note the text if one appears.
+   On Android the cancellation is recognised by a few exact English sentences, and
+   anything else is shown as an error. Also try it with the phone in another language,
+   and record any text that appears.
 7. **Leave the sheet open for more than 30 seconds** while signing in with a saved
-   passkey, then finish. Note what happens: the app asks again after 30 seconds, and
-   the iOS plugin refuses a second request while the first is open.
+   passkey, then finish. It must sign in, and no second sheet may open. The app gives up
+   after two minutes; after that, a new try while the first sheet is still open is
+   refused by the iOS plugin.
 8. **Encryption keys.** Open a feature that needs them (Bitcoin, or a private wager).
+   A build without settings has no Bitcoin; use Recovery ▸ Encryption key phrase there.
    On Android it must open what the same passkey opens on the web. **On iOS it cannot
    work with `@capgo/capacitor-passkey` 8.5.1**: its Swift side neither sends nor
-   returns PRF. The app must say that encryption is unavailable, and nothing else.
+   returns PRF. Sign-up, Recovery and Bitcoin must say so, and offer no button for it.
 
 Known risk for iOS 17.4 and later, not settled by reading: there the plugin builds the
 request with `ASPublicKeyCredentialClientData`, the interface Apple provides for web

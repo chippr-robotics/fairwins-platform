@@ -50,6 +50,8 @@ import {
   TAB_ALIASES,
 } from '../config/appNav'
 import { accordionSectionForHash } from '../config/navSearchIndex'
+import { nativeCapability, NATIVE_CAPABILITIES } from '../lib/native/runtime'
+import NativeCapabilityNotice from '../components/native/NativeCapabilityNotice'
 import { collectiblesGatewayUrl } from '../lib/collectibles/gatewayClient'
 import { predictGatewayUrl } from '../lib/predict/predictClient'
 import PremiumPurchaseModal from '../components/ui/PremiumPurchaseModal'
@@ -145,6 +147,8 @@ const POLYMARKET_CATEGORY_OPTIONS = [
 function WalletPage() {
   const { address, isConnected, provider, signer, loginMethod, openConnectModal } = useWallet()
   const isPasskey = loginMethod === 'passkey'
+  // This app build cannot open the encryption key of a passkey account (spec 102).
+  const passkeyGap = isPasskey && nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state !== 'available'
   const { showModal, hideModal } = useModal()
   const { roles, hasRole } = useWalletRoles()
   /*
@@ -604,6 +608,7 @@ function WalletPage() {
                           </div>
                         </div>
 
+                        {passkeyGap && <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />}
                         {keyError && (
                           <div className="key-error" role="alert">
                             {keyError}
@@ -619,7 +624,7 @@ function WalletPage() {
                             {keyCheckLoading ? 'Checking...' : 'Check Status'}
                           </button>
 
-                          {!keyRegistered && (
+                          {!keyRegistered && !passkeyGap && (
                             <button
                               onClick={() => handleRegisterKey()}
                               className="key-action-btn primary"

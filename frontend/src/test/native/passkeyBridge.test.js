@@ -164,7 +164,8 @@ describe('PRF', () => {
   it('ios: the plugin answers none, and none is reported rather than invented', async () => {
     start('ios')
     const { credentialId, prfCapable } = await createCredential()
-    expect(prfCapable).toBe(false)
+    // Not `false`: the passkey was never asked, and that is what would be stored about it.
+    expect(prfCapable).toBeUndefined()
     expect((await getAssertion({ challenge, credentialId, prfSalt })).prfOutput).toBeUndefined()
   })
 })
@@ -175,6 +176,7 @@ describe('what a failed ceremony is called', () => {
   it.each([
     ['ios', ios(1001, 'The operation couldn’t be completed.')],
     ['android', new Reject('UnknownError', 'activity is cancelled by the user.')],
+    ['android', new Reject('UnknownError', 'User cancelled the selector')],
     ['android', new Reject('NotAllowedError', 'The operation was not allowed.')],
   ])('%s: a dismissed sheet is a cancellation', async (platform, error) => {
     start(platform, failing(error))
@@ -193,9 +195,15 @@ describe('what a failed ceremony is called', () => {
     expect(failure.message).toContain(error.message)
   })
 
-  it.each(['NotFoundError', 'UnknownError'])('android: %s keeps the platform’s own words', async (name) => {
-    start('android', failing(new Reject(name, 'No matching passkey was found.')))
-    await expect(getAssertion({ challenge })).rejects.toMatchObject({ name, message: 'No matching passkey was found.' })
+  it.each([
+    ['NotFoundError', 'No matching passkey was found.'],
+    ['UnknownError', 'Something else.'],
+    ['UnknownError', 'Caller has been temporarily blocked due to too many canceled sign-in prompts.'],
+    ['UnknownError', 'Blocked: the last request was cancelled by the user.'],
+    ['UnknownError', 'User cancelled the selector too many times.'],
+  ])('android: %s keeps the platform’s own words (%s)', async (name, message) => {
+    start('android', failing(new Reject(name, message)))
+    await expect(getAssertion({ challenge })).rejects.toMatchObject({ name, message })
   })
 })
 
@@ -217,6 +225,36 @@ describe('the new account’s key', () => {
     await expect(createCredential()).rejects.toBeInstanceOf(AuthenticatorUnavailable)
   })
 
+  it.each([
+    ['another algorithm', { alg: 0x27 }],
+    ['another key type', { kty: 1 }],
+    ['another curve', { crv: 2 }],
+    ['no attested data', { flags: 0x1d }],
+    ['a short coordinate', { x: new Uint8Array(31).fill(1) }],
+  ])('is refused for %s, even when the platform reports a key beside it', async (_what, wrong) => {
+    const { provider } = start('android')
+    const reported = b64u(new Uint8Array(91).fill(4))
+    const answer = (attestation) => {
+      const { credentialId: id } = provider
+      const response = { clientDataJSON: 'AAAA', attestationObject: provider.attestation(attestation), publicKey: reported }
+      return { id, rawId: id, type: 'public-key', clientExtensionResults: {}, response }
+    }
+    expect(credentialFromJson(answer({})).response.getPublicKey()).not.toBeNull()
+    expect(credentialFromJson(answer(wrong)).response.getPublicKey()).toBeNull()
+
+    start('android', { createCredential: () => answer(wrong) })
+    await expect(createCredential()).rejects.toBeInstanceOf(AuthenticatorUnavailable)
+  })
+
+  it('does not come from an object that declares more bytes than it has', () => {
+    const { provider } = start('ios')
+    const read = (attestationObject) =>
+      credentialFromJson({ id: provider.credentialId, response: { clientDataJSON: 'AAAA', attestationObject } }).response.getPublicKey()
+    expect(read(provider.attestation())).not.toBeNull()
+    expect(read(provider.attestation({ missing: 5 }))).toBeNull()
+    expect(read(b64u([0xba, 0xff, 0xff, 0xff, 0xff]))).toBeNull() // a map of 2^32 entries
+  })
+
   it('is the attested one when the platform also reports a key', () => {
     const { provider } = start('android')
     const json = provider.platform.createCredential(
@@ -231,6 +269,30 @@ describe('the new account’s key', () => {
   it('encodes a view through its own window, not the buffer behind it', () => {
     const view = new Uint8Array([9, 9, 1, 2, 3, 9]).subarray(2, 5)
     expect(encodeBinaries({ a: [view], b: view.slice().buffer })).toEqual({ a: ['AQID'], b: 'AQID' })
+  })
+})
+
+describe('a passkey sheet left open', () => {
+  // Timers run only when a test says so. `delays` is every deadline that was set.
+  const clock = () => {
+    const set = []
+    return {
+      delays: () => set.map((t) => t.ms),
+      expire: () => set.forEach((t) => t.fn()),
+      timers: { setTimer: (fn, ms) => set.push({ fn, ms }), clearTimer: () => {} },
+    }
+  }
+
+  it.each(PLATFORMS)('%s: is one request for the whole two minutes, never a second at 30 seconds', async (platform) => {
+    start(platform)
+    const { credentialId } = await createCredential()
+    const { delays, expire, timers } = clock()
+    const credentials = { get: vi.fn(() => new Promise(() => {})) }
+    const waiting = getAssertion({ challenge, credentialId, deps: { credentials, timers } }).catch((err) => err)
+    expect(delays()).toEqual([120_000])
+    expire()
+    expect((await waiting).name).toBe('CeremonyUnanswered')
+    expect(credentials.get).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -279,6 +341,33 @@ describe('the web path', () => {
     expect(Object.keys(asked.publicKey).sort()).toEqual(['allowCredentials', 'challenge', 'extensions', 'timeout', 'userVerification'])
     expect(asked.publicKey.challenge).toBe(challenge)
     expect(asked.publicKey.allowCredentials[0].id).toEqual(new Uint8Array([1, 2, 3]))
+  })
+})
+
+describe('the web path, called as a browser requires', () => {
+  /** A real CredentialsContainer throws "Illegal invocation" for a detached method. */
+  function browserCredentials(answer) {
+    const container = {
+      async create() { return this === container ? answer : Promise.reject(new TypeError('Illegal invocation')) },
+      async get() { return this === container ? answer : Promise.reject(new TypeError('Illegal invocation')) },
+    }
+    vi.stubGlobal('navigator', { credentials: container })
+  }
+  const sign = async () => {
+    const credential = { credentialId: 'AQID', publicKey: { x: `0x${'1'.repeat(64)}`, y: `0x${'2'.repeat(64)}` } }
+    const { account } = await buildAccount({
+      chainId: 137, credential, accountAddress: `0x${'11'.repeat(20)}`,
+      deps: { publicClient: { chain: { id: 137 }, request: async () => '0x01' } },
+    })
+    return account.sign({ hash: `0x${'22'.repeat(32)}` })
+  }
+
+  it('keeps the receiver, and reads a null answer as a cancellation, in all three ceremonies', async () => {
+    browserCredentials(null)
+    await expect(createCredential()).rejects.toBeInstanceOf(CeremonyCancelled)
+    await expect(getAssertion({ challenge })).rejects.toBeInstanceOf(CeremonyCancelled)
+    // viem wraps what its signer throws; the cause is ours.
+    expect((await sign().catch((err) => err)).cause).toBeInstanceOf(CeremonyCancelled)
   })
 })
 

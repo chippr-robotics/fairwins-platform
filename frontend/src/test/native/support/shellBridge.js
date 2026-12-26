@@ -31,11 +31,6 @@ function decodeField(value, field) {
   return new Uint8Array(Buffer.from(value, 'base64url'))
 }
 
-const cborBytes = (bytes) =>
-  bytes.length < 24
-    ? concat([0x40 + bytes.length], bytes)
-    : concat([0x59, bytes.length >> 8, bytes.length & 0xff], bytes)
-
 export class Reject extends Error {
   constructor(name, message, native) {
     super(message)
@@ -63,12 +58,13 @@ export function passkeyProvider({ associatedDomain }) {
     utf8(JSON.stringify({ type, challenge: b64u(challenge), origin, ...extra }))
   const authData = (rpId, flags) => concat(sha256(utf8(rpId)), [flags], [0, 0, 0, 0])
 
-  function attestationObject(rpId) {
-    const cose = concat([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 32], point.slice(1, 33), [0x22, 0x58, 32], point.slice(33))
-    const data = concat(authData(rpId, 0x5d), new Uint8Array(16), [0, credentialId.length], credentialId, cose)
+  /** Each option is one encoded field, so a test can make exactly one of them wrong. */
+  function attestationObject(rpId, { kty = 2, alg = 0x26, crv = 1, flags = 0x5d, x = point.slice(1, 33), missing = 0 } = {}) {
+    const cose = concat([0xa5, 1, kty, 3, alg, 0x20, crv, 0x21, 0x58, x.length], x, [0x22, 0x58, 32], point.slice(33))
+    const data = concat(authData(rpId, flags), new Uint8Array(16), [0, credentialId.length], credentialId, cose)
     return {
       data,
-      object: concat([0xa3, 0x63], utf8('fmt'), [0x64], utf8('none'), [0x67], utf8('attStmt'), [0xa0, 0x68], utf8('authData'), cborBytes(data)),
+      object: concat([0xa3, 0x63], utf8('fmt'), [0x64], utf8('none'), [0x67], utf8('attStmt'), [0xa0, 0x68], utf8('authData'), [0x59, data.length >> 8, (data.length & 0xff) + missing], data),
     }
   }
 
@@ -78,6 +74,7 @@ export function passkeyProvider({ associatedDomain }) {
   return {
     credentialId: b64u(credentialId),
     point,
+    attestation: (options) => b64u(attestationObject(associatedDomain, options).object),
     platform: {
       createCredential(call, platform) {
         const request = JSON.parse(call.requestJson)

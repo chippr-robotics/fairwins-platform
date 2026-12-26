@@ -24,15 +24,15 @@
  *     Both platforms refuse any other domain than the one the app is associated with.
  *
  *  4. Responses are WebAuthn-JSON; the credential layer reads WebAuthn-API shapes. iOS
- *     sends NO public key, only the attestation object, so the key is read from there
- *     (on both platforms; a key the platform reports beside it is the fallback).
+ *     sends NO public key, only the attestation object, so the key is read from there on
+ *     both platforms. A key reported beside it counts only when the object cannot be read.
  *
  *  5. Failures arrive as a Capacitor exception whose DOM name is in `code`/`data.name`,
  *     never in `name`.
  *
  * NOT ABSORBED: the plugin's iOS side has no PRF at all. It drops the extension input and
  * always answers with empty extension results, so encryption keys cannot be derived there.
- * An absent PRF result stays absent, and `prfKeys.js` says encryption is unavailable.
+ * An absent PRF result stays absent; `PASSKEY_PRF` in runtime.js is what says so to the member.
  */
 import { tenantWebDomain } from '../../config/tenant'
 import { nativeCapability, NATIVE_CAPABILITIES } from './runtime'
@@ -89,7 +89,7 @@ export function decodePrfResults(clientExtensionResults) {
 }
 
 /** Read one CBOR item (the subset an attestation object uses). Returns [value, next offset].
- *  Input cut short gives short values; `readAttestation` checks every length it relies on. */
+ *  A length or count that the remaining bytes cannot hold is refused. */
 function readCbor(bytes, at) {
   const major = bytes[at] >> 5
   let length = bytes[at] & 0x1f
@@ -101,6 +101,7 @@ function readCbor(bytes, at) {
     for (let i = 0; i < width; i += 1) length = length * 256 + bytes[pos + i]
     pos += width
   }
+  if (major >= 2 && major <= 5 && !(length <= bytes.length - pos)) throw new Error('CBOR length out of range')
   if (major === 0) return [length, pos]
   if (major === 1) return [-1 - length, pos]
   if (major === 2 || major === 3) {
@@ -129,8 +130,9 @@ const P256_SPKI_PREFIX = Uint8Array.from([
 
 /**
  * What the authenticator itself attested: `{ authenticatorData, spki }`. Strict, because the
- * member's account address is derived from this key: anything but an ES256 key belonging to
- * `credentialId` yields `spki: null`, and the ceremony above then refuses.
+ * member's account address is derived from this key. `spki: null` means it was read and is not
+ * an ES256 key belonging to `credentialId`: nothing may stand in for it, and the ceremony above
+ * refuses. `spki: undefined` means the object could not be read at all.
  */
 function readAttestation(attestationObject, credentialId) {
   let authData
@@ -145,7 +147,7 @@ function readAttestation(attestationObject, credentialId) {
     const es256 = cose.get(1) === 2 && cose.get(3) === -7 && cose.get(-1) === 1 && x?.length === 32 && y?.length === 32
     return { authenticatorData: authData, spki: es256 ? Uint8Array.from([...P256_SPKI_PREFIX, 0x04, ...x, ...y]) : null }
   } catch {
-    return { authenticatorData: authData ?? null, spki: null }
+    return { authenticatorData: authData ?? null }
   }
 }
 
@@ -154,14 +156,14 @@ function decodeResponse(json, credentialId) {
   if ('attestationObject' in json) {
     const attestationObject = base64urlToBytes(json.attestationObject)
     const attested = readAttestation(attestationObject, credentialId)
-    const orReported = (bytes, value) => (bytes ?? (value ? base64urlToBytes(value) : null))?.buffer ?? null
+    const reported = (value) => (value ? base64urlToBytes(value).buffer : null)
     return {
       ...base,
       attestationObject: attestationObject.buffer,
-      getPublicKey: () => orReported(attested.spki, json.publicKey),
+      getPublicKey: () => (attested.spki === undefined ? reported(json.publicKey) : (attested.spki?.buffer ?? null)),
       getPublicKeyAlgorithm: () => json.publicKeyAlgorithm ?? -7,
       getTransports: () => (json.transports ? [...json.transports] : []),
-      getAuthenticatorData: () => orReported(attested.authenticatorData, json.authenticatorData),
+      getAuthenticatorData: () => attested.authenticatorData?.buffer ?? reported(json.authenticatorData),
     }
   }
   return {
@@ -186,6 +188,9 @@ export function credentialFromJson(json) {
 }
 
 const IOS_CANCELLED = 1001 // ASAuthorizationError.canceled
+// The whole sentence, not the word: "temporarily blocked due to too many canceled prompts" is a
+// failure the member has to read.
+const ANDROID_CANCELLED = /^(?:(?:activity is )?cancell?ed by (?:the )?user|user cancell?ed the selector)\.?$/i
 
 /**
  * Give a bridge failure the DOM name the credential layer maps.
@@ -205,7 +210,7 @@ function bridgeError(err) {
   const iosCode = err.data?.native?.code
   let name = reported
   if (reported === 'NotAllowedError' && iosCode !== undefined && iosCode !== IOS_CANCELLED) name = 'NotSupportedError'
-  if (reported === 'UnknownError' && /\bcancell?ed\b/i.test(message)) name = 'NotAllowedError'
+  if (reported === 'UnknownError' && ANDROID_CANCELLED.test(message.trim())) name = 'NotAllowedError'
   return Object.assign(new Error(message, { cause: err }), { name })
 }
 

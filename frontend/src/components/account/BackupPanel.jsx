@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import { useDataBackup } from '../../hooks/useDataBackup'
+import { NATIVE_CAPABILITIES } from '../../lib/native/runtime'
+import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import AccordionSection from './AccordionSection'
 import ActionSheet from './ActionSheet'
 import './BackupPanel.css'
@@ -16,7 +18,7 @@ import './BackupPanel.css'
  * made in one focused surface instead of unfolding more controls into the page.
  */
 function BackupPanel({ defaultOpen = false }) {
-  const { available, isConnected, onCanonical, canonicalChainId, canonicalName, status, lastBackupAt, remoteState, refreshStatus, backup, restore, remove } = useDataBackup()
+  const { available, passkeyGap, isConnected, onCanonical, canonicalChainId, canonicalName, status, lastBackupAt, remoteState, refreshStatus, backup, restore, remove } = useDataBackup()
   const [restoreOpen, setRestoreOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
   const [mode, setMode] = useState('merge')
@@ -112,20 +114,25 @@ function BackupPanel({ defaultOpen = false }) {
               </p>
             )}
 
+            {passkeyGap && <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />}
             <div className="backup-actions">
-              <button type="button" className="backup-btn backup-btn-primary" onClick={backup} disabled={!isConnected || busy} aria-disabled={!isConnected || busy}>
-                {status === 'backing-up' ? 'Backing up…' : 'Back up my data'}
-              </button>
-              <button type="button" className="backup-btn" onClick={() => setRestoreOpen(true)} disabled={!isConnected || busy} aria-haspopup="dialog">
-                Restore my data
-              </button>
+              {!passkeyGap && (
+                <>
+                  <button type="button" className="backup-btn backup-btn-primary" onClick={backup} disabled={!isConnected || busy} aria-disabled={!isConnected || busy}>
+                    {status === 'backing-up' ? 'Backing up…' : 'Back up my data'}
+                  </button>
+                  <button type="button" className="backup-btn" onClick={() => setRestoreOpen(true)} disabled={!isConnected || busy} aria-haspopup="dialog">
+                    Restore my data
+                  </button>
+                </>
+              )}
               {remoteState === 'yes' && (
                 <button type="button" className="backup-btn backup-btn-danger" onClick={() => setRemoveOpen(true)} disabled={!isConnected || busy} aria-haspopup="dialog">
                   Remove stored backup
                 </button>
               )}
             </div>
-            <p className="backup-cost">A backup includes a small on-chain transaction (gas) to record the pointer.</p>
+            {!passkeyGap && <p className="backup-cost">A backup includes a small on-chain transaction (gas) to record the pointer.</p>}
           </>
         )}
       </AccordionSection>

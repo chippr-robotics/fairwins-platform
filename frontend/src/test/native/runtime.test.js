@@ -87,6 +87,24 @@ describe('native runtime seam', () => {
     expect(passkey.reason).toMatch(/passkey/i)
   })
 
+  it('passkey encryption: a gap of the iOS app even with the plugin, and nobody else’s', () => {
+    platformRef.plugins = { CapacitorPasskey: true }
+    const prf = () => nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF, { nav: {} })
+    expect(prf().state).toBe('available') // web: the passkey answers for itself
+    __resetRuntimeForTests()
+    platformRef.value = 'android'
+    expect(prf().state).toBe('available')
+    __resetRuntimeForTests()
+    platformRef.value = 'ios'
+    expect(nativeCapability(NATIVE_CAPABILITIES.PASSKEY_CEREMONY).state).toBe('available')
+    expect(prf()).toEqual({
+      state: 'unavailable',
+      reason:
+        'In the iPhone and iPad app, a passkey cannot open Bitcoin or encrypted data yet. Use the website for these, ' +
+        'in a browser and with a passkey that support them.',
+    })
+  })
+
   it('throws on an unknown capability name rather than guessing', () => {
     expect(() => nativeCapability('teleport')).toThrow(/unknown native capability/i)
   })

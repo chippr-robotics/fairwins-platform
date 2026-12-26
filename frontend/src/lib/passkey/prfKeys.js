@@ -17,6 +17,7 @@
  *    keep full transaction capability, encrypted features gate off honestly.
  */
 
+import { nativeCapability, NATIVE_CAPABILITIES } from '../native/runtime'
 import { getAssertion } from './credentials'
 import { seedId } from './seedId'
 
@@ -185,8 +186,15 @@ async function unwrapSeed(kek, blob, subtle = globalThis.crypto?.subtle) {
   return new Uint8Array(pt)
 }
 
+/** Refuse before any prompt where the app itself cannot ask a passkey for a key (spec 102). */
+export function requirePrfHere() {
+  const app = nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF)
+  if (app.state !== 'available') throw new EncryptionUnavailable(app.reason, 'app-cannot')
+}
+
 /** Run a PRF-evaluating assertion ceremony and derive the credential's KEK. */
 async function kekForCredential({ credentialId, deps = {} }) {
+  requirePrfHere()
   const assertion = await (deps.getAssertion ?? getAssertion)({
     challenge: crypto.getRandomValues(new Uint8Array(32)),
     credentialId,
@@ -585,6 +593,8 @@ export function capability({ account, credentialId, prfCapable, deps = {} }) {
   if (!credentialId) {
     return { state: 'unavailable', reason: 'No passkey is bound to this session. Sign in again.' }
   }
+  const app = nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF)
+  if (app.state !== 'available') return app
   // `undefined` is a passkey created on another device: nobody has asked it, so let the ceremony say.
   if (prfCapable === false) {
     return {
