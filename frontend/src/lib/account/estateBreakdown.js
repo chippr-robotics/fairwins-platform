@@ -35,7 +35,9 @@ export function estateByNetwork(holdings = []) {
 
 /**
  * Per-asset-class rows from the portfolio's taxonomy categories, keeping the
- * taxonomy's own (regulatory) order. Categories with nothing held are omitted.
+ * taxonomy's own (regulatory) order. Categories with nothing held are omitted, and so are
+ * categories where nothing held has a price: "$0" would say they are worthless. The caller
+ * already states how many holdings the figures leave out.
  */
 export function estateByCategory(categories = []) {
   const rows = []
@@ -43,6 +45,7 @@ export function estateByCategory(categories = []) {
     if (!c?.aggregates?.length) continue
     const held = c.aggregates.some((a) => a.balance > 0)
     if (!held) continue
+    if (!c.aggregates.some((a) => a.balance > 0 && a.usd != null)) continue
     rows.push({ id: c.category?.id, label: c.category?.label || 'Other', usd: c.subtotalUsd ?? 0 })
   }
   return rows

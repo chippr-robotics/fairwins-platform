@@ -2,7 +2,7 @@
 
 .event-depth .event-depth-note {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0 0 0.4rem;
 }
 .event-depth .event-depth-table {
@@ -12,7 +12,7 @@
 }
 .event-depth .event-depth-table caption {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding-bottom: 0.3rem;
   text-align: left;
 }
@@ -20,7 +20,7 @@
 .event-depth .event-depth-table td {
   border-bottom: 1px solid var(--border-color);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   padding: 0.3rem 0.5rem;
   text-align: right;
 }

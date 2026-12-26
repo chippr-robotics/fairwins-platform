@@ -1,7 +1,7 @@
 .estate-breakdown {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
   margin: 0 0 16px;
 }
@@ -40,10 +40,8 @@
 
 .estate-group-title {
   margin: 0 0 6px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-muted, var(--text-secondary));
 }
 
@@ -58,10 +56,10 @@
 
 .estate-row {
   display: grid;
-  grid-template-columns: minmax(72px, 30%) 1fr auto;
+  grid-template-columns: minmax(72px, 11rem) 1fr auto;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .estate-row-label {
@@ -76,7 +74,7 @@
    carrier. Track and fill both come from theme tokens (light + dark). */
 .estate-row-bar-track {
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-primary);
   overflow: hidden;
 }
@@ -84,7 +82,7 @@
 .estate-row-bar {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--brand-primary);
 }
 

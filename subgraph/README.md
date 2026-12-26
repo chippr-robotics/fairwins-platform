@@ -1,11 +1,10 @@
 # Wagers Subgraph (v2 WagerRegistry)
 
-Indexes the **v2 `WagerRegistry`** contract for The Graph. Powers three things in
+Indexes the **v2 `WagerRegistry`** contract for The Graph. Powers two things in
 the frontend:
 
-1. the paginated "My Wagers" list (`SubgraphSource`),
-2. the landing-page stats band (`useSiteStats`), and
-3. the **tax/activity report** (spec 016) — via the `WagerTransfer` entity below.
+1. the paginated "My Wagers" list (`SubgraphSource`), and
+2. the **tax/activity report** (spec 016) — via the `WagerTransfer` entity below.
 
 ## Why `WagerTransfer` matters (spec 017 / issue #704)
 

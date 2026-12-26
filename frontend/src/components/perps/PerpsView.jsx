@@ -609,18 +609,21 @@ export default function PerpsView({ deps }) {
             <InfoTip label="About the FairWins fee">{PERPS_TIPS.builderFee}</InfoTip>
           </p>
         ) : null}
+        {/* One line per venue: three facts on one line put an info button mid-sentence. */}
         <p className="perps-benefit-note">
           Trading on GMX via FairWins gives you a GMX fee discount{' '}
-          <InfoTip label="About the GMX discount">{PERPS_TIPS.gmxDiscount}</InfoTip> Gains Network trades cost
-          you nothing extra <InfoTip label="About Gains referral">{PERPS_TIPS.gainsReferral}</InfoTip>
-          {hyperliquidManageable ? null : (
-            <>
-              {' '}
-              {PERPS_HYPERLIQUID_NO_FEE_NOTE}{' '}
-              <InfoTip label="About Hyperliquid fees">{PERPS_TIPS.hyperliquidNoFee}</InfoTip>
-            </>
-          )}
+          <InfoTip label="About the GMX discount">{PERPS_TIPS.gmxDiscount}</InfoTip>
         </p>
+        <p className="perps-benefit-note">
+          Gains Network trades cost you nothing extra{' '}
+          <InfoTip label="About Gains referral">{PERPS_TIPS.gainsReferral}</InfoTip>
+        </p>
+        {hyperliquidManageable ? null : (
+          <p className="perps-benefit-note">
+            {PERPS_HYPERLIQUID_NO_FEE_NOTE}{' '}
+            <InfoTip label="About Hyperliquid fees">{PERPS_TIPS.hyperliquidNoFee}</InfoTip>
+          </p>
+        )}
         <p className="perps-external-note">{PERPS_EXTERNAL_NOTE}</p>
         <p className="perps-risk-note">{PERPS_RISK_DISCLOSURE}</p>
       </footer>
@@ -635,7 +638,7 @@ function PerpsHeader() {
        what `PERPS_TIPS.venue` says in the tip beside this heading. Each venue is still named on
        every row it supplies, which is where attribution belongs. */
     <div className="perps-header">
-      <h3>
+      <h3 className="section-title">
         Perps <InfoTip label="About perps venues">{PERPS_TIPS.venue}</InfoTip>
       </h3>
     </div>

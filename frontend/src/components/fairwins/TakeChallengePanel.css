@@ -5,7 +5,7 @@
 .tc-terms-text {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 1rem;
@@ -21,10 +21,10 @@
 
 .tc-stake {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .tc-oracle {
@@ -32,7 +32,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.03);
 }
@@ -50,7 +50,7 @@
 
 .tc-oracle-explain {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   opacity: 0.8;
 }
 
@@ -62,12 +62,12 @@
 }
 
 .tc-oracle-question-fallback {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   opacity: 0.85;
 }
 
 .tc-oracle-link {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-decoration: underline;
   width: fit-content;
 }
@@ -76,7 +76,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .tc-oracle-sides-sep {
@@ -88,7 +88,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   opacity: 0.9;
 }
 

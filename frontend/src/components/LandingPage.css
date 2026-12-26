@@ -22,18 +22,9 @@
   padding: 0 2rem;
 }
 
-.lp-eyebrow {
-  margin: 0 0 0.75rem;
-  font-size: var(--text-small);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-color);
-}
-
 /* ===== Hero ===== */
 .lp-hero {
-  padding: 7rem 0 5rem;
+  padding: 4.5rem 0 4rem;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
 }
@@ -47,8 +38,8 @@
 
 .lp-hero .hero-headline {
   margin: 0 0 1.5rem;
-  font-size: clamp(2rem, 4.2vw, 3.25rem);
-  line-height: 1.12;
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  line-height: 1.15;
   max-width: 18ch;
 }
 
@@ -105,8 +96,7 @@
   padding: 1.5rem;
   background: var(--surface-raised);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
 }
 
 .lp-policy-head {
@@ -166,7 +156,7 @@
 
 /* ===== Sections ===== */
 .lp-section {
-  padding: 5.5rem 0;
+  padding: 3.5rem 0;
 }
 
 .lp-section-alt {
@@ -176,7 +166,9 @@
 }
 
 .lp-section h2 {
-  margin: 0 0 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  font-weight: 600;
 }
 
 .lp-section p {
@@ -186,12 +178,11 @@
 
 .lp-section-head {
   max-width: 720px;
-  margin-bottom: 3rem;
+  margin-bottom: 1.75rem;
 }
 
 .lp-section-head p:last-child {
   margin: 0;
-  font-size: 1.0625rem;
 }
 
 .lp-narrow {
@@ -201,35 +192,41 @@
 .lp-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: 1.75rem 2.5rem;
 }
 
 .lp-grid-compact {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Statements sit on the section itself, separated by a rule: nothing here is
+   clickable, so nothing here should look like a card. */
 .lp-card {
-  padding: 1.75rem;
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--border-color);
 }
 
 .lp-card h3 {
-  margin: 0 0 0.6rem;
-  font-size: 1.2rem;
+  margin: 0 0 0.4rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 .lp-card p {
   margin: 0;
 }
 
-.lp-grid-compact .lp-card {
-  padding: 1.25rem 1.5rem;
+.lp-networks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.lp-grid-compact .lp-card h3 {
-  font-size: 1.05rem;
+.lp-networks a {
+  color: var(--accent-color);
 }
 
 .lp-split {
@@ -286,7 +283,6 @@
   background: var(--surface-raised);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   display: grid;
   gap: 1.25rem;
   align-content: start;
@@ -304,7 +300,7 @@
 
 .lp-field label {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .lp-optional {
@@ -364,11 +360,11 @@
 
 /* ===== Responsive ===== */
 @media (max-width: 900px) {
-  .lp-hero { padding: 6rem 0 3.5rem; }
+  .lp-hero { padding: 3rem 0; }
   .lp-hero-inner,
   .lp-split { grid-template-columns: 1fr; gap: 2.5rem; }
   .lp-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lp-section { padding: 4rem 0; }
+  .lp-section { padding: 2.75rem 0; }
 }
 
 @media (max-width: 640px) {
@@ -376,9 +372,8 @@
   .lp-container { padding: 0 1rem; }
   .lp-grid,
   .lp-grid-compact { grid-template-columns: 1fr; }
-  .lp-card { padding: 1.35rem; }
   .lp-form { padding: 1.35rem; }
-  .lp-lede { font-size: 1.05rem; }
+  .lp-lede { font-size: 1rem; }
 }
 
 /* ===== Footer ===== */
@@ -390,7 +385,7 @@
 
 .footer-content {
   display: grid;
-  grid-template-columns: 1.5fr repeat(3, 1fr);
+  grid-template-columns: 1.4fr repeat(4, 1fr);
   gap: 3rem;
   margin-bottom: 2rem;
 }
@@ -415,23 +410,21 @@
   justify-content: center;
   background: var(--primary-button);
   color: var(--primary-button-text);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .footer-section p {
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
 .footer-section h4 {
   color: rgba(255, 255, 255, 0.8);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   margin-bottom: 1rem;
 }
 
@@ -445,9 +438,9 @@
 }
 
 .footer-section a {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.7);
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   transition: color 0.2s;
 }
 
@@ -459,8 +452,8 @@
   text-align: center;
   padding-top: 2rem;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.875rem;
 }
 
 

@@ -127,9 +127,7 @@ export default function AddressBookImportExport({ book, importBook, resolveConfl
     <div className="ab-import-export">
       <div className="ab-import-export-actions">
         {/*
-          aria-label on both buttons because `.ab-btn-label` is display:none below
-          640px — at phone width these are icon-only, and an icon is aria-hidden.
-          Same pattern as the "Add contact" button in AddressBookPanel.
+          aria-label because "Export" alone does not say what is exported.
         */}
         <button
           type="button"
@@ -165,8 +163,7 @@ export default function AddressBookImportExport({ book, importBook, resolveConfl
 
       {/* The privacy fact stated where the button is, not only in the docs. */}
       <p className="ab-plaintext-note">
-        Exports are plain text, so they are easy to read and share — and anyone who opens the
-        file can see these names, addresses and notes.
+        Exports are plain text: anyone who opens the file can see these names, addresses and notes.
       </p>
 
       {message && (

@@ -280,16 +280,16 @@ describe('FriendMarketsModal', () => {
       expect(screen.getByText(/End-to-End Encrypted/i)).toBeInTheDocument()
       // …but the explainer body (hint + field breakdown) is hidden until expanded.
       expect(screen.queryByText(/Only participants can decrypt/i)).not.toBeInTheDocument()
-      expect(screen.queryByText(/Bet description & terms/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Description, terms and wager metadata/i)).not.toBeInTheDocument()
 
       await user.click(toggle)
       expect(toggle).toHaveAttribute('aria-expanded', 'true')
       expect(await screen.findByText(/Only participants can decrypt/i)).toBeInTheDocument()
-      expect(screen.getByText(/Bet description & terms/i)).toBeInTheDocument()
+      expect(screen.getByText(/Description, terms and wager metadata/i)).toBeInTheDocument()
 
       await user.click(toggle)
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByText(/Bet description & terms/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Description, terms and wager metadata/i)).not.toBeInTheDocument()
     })
 
     it('surfaces a truthful error and blocks submit when the opponent has no published encryption key (research R1)', async () => {

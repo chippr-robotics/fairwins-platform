@@ -785,7 +785,7 @@ export default function BridgeView({ onRecorded } = {}) {
         <p className="bridge-note" role="note">
           {/* Short, but still said: FR-066 is about a member not silently missing an asset they
               hold, and one clause carries that as well as three did. */}
-          {`Assets on ${withheld.undeployed.join(', ')} are not listed — the bridge protocol is not deployed there.`}
+          {`Assets on ${withheld.undeployed.join(', ')} are not listed because the bridge does not run there.`}
         </p>
       )}
       {withheld.otherCohort.length > 0 && (
@@ -825,12 +825,6 @@ export default function BridgeView({ onRecorded } = {}) {
               }}
               disabled={busy}
             />
-            {source && (
-              <p className="bridge-hint">
-                Sending from {source.networkName}
-                {balanceRaw != null ? ` · you hold ${fmtAmount(balanceRaw, decimals, symbol)}` : ''}
-              </p>
-            )}
           </div>
 
           <div className="bridge-field">
@@ -856,8 +850,7 @@ export default function BridgeView({ onRecorded } = {}) {
               pinEmptyMessage={destEmptyMessage}
             />
             <p className="bridge-hint">
-              {source ? `${symbol} on ${source.networkName} is pinned as the source — ` : ''}
-              the destination is the same asset on another network.
+              You receive the same asset on the network you choose.{' '}
               <InfoTip label="Why the same asset?" className="earn-info">
                 {BRIDGE_TIPS.sameAsset}
               </InfoTip>

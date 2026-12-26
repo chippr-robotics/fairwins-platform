@@ -170,7 +170,7 @@ describe('TradePanel — provider identity & attribution', () => {
     render(<TradePanel />)
 
     // Venue badge + subtitle name the DEX of the pair's network.
-    expect(screen.getAllByText('ETCswap').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /ETCswap Router/ })).toBeInTheDocument()
     expect(screen.getByText('ETCswap Router ↗')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: /Open ETCswap/ })
     expect(link).toHaveAttribute('href', 'https://v3.etcswap.org')
@@ -275,7 +275,6 @@ describe('TradePanel — multi-network pair selection', () => {
     // Nothing off-network, and never the leg already being sold.
     expect(within(buyList).queryByRole('option', { name: 'USDC on Polygon' })).toBeNull()
     expect(within(buyList).queryByRole('option', { name: 'WETH on Base' })).toBeNull()
-    expect(screen.getByText(/a pair lives on one network/i)).toBeInTheDocument()
   })
 
   it('quotes the pair on its own network, not the wallet’s', async () => {
@@ -497,7 +496,7 @@ describe('TradePanel — acting account (spec 043/062)', () => {
     render(<TradePanel />)
 
     // Exercise the whole ticket — order type, pair, direction, amount.
-    fireEvent.change(screen.getByLabelText(/Order Type/), { target: { value: 'buy' } })
+    fireEvent.change(screen.getByLabelText(/Order type/), { target: { value: 'buy' } })
     fireEvent.click(screen.getByRole('button', { name: 'Switch direction' }))
     fireEvent.change(screen.getByLabelText('You pay'), { target: { value: '1' } })
 
@@ -550,16 +549,16 @@ describe('TradePanel — order & price types', () => {
     render(<TradePanel />)
 
     // Default direction WPOL → USDC reads as Sell.
-    expect(screen.getByLabelText(/Order Type/).value).toBe('sell')
+    expect(screen.getByLabelText(/Order type/).value).toBe('sell')
 
-    fireEvent.change(screen.getByLabelText(/Order Type/), { target: { value: 'buy' } })
+    fireEvent.change(screen.getByLabelText(/Order type/), { target: { value: 'buy' } })
     // Buy pays the stablecoin to receive the wrapped-native asset.
     expect(screen.getByRole('button', { name: 'Token to sell' })).toHaveTextContent('USDC')
     expect(screen.getByRole('button', { name: 'Token to buy' })).toHaveTextContent('WPOL')
 
     // Flipping the pair back flips the order type too.
     fireEvent.click(screen.getByRole('button', { name: 'Switch direction' }))
-    expect(screen.getByLabelText(/Order Type/).value).toBe('sell')
+    expect(screen.getByLabelText(/Order type/).value).toBe('sell')
   })
 
   it('re-seeds Buy/Sell on the pair’s own network, never the wallet’s', () => {
@@ -568,7 +567,7 @@ describe('TradePanel — order & price types', () => {
 
     const sellList = openSelector('Token to sell')
     fireEvent.click(within(sellList).getByRole('option', { name: 'WETH on Base' }))
-    fireEvent.change(screen.getByLabelText(/Order Type/), { target: { value: 'buy' } })
+    fireEvent.change(screen.getByLabelText(/Order type/), { target: { value: 'buy' } })
 
     // Base's own USDC → WETH, and the pair is still a Base pair.
     expect(screen.getByRole('button', { name: 'Token to sell' })).toHaveTextContent('USDC')
@@ -581,12 +580,12 @@ describe('TradePanel — order & price types', () => {
     mockUseDex.mockReturnValue(polygonDex({ swap }))
     render(<TradePanel />)
 
-    fireEvent.change(screen.getByLabelText(/Price Type/), { target: { value: 'limit' } })
-    fireEvent.change(screen.getByLabelText(/Limit Price/), { target: { value: '1.3' } })
+    fireEvent.change(screen.getByLabelText(/Price type/), { target: { value: 'limit' } })
+    fireEvent.change(screen.getByLabelText(/Limit price/), { target: { value: '1.3' } })
     fireEvent.change(screen.getByLabelText('You pay'), { target: { value: '1' } })
 
     // Limit orders are immediate-or-cancel — the term row says so honestly.
-    expect(screen.getByText('Fill at limit or cancel')).toBeInTheDocument()
+    expect(screen.getByText('Fills at your price or better, or cancels.')).toBeInTheDocument()
 
     const execBtn = await screen.findByRole('button', { name: /Place limit order/ })
     fireEvent.click(execBtn)
@@ -637,7 +636,7 @@ describe('TradePanel — session rails (passkey & gasless)', () => {
     )
     render(<TradePanel />)
 
-    expect(screen.getByText(/Gasless · sponsored/)).toBeInTheDocument()
+    expect(screen.getByText('No network fee')).toBeInTheDocument()
     expect(screen.getByText(/One passkey confirmation covers the whole order/)).toBeInTheDocument()
   })
 

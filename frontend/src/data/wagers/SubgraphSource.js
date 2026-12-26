@@ -29,7 +29,7 @@ import { getSubgraphUrl, getCurrentChainId } from '../../config/networks'
 // Read inside the function rather than cached at module-eval time: Vite bakes
 // `import.meta.env` at build time in production, but a cached module-scope
 // constant would stop reflecting `vi.stubEnv` in tests that import this
-// module indirectly (e.g. via drawProposalScan/useSiteStats) without also
+// module indirectly (e.g. via drawProposalScan) without also
 // calling `vi.resetModules()`.
 export function resolveSubgraphUrl(chainId) {
   const perChain = getSubgraphUrl(chainId)

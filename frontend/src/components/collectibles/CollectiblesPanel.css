@@ -20,13 +20,13 @@
 }
 .collectibles-panel-subtitle {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .collectibles-refresh {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   padding: 0.4rem 0.8rem;
@@ -40,9 +40,9 @@
 .collectibles-stale-banner {
   background: var(--warning-bg);
   border: 1px solid var(--warning-border, var(--warning-color));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
 }
@@ -54,7 +54,7 @@
 
 .collectibles-degraded {
   border: 1px dashed var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 1.25rem;
   text-align: center;
 }
@@ -71,7 +71,7 @@
 .collectibles-degraded-actions a {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   padding: 0.45rem 0.9rem;
@@ -90,7 +90,7 @@
   appearance: none;
   background: var(--surface-color, var(--bg-secondary));
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -128,7 +128,7 @@
 }
 .collectible-card-quantity {
   background: rgba(0, 0, 0, 0.65);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   bottom: 6px;
   color: #fff;
   font-size: 0.75rem;
@@ -145,7 +145,7 @@
 }
 .collectible-card-collection {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   overflow: hidden;
   padding: 0 0.6rem 0.6rem;
   text-overflow: ellipsis;
@@ -156,7 +156,7 @@
   align-items: center;
   color: var(--text-secondary);
   display: flex;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   gap: 0.5rem;
 }
 
@@ -164,7 +164,7 @@
   align-self: center;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   padding: 0.5rem 1.25rem;
@@ -187,10 +187,10 @@
   position: absolute;
   top: 6px;
   left: 6px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: #fff;
   background: rgba(15, 118, 110, 0.9);
 }

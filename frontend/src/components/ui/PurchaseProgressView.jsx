@@ -47,7 +47,7 @@ function PurchaseProgressView({
   return (
     <div className="ppm-progress" role="group" aria-label="Purchase progress">
       {/* Live announcement for assistive tech (FR-013) */}
-      <div className="ppm-sr-only" role="status" aria-live="polite">
+      <div className="sr-only" role="status" aria-live="polite">
         {announce(activeStep)}
       </div>
 

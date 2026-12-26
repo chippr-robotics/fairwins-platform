@@ -42,7 +42,7 @@
 }
 .asset-sheet-grabber {
   background: var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   height: 4px;
   margin: 0 auto 0.2rem;
   width: 42px;
@@ -59,7 +59,7 @@
   min-width: 0;
 }
 .asset-sheet-heading h3 {
-  font-size: 1.05rem;
+  font-size: 1rem;
   margin: 0;
 }
 .asset-sheet-position {
@@ -72,7 +72,7 @@
 }
 .asset-sheet-price {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0.15rem 0 0;
 }
 .asset-sheet-price-source {
@@ -82,10 +82,10 @@
   appearance: none;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.3rem 0.7rem;
 }
@@ -99,7 +99,7 @@
 /* Instance selection */
 .asset-sheet-instances {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -107,13 +107,13 @@
 }
 .asset-sheet-instances legend {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 0 0.25rem;
 }
 .asset-sheet-instance {
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
   gap: 0.6rem;
@@ -130,7 +130,7 @@
   min-width: 0;
 }
 .asset-sheet-instance-form {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .asset-sheet-instance-meta {
@@ -145,12 +145,12 @@
   gap: 0.1rem;
 }
 .asset-sheet-instance-balance {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .asset-sheet-instance-usd {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 /* Actions */
@@ -162,11 +162,11 @@
   appearance: none;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   cursor: pointer;
   flex: 1;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.55rem 0;
 }

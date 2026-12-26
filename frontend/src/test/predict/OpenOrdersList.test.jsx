@@ -53,7 +53,7 @@ describe('OpenOrdersList', () => {
   it('a locked session says how to see the orders, and offers nothing that would sign — never a bare heading', () => {
     ordersState.current = make({ status: 'locked', orders: [] })
     render(<OpenOrdersList />)
-    expect(screen.getByRole('status')).toHaveTextContent('Sign in to trading to see your open orders. This list does not ask for a signature itself.')
+    expect(screen.getByRole('status')).toHaveTextContent('Sign in to trading to see your open orders.')
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('listitem')).toBeNull()
   })

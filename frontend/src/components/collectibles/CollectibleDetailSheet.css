@@ -41,7 +41,7 @@
 }
 .collectible-sheet-grabber {
   background: var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   height: 4px;
   margin: 0 auto 0.2rem;
   width: 42px;
@@ -61,13 +61,13 @@
 }
 .collectible-sheet-collection {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0.15rem 0 0;
 }
 .collectible-sheet-close {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   padding: 0.35rem 0.75rem;
@@ -75,7 +75,7 @@
 
 .collectible-sheet-media {
   background: var(--bg-tertiary);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   position: relative;
 }
@@ -95,10 +95,10 @@
 }
 .collectible-sheet-quantity {
   background: rgba(0, 0, 0, 0.65);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   bottom: 8px;
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding: 0.15rem 0.6rem;
   position: absolute;
   right: 8px;
@@ -111,8 +111,7 @@
 }
 .collectible-sheet-market dt {
   color: var(--text-secondary);
-  font-size: 0.8rem;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
 }
 .collectible-sheet-market dd {
   font-weight: 600;
@@ -125,9 +124,9 @@
 .collectible-sheet-stale {
   background: var(--warning-bg);
   border: 1px solid var(--warning-border, var(--warning-color));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.4rem 0.6rem;
 }
@@ -145,16 +144,15 @@
 }
 .collectible-sheet-traits li {
   background: var(--bg-tertiary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding: 0.35rem 0.6rem;
 }
 .collectible-sheet-trait-type {
   color: var(--text-secondary);
-  font-size: 0.7rem;
-  text-transform: uppercase;
+  font-size: 0.75rem;
 }
 .collectible-sheet-trait-value {
   font-weight: 600;
@@ -162,13 +160,13 @@
 
 .collectible-sheet-description {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
 .collectible-sheet-opensea-link {
   background: var(--primary-button);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--primary-button-text);
   display: block;
   font-weight: 600;
@@ -182,7 +180,7 @@
 }
 .collectible-sheet-note {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
   text-align: center;
 }
@@ -202,7 +200,7 @@
 .collectible-sheet-accept,
 .collectible-sheet-cancel-listing {
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   flex: 1;
   min-width: 8rem;
@@ -230,7 +228,7 @@
 }
 .collectible-sheet-confirm {
   background: var(--bg-tertiary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
 }
 .collectible-sheet-confirm p {
@@ -243,14 +241,14 @@
 }
 .collectible-sheet-confirm-actions button {
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   padding: 0.4rem 0.9rem;
 }
 .collectible-sheet-sell-unavailable,
 .collectible-sheet-sell-error,
 .collectible-sheet-sell-done {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .collectible-sheet-sell-unavailable {

@@ -39,7 +39,6 @@ const THEME_CSS = resolve(FRONTEND, 'src/theme.css')
 const RUNTIME_SET = new Set([
   '--dev-banner-height', // DevelopmentWarningBanner.jsx sets it on <html>
   '--infotip-shift', // InfoTip.jsx sets it per-tooltip after measuring
-  '--mobile-header-height', // FairWinsAppNew.css, consumed by HeaderBar.css
   '--mobile-header-compact-height', // same pair
   '--my-account-sticky-top', // MyAccountView.jsx measures and sets it
   '--color-scheme', // a CSS `color-scheme` keyword, not a colour value

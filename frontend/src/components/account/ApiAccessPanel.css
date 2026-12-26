@@ -16,7 +16,7 @@
 .api-access__mcp p,
 .api-access__empty {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
 }
@@ -35,14 +35,14 @@
 .api-access__console h4,
 .api-access__gate h4 {
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0;
 }
 
 .api-access__create label,
 .api-access__scopes legend {
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -92,13 +92,13 @@
 
 .api-access__scope-label {
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .api-access__scope-desc {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -112,7 +112,7 @@
 
 .api-access__warn {
   color: var(--warning-text);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
 }
@@ -125,7 +125,7 @@
   border-radius: var(--radius-md);
   color: var(--text-primary);
   display: block;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
   padding: 0.6rem;
   word-break: break-all;
@@ -152,7 +152,7 @@
 
 .api-access__hint {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   margin: 0;
 }
@@ -190,19 +190,17 @@
 
 .api-access__key-meta {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   margin: 0;
 }
 
 /* Opaque chips: an alpha tint would measure differently over the page and over a raised panel. */
 .api-access__chip {
-  border-radius: var(--radius-full, 999px);
-  font-size: 0.72rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
   padding: 0.15rem 0.5rem;
-  text-transform: uppercase;
 }
 
 .api-access__chip--active {
@@ -230,7 +228,7 @@
 /* --- Notices -------------------------------------------------------------- */
 .api-access__notice {
   border-radius: var(--radius-md);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
   padding: 0.6rem 0.7rem;
@@ -274,7 +272,7 @@
   border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   min-height: 36px;
   padding: 0.45rem 0.85rem;

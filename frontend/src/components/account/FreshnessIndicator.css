@@ -7,7 +7,7 @@
 }
 
 .account-freshness-badge.stale {
-  color: var(--semantic-warning);
+  color: var(--warning-text);
   font-weight: 600;
 }
 
@@ -15,11 +15,11 @@
   border: 1px solid var(--border-color);
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   width: 28px;
   height: 28px;
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1;
 }
 

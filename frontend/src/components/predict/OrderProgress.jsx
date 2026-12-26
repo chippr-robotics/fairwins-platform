@@ -100,7 +100,7 @@ export default function OrderProgress({ orders = [], locked = false, unreadable 
       <h4 id={titleId}>Your orders in progress</h4>
       {locked && (
         <p className="order-progress-note" role="status">
-          Sign in to trading to see where your orders are. This list does not ask for a signature itself.
+          Sign in to trading to see where your orders are.
         </p>
       )}
       {!locked && unreadable && (

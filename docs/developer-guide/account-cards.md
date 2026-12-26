@@ -27,17 +27,17 @@ wallet lives in the account switcher, where switching always lived.
   (`lib/account/profileImage.js`: validate → cover-crop to 128px → re-encode, ≤96KB data URL).
   Nothing is uploaded; `img-src data:` already covers rendering.
 - **Tints and patterns are token ids** (`CARD_TINTS` / `CARD_PATTERNS`), stored as ids and
-  interpreted by CSS only — `theme.css` owns the `--card-tint-*` palette and the `--glass-*`
-  surface tokens, so themes keep control and unknown ids sanitize away.
+  interpreted by CSS only — `theme.css` owns the `--card-tint-*` palette, so themes
+  keep control and unknown ids sanitize away.
 
-## Glass treatment
+## Card surface
 
-Cards use the shared glass tokens (`--glass-bg`, `--glass-border`, `--glass-blur`,
-`--glass-shadow`, per-theme in `theme.css`) with a `@supports` fallback to a more opaque
-translucent surface where `backdrop-filter` is unsupported. The chrome lives once, in
-`AccountCard.css`, written at `.account-card[data-tint]` specificity so App.css's mobile
-tap-target button rule cannot re-pad the card. Host surfaces (the carousel) contribute layout
-only — width, snap, min-height.
+Cards are flat: an opaque surface with a neutral border. The chosen tint is a
+flat wash over the whole card, with the pattern beneath it; the edge is never coloured by a tint. The chrome lives once, in `AccountCard.css`, written at
+`.account-card[data-tint]` specificity so App.css's mobile tap-target button rule cannot re-pad
+the card. Host surfaces (the carousel) contribute layout only — width, snap, min-height. When
+every card fits on screen the carousel renders no arrows or dots, and each card carries its own
+"⋯".
 
 ## Verification
 

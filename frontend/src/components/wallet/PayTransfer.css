@@ -8,41 +8,15 @@
 
 .pt-intro {
   color: var(--color-text-secondary, var(--text-secondary));
-  font-size: 0.95rem;
-  margin: 0 0 0.25rem;
-}
-
-/* Tabs */
-.pt-tabs {
-  display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--color-border, var(--border-color));
-}
-.pt-tab {
-  appearance: none;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--color-text-secondary, var(--text-secondary));
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 600;
-  padding: 0.6rem 1rem;
-}
-.pt-tab.active {
-  color: var(--color-primary, var(--brand-primary));
-  border-bottom-color: var(--color-primary, var(--brand-primary));
-}
-.pt-tab:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  font-size: 0.9375rem;
+  margin: 0 0 1rem;
 }
 
 /* Form */
 .pt-form {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1rem;
 }
 .pt-field {
   display: flex;
@@ -50,43 +24,13 @@
   gap: 0.4rem;
 }
 .pt-label {
-  color: var(--color-primary, var(--brand-primary));
+  color: var(--text-primary);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 .pt-hint {
   color: var(--color-text-tertiary, var(--text-muted));
-  font-size: 0.8rem;
-}
-
-/* Asset toggle */
-.pt-assets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-}
-.pt-asset {
-  border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 12px;
-  background: var(--color-surface, var(--surface-color));
-  padding: 0.75rem 0.9rem;
-  cursor: pointer;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-.pt-asset.active {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 1px var(--color-primary) inset;
-}
-.pt-asset-sym {
-  font-weight: 700;
-  color: var(--color-text, var(--text-primary));
-}
-.pt-asset-bal {
-  font-size: 0.8rem;
-  color: var(--color-text-secondary, var(--text-secondary));
+  font-size: 0.8125rem;
 }
 
 /* To — address entry row (AddressInput + address book + QR scan) */
@@ -109,7 +53,7 @@
   height: 44px;
   background: var(--color-surface, var(--surface-color));
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--color-text-secondary, var(--text-secondary));
   cursor: pointer;
 }
@@ -133,7 +77,7 @@
   align-items: center;
   gap: 0.5rem;
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.1rem 0.75rem;
   background: var(--color-surface, var(--surface-color));
 }
@@ -157,7 +101,7 @@
   appearance: none;
   border: 1px solid var(--color-border);
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--color-primary);
   cursor: pointer;
   font-size: 0.75rem;
@@ -172,7 +116,7 @@
   gap: 0.5rem;
   font-family: var(--font-mono);
   color: var(--color-text-secondary, var(--text-secondary));
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .pt-from-label {
   display: inline-flex;
@@ -183,12 +127,10 @@
   font-weight: 600;
 }
 .pt-from-tag {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   padding: 0.1rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
   color: var(--brand-secondary);
 }
@@ -213,7 +155,7 @@
   justify-content: space-between;
   gap: 0.6rem;
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-surface, var(--surface-color));
   color: var(--color-text, var(--text-primary));
   padding: 0.75rem 0.9rem;
@@ -232,20 +174,6 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
-.pt-select-current {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
-.pt-select-sym {
-  font-weight: 700;
-  color: var(--color-text, var(--text-primary));
-}
-.pt-select-sub {
-  font-size: 0.8rem;
-  color: var(--color-text-secondary, var(--text-secondary));
-}
 .pt-select-chevron {
   color: var(--color-text-secondary, var(--text-secondary));
   flex: none;
@@ -263,7 +191,7 @@
   background: var(--color-surface, var(--surface-color, var(--bg-secondary)));
   color: var(--color-text, var(--text-primary));
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg, 0 10px 15px rgba(0, 0, 0, 0.1));
 }
 .pt-select-option {
@@ -274,7 +202,7 @@
   flex-wrap: wrap;
   background: none;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   text-align: left;
   cursor: pointer;
   padding: 0.55rem 0.6rem;
@@ -289,30 +217,8 @@
 .pt-select-option.active {
   box-shadow: 0 0 0 1px var(--color-primary, var(--brand-primary)) inset;
 }
-.pt-select-option-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-left: auto;
-}
-.pt-select-network {
-  font-size: 0.75rem;
-  color: var(--color-text-secondary, var(--text-secondary));
-  background: var(--color-surface-secondary, var(--bg-primary));
-  border-radius: 999px;
-  padding: 0.1rem 0.5rem;
-}
-.pt-select-gasless {
-  color: var(--color-success, var(--semantic-win));
-  font-size: 0.85rem;
-}
-.pt-select-bal {
-  flex-basis: 100%;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary, var(--text-secondary));
-}
 .pt-from-trigger .pt-from-current {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 .pt-from-option {
   flex-wrap: nowrap;
@@ -323,7 +229,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.2rem 0.6rem;
@@ -355,9 +261,9 @@
 
 /* Notices */
 .pt-notice {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.7rem 0.9rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .pt-notice-error {
   background: color-mix(in srgb, var(--color-error, var(--danger-color)) 12%, transparent);
@@ -380,11 +286,12 @@
 .pt-btn {
   appearance: none;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 1rem;
-  font-weight: 700;
-  padding: 0.85rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.6rem 1.25rem;
   flex: 1;
 }
 .pt-btn-primary {
@@ -404,7 +311,7 @@
 /* Preview summary */
 .pt-preview {
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -415,7 +322,7 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .pt-preview-row .k {
   color: var(--color-text-secondary, var(--text-secondary));
@@ -427,7 +334,7 @@
   word-break: break-all;
 }
 .pt-preview-amount {
-  font-size: 1.6rem;
+  font-size: 1.75rem;
   font-weight: 800;
   color: var(--color-primary);
 }
@@ -444,10 +351,10 @@
   min-height: 44px;
   padding: 0.6rem 0.5rem;
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-surface, var(--surface-color));
   color: var(--color-text, var(--text-primary));
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -472,20 +379,16 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 10px;
-  background: var(--color-surface-secondary, var(--surface-color, var(--bg-secondary)));
   min-width: 0;
 }
 .pt-wrap-balance-sym {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-secondary, var(--text-secondary));
 }
 .pt-wrap-balance-val {
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--color-text, var(--text-primary));
   overflow-wrap: anywhere;
 }

@@ -140,7 +140,7 @@ export default function AddressBookPanel({ address }) {
     <div className="ab-panel">
       <div className="ab-panel-head">
         <div className="ab-panel-head-titles">
-          <h3>Address Book</h3>
+          <h3 className="section-title">Address Book</h3>
           <ScreeningInfoButton />
         </div>
         <div className="ab-panel-head-actions">
@@ -159,7 +159,7 @@ export default function AddressBookPanel({ address }) {
       </div>
 
       <div className="ab-search">
-        <label htmlFor="ab-search" className="ab-sr-only">
+        <label htmlFor="ab-search" className="sr-only">
           Search
         </label>
         <div className="ab-search-row">
@@ -200,7 +200,7 @@ export default function AddressBookPanel({ address }) {
 
       {contacts.length === 0 ? (
         <div className="ab-empty" role="note">
-          <p>No saved contacts yet. Add a contact to find friends faster when you wager.</p>
+          <p>No saved contacts yet.</p>
         </div>
       ) : filteredContacts.length === 0 ? (
         <div className="ab-empty" role="note">

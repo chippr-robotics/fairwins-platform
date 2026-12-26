@@ -9,8 +9,8 @@ const portfolio = (over = {}) => ({
     { network: 'Mordor Testnet', balance: 5000, usd: 11455.68, asset: { id: 'metc' } },
   ],
   categories: [
-    { category: { id: 'network-assets', label: 'Network Assets' }, aggregates: [{ balance: 5000 }], subtotalUsd: 11455.68 },
-    { category: { id: 'payment-stablecoins', label: 'Payment Stablecoins' }, aggregates: [{ balance: 100 }], subtotalUsd: 100 },
+    { category: { id: 'network-assets', label: 'Network Assets' }, aggregates: [{ balance: 5000, usd: 11455.68 }], subtotalUsd: 11455.68 },
+    { category: { id: 'payment-stablecoins', label: 'Payment Stablecoins' }, aggregates: [{ balance: 100, usd: 100 }], subtotalUsd: 100 },
   ],
   totalUsd: 11555.68,
   failedAssets: [],
@@ -20,7 +20,7 @@ const portfolio = (over = {}) => ({
 describe('EstateBreakdown (account estate overview)', () => {
   it('shows the estate total and per-network / per-asset-class subtotals', () => {
     render(<EstateBreakdown portfolio={portfolio()} />)
-    expect(screen.getByText(/across your estate/i)).toBeInTheDocument()
+    expect(screen.getByText(/Breakdown/i)).toBeInTheDocument()
     // formatUsd is the app-wide compact form: $11,555.68 → "$11.6K".
     expect(screen.getByText('$11.6K')).toBeInTheDocument()
     const byNetwork = screen.getByRole('list', { name: /estate value by network/i })

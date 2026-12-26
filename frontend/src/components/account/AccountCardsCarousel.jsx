@@ -60,6 +60,10 @@ function AccountCardsCarousel({ activeTotalUsd = null }) {
   // cannot place it, because the first/last cards clamp against the track edge instead of
   // centering. Recomputed with the scroll index and on resize.
   const [menuPos, setMenuPos] = useState(null)
+  // Set when every card is on screen at once, as on most desktops: the "⋯" corner of each card.
+  // There is nothing to scroll then, so no arrows or dots, and no single "centered" card to edit —
+  // every card carries its own "⋯". Null while the track scrolls.
+  const [fixedMenus, setFixedMenus] = useState(null)
 
   // The card whose center is nearest the viewport center — drives the dots and
   // the arrows' disabled states. Recomputed on scroll (rAF-throttled).
@@ -84,11 +88,13 @@ function AccountCardsCarousel({ activeTotalUsd = null }) {
     const host = track.parentElement
     if (card && host) {
       const hostRect = host.getBoundingClientRect()
-      const cardRect = card.getBoundingClientRect()
-      setMenuPos({
-        left: cardRect.right - hostRect.left - 38,
-        top: cardRect.bottom - hostRect.top - 38,
-      })
+      const corner = (el) => {
+        const rect = el.getBoundingClientRect()
+        return { left: rect.right - hostRect.left - 38, top: rect.bottom - hostRect.top - 38 }
+      }
+      setMenuPos(corner(card))
+      const fits = track.clientWidth > 0 && track.scrollWidth <= track.clientWidth + 1
+      setFixedMenus(fits ? Array.from(track.children, corner) : null)
     }
   }, [])
 
@@ -131,8 +137,13 @@ function AccountCardsCarousel({ activeTotalUsd = null }) {
     if (acc.id !== currentId) choose(acc)
   }
 
-  const showControls = accounts.length > 1
+  const showControls = accounts.length > 1 && !fixedMenus
   const centeredAccount = accounts[Math.min(scrollIndex, accounts.length - 1)] || null
+  const menus = fixedMenus
+    ? accounts.map((account, i) => ({ account, pos: fixedMenus[i] })).filter((m) => m.pos)
+    : centeredAccount
+      ? [{ account: centeredAccount, pos: menuPos }]
+      : []
 
   return (
     <section className="account-cards" aria-label="Your accounts">
@@ -171,21 +182,21 @@ function AccountCardsCarousel({ activeTotalUsd = null }) {
           })}
         </div>
 
-        {/* Spec 086 — "⋯" rendered ON the centered card's corner. DOM-wise it lives outside the
-            listbox (an option may contain no interactive children), positioned over the snap
-            target with the same min() math the card's own width uses. */}
-        {centeredAccount && (
+        {/* Spec 086 — "⋯" rendered ON a card's corner. DOM-wise it lives outside the listbox (an
+            option may contain no interactive children), placed at the measured corner. */}
+        {menus.map(({ account, pos }) => (
           <button
+            key={account.id}
             type="button"
             className="account-card-menu"
-            style={menuPos ? { left: menuPos.left, top: menuPos.top } : undefined}
-            onClick={() => setCustomizeTarget(centeredAccount)}
-            aria-label={`Customize ${centeredAccount.label || shortAccountAddr(centeredAccount.address)} card`}
+            style={pos ? { left: pos.left, top: pos.top } : undefined}
+            onClick={() => setCustomizeTarget(account)}
+            aria-label={`Customize ${account.label || shortAccountAddr(account.address)} card`}
             data-testid="account-customize-open"
           >
             ⋯
           </button>
-        )}
+        ))}
 
         {/* Release 1.14.0 — the "+" add-account control. Like the "⋯" it lives OUTSIDE the
             listbox (an option may contain no interactive children, and the control is about the

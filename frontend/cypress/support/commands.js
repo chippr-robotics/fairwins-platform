@@ -385,7 +385,7 @@ Cypress.Commands.add('assertActiveAccount', (address) => {
   const short = `${address.slice(0, 6)}`
   /*
    * SCROLL TO THE TOP FIRST. The account button lives in a POSITION:FIXED header
-   * (HeaderBar.css:2). Callers routinely arrive here having scrolled — cy.registerEncryptionKeyViaUI
+   * (Header.css). Callers routinely arrive here having scrolled — cy.registerEncryptionKeyViaUI
    * scrollIntoView()s a control far down the Recovery accordion — and Cypress then refuses the
    * click with "not visible because its ancestor has `position: fixed` CSS property and it is
    * overflowed by other elements". That is what failed 02-membership's `before all` hook, taking

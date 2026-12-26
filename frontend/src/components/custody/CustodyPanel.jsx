@@ -147,7 +147,7 @@ export default function CustodyPanel({ openSection = null }) {
 
   return (
     <div className="custody-panel">
-      <h2 className="custody-heading">Protect</h2>
+      <h2 className="section-title">Protect</h2>
 
       {/* Spec 085 — the three areas are collapsible sections in the shared accordion (one open at
           a time, the same pattern as the Recovery and Settings tabs), so the tab reads as three

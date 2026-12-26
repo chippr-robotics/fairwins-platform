@@ -941,7 +941,7 @@ function MyMarketsModal({
         const data = registryCall('claimPayout', [wagerId])
         const res = await submitAsActive({ to: registryAddr, value: 0n, data })
         markWagerRead?.(id)
-        fireToast(res?.txHash ? 'Winnings claimed 🎉' : 'Claim submitted — confirming…')
+        fireToast(res?.txHash ? 'Winnings claimed' : 'Claim submitted — confirming…')
         await refreshFriendMarkets?.()
         return
       }
@@ -952,7 +952,7 @@ function MyMarketsModal({
       // Pull fresh on-chain data so the claimed wager flips to paid (which
       // hides the Claim affordances) and clear its unread activity.
       markWagerRead?.(id)
-      fireToast(result?.txHash ? 'Winnings claimed 🎉' : 'Claim submitted — confirming…')
+      fireToast(result?.txHash ? 'Winnings claimed' : 'Claim submitted — confirming…')
       await refreshFriendMarkets?.()
     } catch (err) {
       const reason = err?.reason || err?.shortMessage || err?.data?.message || err?.message || ''

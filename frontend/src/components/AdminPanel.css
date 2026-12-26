@@ -27,12 +27,6 @@
   margin: 0 auto;
 }
 
-.unauthorized-icon {
-  color: var(--text-secondary);
-  margin-bottom: 1.5rem;
-  opacity: 0.6;
-}
-
 .admin-unauthorized h2 {
   margin: 0 0 1rem;
   font-size: 1.75rem;
@@ -88,8 +82,6 @@
   padding: 0.25rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
   background: var(--primary-button);
   color: var(--primary-button-text);
   border-radius: var(--radius-full);
@@ -106,52 +98,16 @@
   align-items: center;
 }
 
-.status-indicator {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-full);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.status-indicator.active {
-  background: rgba(var(--success-color-rgb), 0.1);
-  color: var(--success-color);
-}
-
-.status-indicator.paused {
-  background: rgba(var(--danger-color-rgb), 0.1);
-  color: var(--danger-color);
-}
-
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: currentColor;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
 }
 
 /* ===================================
    Navigation Tabs
    =================================== */
-
-.admin-panel-tabs {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0 2rem;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
 
 .admin-panel-tab {
   display: flex;
@@ -177,17 +133,6 @@
 .admin-panel-tab.active {
   color: var(--brand-primary);
   border-bottom-color: var(--brand-primary);
-}
-
-.tab-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.8;
-}
-
-.admin-panel-tab.active .tab-icon {
-  opacity: 1;
 }
 
 /* ===================================
@@ -237,10 +182,6 @@
   border-color: var(--text-muted);
 }
 
-.admin-card.warning-card {
-  border-color: var(--warning-color);
-}
-
 .admin-card.full-width {
   grid-column: 1 / -1;
 }
@@ -273,21 +214,7 @@
   padding: 0.75rem 1rem;
   background: rgba(var(--warning-color-rgb), 0.1);
   border-radius: var(--radius-md);
-  color: var(--warning-color);
-}
-
-.warning-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  background: var(--warning-color);
-  color: white;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-  flex-shrink: 0;
+  color: var(--warning-text);
 }
 
 /* ===================================
@@ -454,36 +381,6 @@
    Emergency Section
    =================================== */
 
-.emergency-section {
-  max-width: 700px;
-}
-
-.emergency-info {
-  margin-bottom: 2rem;
-}
-
-.info-text {
-  margin: 0 0 1rem;
-  font-size: 0.9375rem;
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-.current-state {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md);
-}
-
-.state-label {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
 .state-badge {
   padding: 0.375rem 0.875rem;
   font-size: 0.75rem;
@@ -508,149 +405,9 @@
   gap: 1rem;
 }
 
-.action-block {
-  padding: 1.5rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md);
-}
-
-.action-block h4 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.action-description {
-  margin: 0 0 1.25rem;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.emergency-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.emergency-btn.pause {
-  background: var(--danger-color);
-  color: white;
-}
-
-.emergency-btn.pause:hover:not(:disabled) {
-  background: var(--danger-text);
-}
-
-.emergency-btn.unpause {
-  background: var(--success-color);
-  color: white;
-}
-
-.emergency-btn.unpause:hover:not(:disabled) {
-  background: var(--success-color);
-}
-
-.emergency-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.permission-notice {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1rem;
-  background: rgba(var(--warning-color-rgb), 0.1);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  color: var(--warning-color);
-}
-
-.notice-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  background: var(--warning-color);
-  color: white;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
 /* ===================================
    Forms
    =================================== */
-
-.tiers-grid,
-.roles-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-  gap: 1.5rem;
-}
-
-.tier-form,
-.role-form,
-.withdraw-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.form-group label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.admin-input,
-.admin-select {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  font-size: 0.9375rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  outline: none;
-  transition: all var(--transition-fast);
-}
-
-.admin-input:focus,
-.admin-select:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.15);
-}
-
-.admin-input::placeholder {
-  color: var(--text-muted);
-}
-
-.checkbox-group {
-  flex-direction: row;
-}
 
 .checkbox-label {
   display: flex;
@@ -669,33 +426,6 @@
 .checkbox-text {
   font-size: 0.875rem;
   color: var(--text-secondary);
-}
-
-.input-with-action {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.input-with-action .admin-input {
-  flex: 1;
-}
-
-.max-btn {
-  padding: 0 1rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.max-btn:hover {
-  color: var(--brand-primary);
-  border-color: var(--brand-primary);
 }
 
 /* ===================================
@@ -722,7 +452,6 @@
 
 .admin-btn.primary:hover:not(:disabled) {
   background: var(--primary-button-hover);
-  transform: translateY(-1px);
 }
 
 .admin-btn:disabled {
@@ -732,251 +461,8 @@
 }
 
 /* ===================================
-   Tier Info
-   =================================== */
-
-.tier-info-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.tier-info-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.875rem 1rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md);
-  border-left: 3px solid;
-}
-
-.tier-info-item.bronze { border-left-color: var(--tier-bronze); }
-.tier-info-item.silver { border-left-color: var(--tier-silver); }
-.tier-info-item.gold { border-left-color: var(--tier-gold); }
-.tier-info-item.platinum { border-left-color: var(--tier-silver); }
-
-.tier-name {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.tier-desc {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-/* ===================================
-   Role Hierarchy
-   =================================== */
-
-.role-hierarchy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.hierarchy-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  padding: 0.75rem 1rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md);
-  border-left: 3px solid var(--text-muted);
-}
-
-.hierarchy-item.level-0 { border-left-color: var(--danger-color); margin-left: 0; }
-.hierarchy-item.level-1 { border-left-color: var(--warning-color); margin-left: 1rem; }
-.hierarchy-item.level-2 { border-left-color: var(--info-color); margin-left: 2rem; }
-.hierarchy-item.level-3 { border-left-color: var(--success-color); margin-left: 3rem; }
-
-.hierarchy-name {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.hierarchy-desc {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-/* ===================================
-   Treasury Section
-   =================================== */
-
-.treasury-section {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-  max-width: 1000px;
-}
-
-.balance-display {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.balance-value {
-  font-size: 2.5rem;
-  font-weight: 700;
-  color: var(--brand-primary);
-}
-
-.balance-unit {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.balance-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.balance-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.balance-item .balance-display {
-  margin-bottom: 0;
-}
-
-.balance-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-/* Spending Limits Grid */
-.spending-limits-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.limit-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-}
-
-.limit-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.limit-value {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.security-info {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-color);
-}
-
-.security-info p {
-  margin: 0.5rem 0;
-}
-
-/* Status badges */
-.status-badge {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-badge.active {
-  background: rgba(var(--success-color-rgb), 0.1);
-  color: var(--success-color);
-}
-
-.status-badge.paused {
-  background: rgba(var(--danger-color-rgb), 0.1);
-  color: var(--danger-color);
-}
-
-/* ===================================
    Confirmation Dialog
    =================================== */
-
-.confirm-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-  animation: fadeIn 0.15s ease;
-}
-
-.confirm-dialog {
-  background: var(--bg-secondary);
-  border-radius: var(--radius-lg);
-  padding: 2rem;
-  max-width: 480px;
-  width: 100%;
-  box-shadow: var(--shadow-lg);
-}
-
-.confirm-dialog h3 {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.confirm-dialog p {
-  margin: 0 0 1rem;
-  font-size: 0.9375rem;
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-.confirm-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1rem;
-  margin-bottom: 1.5rem;
-  background: rgba(var(--warning-color-rgb), 0.1);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  color: var(--warning-color);
-  line-height: 1.5;
-}
-
-.confirm-actions {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: flex-end;
-}
 
 .confirm-btn {
   padding: 0.75rem 1.5rem;
@@ -1025,12 +511,6 @@
    Responsive Design
    =================================== */
 
-@media (max-width: 1024px) {
-  .treasury-section {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 768px) {
   .admin-panel-header {
     flex-direction: column;
@@ -1042,10 +522,6 @@
     align-self: flex-start;
   }
 
-  .admin-panel-tabs {
-    padding: 0 1rem;
-  }
-
   .admin-panel-tab {
     padding: 0.875rem 1rem;
     font-size: 0.875rem;
@@ -1055,85 +531,16 @@
     padding: 1rem;
   }
 
-  .overview-grid,
-  .tiers-grid,
-  .roles-grid {
+  .overview-grid {
     grid-template-columns: 1fr;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
-  }
-
-  .confirm-actions {
-    flex-direction: column;
   }
 
   .confirm-btn {
     width: 100%;
   }
-
-  .hierarchy-item.level-1,
-  .hierarchy-item.level-2,
-  .hierarchy-item.level-3 {
-    margin-left: 0;
-    padding-left: 1rem;
-  }
 }
 
 /* ENS Address Input Styles */
-.address-input-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.address-input-wrapper .admin-input {
-  padding-right: 2.5rem;
-}
-
-.admin-input.input-error {
-  border-color: var(--color-error);
-}
-
-.admin-input.input-error:focus {
-  border-color: var(--color-error);
-  box-shadow: 0 0 0 3px rgba(245, 101, 101, 0.15);
-}
-
-.admin-input.input-success {
-  border-color: var(--color-success, var(--success-color));
-}
-
-.admin-input.input-success:focus {
-  border-color: var(--color-success, var(--success-color));
-  box-shadow: 0 0 0 3px rgba(var(--success-color-rgb), 0.15);
-}
-
-.address-status {
-  position: absolute;
-  right: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.address-status.success {
-  color: var(--color-success, var(--success-color));
-}
-
-.address-status.resolving {
-  color: var(--color-primary, var(--info-color));
-}
-
-.spinner-small {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(var(--info-color-rgb), 0.2);
-  border-top-color: var(--color-primary, var(--info-color));
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
 
 @keyframes spin {
   to {
@@ -1141,34 +548,7 @@
   }
 }
 
-.resolved-address-hint {
-  margin-top: 0.375rem;
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
-}
-
-.resolved-address-hint code {
-  background: rgba(var(--success-color-rgb), 0.1);
-  color: var(--color-success, var(--success-color));
-  padding: 0.125rem 0.375rem;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-
-.input-error-message {
-  margin-top: 0.375rem;
-  font-size: 0.75rem;
-  color: var(--color-error);
-}
-
 /* Reduced Motion Support */
-@media (prefers-reduced-motion: reduce) {
-  .spinner-small {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
 
 @media (max-width: 480px) {
   .admin-panel-title-section {
@@ -1176,300 +556,11 @@
     align-items: flex-start;
     gap: 0.5rem;
   }
-
-  .balance-value {
-    font-size: 2rem;
-  }
 }
 
 /* ===================================
    Perpetuals Admin Styles
    =================================== */
-
-/* Markets Table */
-.perp-markets-table {
-  overflow-x: auto;
-  margin-top: 1rem;
-}
-
-.perp-markets-table table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 700px;
-}
-
-.perp-markets-table th,
-.perp-markets-table td {
-  padding: 0.75rem 1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.perp-markets-table th {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-  background: var(--bg-primary);
-}
-
-.perp-markets-table tbody tr:hover {
-  background: var(--bg-primary);
-}
-
-.market-name-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.market-name {
-  font-weight: 500;
-}
-
-/* Market Status Badges */
-.market-status {
-  display: inline-flex;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm, 4px);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.market-status.active {
-  background: rgba(var(--success-color-rgb), 0.1);
-  color: var(--success-color);
-}
-
-.market-status.paused {
-  background: rgba(var(--warning-color-rgb), 0.1);
-  color: var(--warning-color);
-}
-
-.market-status.settled {
-  background: rgba(107, 114, 128, 0.1);
-  color: var(--text-muted);
-}
-
-/* Category Badges */
-.market-category {
-  display: inline-flex;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm, 4px);
-  font-size: 0.75rem;
-  font-weight: 500;
-  background: var(--bg-primary);
-  color: var(--text-secondary);
-}
-
-.market-category.crypto { background: rgba(99, 102, 241, 0.1); color: var(--chart-series-d); }
-.market-category.prediction { background: rgba(168, 85, 247, 0.1); color: var(--chart-series-d); }
-.market-category.commodity { background: rgba(var(--warning-color-rgb), 0.1); color: var(--warning-color); }
-.market-category.index { background: rgba(var(--success-color-rgb), 0.1); color: var(--success-color); }
-.market-category.custom { background: rgba(107, 114, 128, 0.1); color: var(--text-secondary); }
-
-/* Funding Rate Colors */
-.funding-positive { color: var(--success-color); }
-.funding-negative { color: var(--danger-color); }
-
-/* Health Indicator */
-.health-indicator {
-  display: inline-flex;
-  align-items: center;
-}
-
-.health-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.health-dot.healthy { background: var(--success-color); }
-.health-dot.warning { background: var(--warning-color); }
-.health-dot.critical { background: var(--danger-color); }
-.health-dot.unknown { background: var(--text-muted); }
-
-/* Metrics Grid */
-.perp-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.metric-card {
-  padding: 1rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--border-color);
-}
-
-.metric-card .metric-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.metric-card .metric-value {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-top: 0.25rem;
-}
-
-/* Config Grid */
-.perp-config-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.5rem;
-}
-
-.config-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.config-label {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.config-value {
-  color: var(--text-primary);
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-
-/* Market Creation Form */
-.perp-market-creation-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-top: 1rem;
-}
-
-.perp-market-creation-form .form-section {
-  padding: 1.25rem;
-  background: var(--bg-primary);
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--border-color);
-}
-
-.perp-market-creation-form .form-section h4 {
-  margin: 0 0 1rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.perp-market-creation-form .form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-}
-
-.perp-market-creation-form .form-hint {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 0.25rem;
-}
-
-/* Market Details Modal */
-.perp-market-details-modal {
-  background: var(--bg-secondary);
-  border-radius: var(--radius-lg, 12px);
-  max-width: 700px;
-  width: 90%;
-  max-height: 80vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.perp-market-details-modal .modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.perp-market-details-modal .modal-header h3 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.perp-market-details-modal .close-btn {
-  background: none;
-  border: none;
-  padding: 0.5rem;
-  cursor: pointer;
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm, 4px);
-  transition: background 0.15s ease;
-}
-
-.perp-market-details-modal .close-btn:hover {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-.perp-market-details-modal .modal-content {
-  padding: 1.5rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.perp-market-details-modal .detail-section {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.perp-market-details-modal .detail-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.perp-market-details-modal .detail-section h4 {
-  margin: 0 0 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.perp-market-details-modal .detail-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
-}
-
-.perp-market-details-modal .detail-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.25rem 0;
-}
-
-.perp-market-details-modal .detail-label {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.perp-market-details-modal .detail-value {
-  color: var(--text-primary);
-  font-weight: 500;
-  font-size: 0.875rem;
-}
 
 /* No `.modal-backdrop` rule belongs here. That class is owned by the global
    ModalSystem (`components/ui/ModalSystem.css`), which is the ONLY thing that
@@ -1499,7 +590,7 @@
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
   background: var(--bg-tertiary);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.875rem;
 }
 
@@ -1517,7 +608,7 @@
 
 .admin-form-section h4 {
   margin: 0 0 0.25rem;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -1562,7 +653,7 @@
 .admin-form-row textarea {
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-size: 0.875rem;
@@ -1578,7 +669,7 @@
 .admin-btn {
   padding: 0.55rem 1rem;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -1656,8 +747,6 @@
 
 .admin-table th {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--text-secondary);
 }
 

@@ -13,15 +13,13 @@
 .account-breakdown-group {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
 }
 
 .account-breakdown-title {
   margin: 0 0 8px;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -38,7 +36,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
 }
 

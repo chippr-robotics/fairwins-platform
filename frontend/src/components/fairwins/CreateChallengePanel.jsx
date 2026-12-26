@@ -454,7 +454,7 @@ function CreateChallengePanel({
           <label htmlFor="oc-desc" className="sr-only">What&apos;s the wager?</label>
           <input
             id="oc-desc" type="text" maxLength={200} className="fm-pay-memo-input" required
-            placeholder="Add a note — e.g. I'm betting NO that it rains in Denver tomorrow"
+            placeholder="What are you wagering on?"
             value={description} onChange={(e) => setDescription(e.target.value)} disabled={busy}
           />
         </div>
@@ -485,7 +485,7 @@ function CreateChallengePanel({
           </button>
         ) : (
           <button type="submit" className="fm-btn-primary" disabled={!canCreate}>
-            {busy ? 'Opening…' : 'Lock in!'}
+            {busy ? 'Creating…' : 'Create wager'}
           </button>
         )}
       </div>

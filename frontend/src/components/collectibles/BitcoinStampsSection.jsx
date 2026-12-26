@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useBitcoinStamps } from '../../hooks/useBitcoinStamps'
 import './CollectiblesPanel.css'
+import NavIcon from '../nav/NavIcon'
 
 function StampCard({ stamp }) {
   const [imageFailed, setImageFailed] = useState(false)
@@ -12,7 +13,7 @@ function StampCard({ stamp }) {
             <img src={stamp.imageUrl} alt="" loading="lazy" onError={() => setImageFailed(true)} />
           ) : (
             <span className="collectible-card-placeholder" aria-hidden="true">
-              🖼
+              <NavIcon name="image" size={28} />
             </span>
           )}
           <span className="bitcoin-stamp-protected-badge">Protected</span>

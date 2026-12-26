@@ -1,6 +1,6 @@
 /* AccountCardsCarousel — the swipeable account cards atop the My Account view.
    Theme-aware (post-launch feedback on spec 074): cards render on the theme's
-   surface tokens with a per-kind accent edge, so they read correctly in light
+   surface tokens, so they read correctly in light
    AND dark mode. Light-mode literals as fallbacks (repo convention). */
 
 .account-cards {
@@ -51,11 +51,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.05rem;
+  font-size: 1rem;
   line-height: 1;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
-  background: var(--glass-bg);
+  background: var(--surface-color);
   color: var(--text-secondary);
   z-index: 2;
 }
@@ -80,11 +80,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   line-height: 1;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
-  background: var(--glass-bg);
+  background: var(--surface-color);
   color: var(--text-secondary);
   cursor: pointer;
   z-index: 2;
@@ -106,10 +106,10 @@
   height: 32px;
   padding: 0;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   background: var(--bg-secondary);
   color: var(--text-primary);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   line-height: 1;
   cursor: pointer;
   box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.1));

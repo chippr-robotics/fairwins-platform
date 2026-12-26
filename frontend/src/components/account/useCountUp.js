@@ -7,8 +7,8 @@ function canAnimate() {
 }
 
 /**
- * Animate a number from its previous value to `value` with an ease-out cubic,
- * mirroring the landing-page LiveStats pattern. Falls back to the final value
+ * Animate a number from its previous value to `value` with an ease-out cubic.
+ * Falls back to the final value
  * immediately when animation isn't supported or the user prefers reduced
  * motion (spec 020 FR-011/FR-018).
  *

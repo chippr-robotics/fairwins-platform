@@ -39,7 +39,7 @@ function PortfolioPreferencesPanel() {
 
   // Collapsed summary states BOTH switches — a member checking "why is my test
   // token missing?" gets the answer without opening anything.
-  const summary = `Testnet tokens ${testnetsOn ? 'shown' : 'hidden'} · Zero balances ${
+  const summary = `Testnet tokens ${testnetsOn ? 'shown' : 'hidden'}, zero balances ${
     zerosOn ? 'shown' : 'hidden'
   }`
 

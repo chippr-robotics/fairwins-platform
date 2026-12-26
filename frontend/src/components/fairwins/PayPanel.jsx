@@ -573,7 +573,7 @@ function PayPanel({ onSuccess }) {
           type="text"
           maxLength={NOTE_MAX_LENGTH}
           className="fm-pay-memo-input"
-          placeholder="Add a note — e.g. lunch, rent, thanks!"
+          placeholder="Add a note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           disabled={busy}

@@ -5,7 +5,7 @@
 .role-card-compact {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   margin-bottom: 8px;
   cursor: pointer;
@@ -28,27 +28,25 @@
 }
 
 .role-tier-badge {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: #000;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   white-space: nowrap;
 }
 
 .role-card-compact .role-name {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-primary);
   flex: 1;
 }
 
 .role-status {
-  font-size: 11px;
+  font-size: 0.75rem;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 
@@ -59,12 +57,12 @@
 
 .role-status.at-limit {
   background: rgba(var(--warning-color-rgb), 0.15);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .role-status.expiring-soon {
   background: rgba(var(--warning-color-rgb), 0.1);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .expand-icon {
@@ -89,7 +87,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   margin-bottom: 6px;
 }
 
@@ -107,7 +105,7 @@
 }
 
 .detail-value.at-limit {
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 /* Action buttons in compact view */
@@ -120,10 +118,10 @@
 .role-action-btn {
   flex: 1;
   padding: 6px 12px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.2s ease;
   color: #fff;
@@ -135,7 +133,6 @@
 
 .role-action-btn.upgrade:hover {
   opacity: 0.9;
-  transform: translateY(-1px);
 }
 
 .role-action-btn.extend {
@@ -144,14 +141,13 @@
 
 .role-action-btn.extend:hover {
   opacity: 0.9;
-  transform: translateY(-1px);
 }
 
 /* Full card view */
 .role-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 16px;
   margin-bottom: 12px;
 }
@@ -169,7 +165,7 @@
 }
 
 .role-card .role-tier-badge {
-  font-size: 11px;
+  font-size: 0.75rem;
   padding: 4px 8px;
 }
 
@@ -178,14 +174,14 @@
 }
 
 .role-card .role-name {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 4px 0;
 }
 
 .role-description {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -204,14 +200,12 @@
 }
 
 .stat-label {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .stat-value {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -221,20 +215,20 @@
 }
 
 .stat-value.warning {
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .stat-value.at-limit {
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .stat-sublabel {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
 .stat-sublabel.warning {
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 /* Usage bar */
@@ -248,20 +242,20 @@
 
 .usage-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--success-color), var(--brand-secondary));
+  background: var(--brand-primary);
   border-radius: 3px;
   transition: width 0.3s ease;
 }
 
 .usage-bar.at-limit {
-  background: linear-gradient(90deg, var(--warning-color), var(--danger-color));
+  background: var(--danger-color);
 }
 
 /* Alert messages */
 .role-alert {
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin-top: 8px;
 }
 
@@ -274,13 +268,13 @@
 .role-alert.at-limit {
   background: rgba(var(--warning-color-rgb), 0.1);
   border: 1px solid rgba(var(--warning-color-rgb), 0.25);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .role-alert.expiring-soon {
   background: rgba(var(--warning-color-rgb), 0.08);
   border: 1px solid rgba(var(--warning-color-rgb), 0.2);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 /* Full card actions */
@@ -294,7 +288,7 @@
 
 .role-card .role-action-btn {
   padding: 10px 16px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 /* Role Details Section */
@@ -310,11 +304,9 @@
 }
 
 .role-details-section .section-title {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   margin: 0;
 }
 
@@ -327,9 +319,9 @@
   padding: 0;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -351,7 +343,7 @@
 }
 
 .roles-empty p {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0 0 12px 0;
 }
@@ -361,16 +353,15 @@
   color: var(--primary-button-text);
   border: none;
   padding: 10px 20px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .purchase-roles-btn:hover {
   opacity: 0.9;
-  transform: translateY(-1px);
 }
 
 /* Loading state */
@@ -381,7 +372,7 @@
   gap: 8px;
   padding: 20px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .loading-spinner {

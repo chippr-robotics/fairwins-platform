@@ -266,8 +266,7 @@ describe('WalletPage — section routing', () => {
   it('deep-links to the Membership section via ?tab=membership', () => {
     const { container } = renderPage(connectedWalletContext, '/wallet?tab=membership')
     expect(container.querySelector('.membership-section')).toBeTruthy()
-    // The Membership panel renders its own "Your Roles" / "Membership" headings.
-    expect(screen.getByRole('heading', { name: /your roles/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Membership' })).toBeInTheDocument()
   })
 
   it('does not render a duplicate in-page section title', () => {
@@ -324,7 +323,7 @@ describe('WalletPage — Settings tab', () => {
     const summaries = Array.from(
       container.querySelectorAll('.settings-section .acc__summary')
     ).map((el) => el.textContent)
-    expect(summaries).toContain('Testnet tokens hidden · Zero balances hidden')
+    expect(summaries).toContain('Testnet tokens hidden, zero balances hidden')
     expect(summaries).toContain('All categories')
     // Menu density (spec 081) states its current value in the header like every other card.
     expect(summaries).toContain('Comfortable')

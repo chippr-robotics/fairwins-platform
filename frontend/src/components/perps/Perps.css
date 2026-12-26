@@ -9,17 +9,9 @@
   text-align: left;
 }
 
-.perps-header h3 {
-  align-items: center;
-  display: inline-flex;
-  gap: 0.35rem;
-  /* No bottom margin: `.perps-view`'s own gap already separates the heading from the toolbar, and
-     the two together were double-spacing the densest part of the page (issue #1440). */
-  margin: 0;
-}
 .perps-subtitle {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
   max-width: 42rem;
 }
@@ -59,9 +51,9 @@
 .perps-search input {
   background: var(--bg-secondary, transparent);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary, inherit);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   min-height: 38px;
   padding: 0.4rem 0.7rem;
   width: 100%;
@@ -72,12 +64,12 @@
   align-items: center;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   display: inline-flex;
   flex: 0 0 auto;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   gap: 0.35rem;
   min-height: 38px;
   padding: 0.4rem 0.7rem;
@@ -95,7 +87,7 @@
 }
 .perps-filter-summary {
   background: var(--bg-tertiary);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -107,7 +99,7 @@
 }
 .perps-filter-panel {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
@@ -121,10 +113,10 @@
 .perps-filter-pill {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   min-height: 36px;
   padding: 0.3rem 0.8rem;
 }
@@ -140,14 +132,14 @@
 }
 .perps-sort-label {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .perps-sort select {
   background: var(--bg-secondary, transparent);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary, inherit);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   min-height: 36px;
   padding: 0.35rem 0.5rem;
 }
@@ -155,16 +147,16 @@
    the `sr-only` announcement it has always been. */
 .perps-result-count {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
 /* ---- notices ---- */
 .perps-degraded-banner {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
@@ -175,7 +167,7 @@
 }
 .perps-unavailable {
   background: var(--bg-tertiary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary, inherit);
   margin: 0;
   padding: 0.75rem 0.9rem;
@@ -204,7 +196,7 @@
   color: var(--text-secondary);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   gap: 0.35rem 1.1rem;
   margin: 0;
 }
@@ -215,12 +207,12 @@
 }
 .perps-table-scroll {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
 }
 .perps-table {
   border-collapse: collapse;
-  font-size: 0.83rem;
+  font-size: 0.875rem;
   min-width: 40rem;
   width: 100%;
 }
@@ -242,7 +234,7 @@
 .perps-table thead th {
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   position: sticky;
   top: 0;
@@ -265,7 +257,7 @@
 .perps-pair-variant {
   color: var(--text-secondary);
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 .perps-funding-positive {
@@ -287,10 +279,10 @@
 .perps-open-btn {
   background: var(--brand-primary);
   border: 1px solid var(--brand-primary);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-on-brand);
   cursor: pointer;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.25rem 0.75rem;
   white-space: nowrap;
@@ -321,16 +313,16 @@
      theme, which rendered light-on-light badge text (caught by the actor-critic screenshot loop). */
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 0.08rem 0.38rem;
 }
 .perps-venue-chain {
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 /* ---- positions ---- */
@@ -350,9 +342,9 @@
 }
 .perps-positions-unreadable {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
@@ -366,7 +358,7 @@
 }
 .perps-position-row {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -384,15 +376,14 @@
 /* The venue's market variant (GMX: "WBTC.b-USDC"), secondary to the pair it qualifies. */
 .perps-position-variant {
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 .perps-direction {
-  border-radius: 6px;
-  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.1rem 0.45rem;
-  text-transform: uppercase;
 }
 .perps-direction-long {
   background: color-mix(in srgb, var(--semantic-win) 15%, transparent);
@@ -410,7 +401,7 @@
 }
 .perps-position-stats dt {
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .perps-position-stats dd {
   font-variant-numeric: tabular-nums;
@@ -434,10 +425,10 @@
 .perps-position-manage {
   background: var(--brand-primary);
   border: 1px solid var(--brand-primary);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-on-brand);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.35rem 0.9rem;
   white-space: nowrap;
@@ -449,7 +440,7 @@
 
 .perps-positions-note {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 .perps-positions-note a {
@@ -462,7 +453,7 @@
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   gap: 0.4rem;
   padding-top: 0.7rem;
 }
@@ -479,24 +470,4 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-}
-.trade-section-tabs {
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  gap: 0.25rem;
-}
-.trade-section-tab {
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 0.95rem;
-  font-weight: 600;
-  padding: 0.5rem 0.9rem;
-}
-.trade-section-tab.active {
-  border-bottom-color: var(--brand-primary);
-  color: var(--text-primary);
 }

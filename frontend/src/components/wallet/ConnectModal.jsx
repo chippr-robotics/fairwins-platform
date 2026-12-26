@@ -21,13 +21,14 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useWallet } from '../../hooks/useWalletManagement'
 import { useConnectorAvailability } from '../../hooks/useConnectorAvailability'
-import { getWalletLabel, getWalletIcon } from '../../utils/walletLabel'
+import { getWalletLabel, getWalletIconName } from '../../utils/walletLabel'
 import { knownCredentials, isTransactComplete, forgetCredential } from '../../lib/passkey/credentials'
 import { hasSeenExplainer, markExplainerSeen } from '../../lib/passkey/explainer'
 import { PASSKEY_CONNECTOR_ID } from '../../connectors/passkey'
 import PasskeyExplainer from './PasskeyExplainer'
 import RecoverAccount from './RecoverAccount'
 import './ConnectModal.css'
+import NavIcon from '../nav/NavIcon'
 
 const TYPE_ORDER = { passkey: 0, walletConnect: 1, injected: 2 }
 const FEATURED_TYPES = new Set(['passkey', 'walletConnect'])
@@ -244,7 +245,11 @@ function ConnectModalDialog() {
         aria-busy={isThisConnecting}
       >
         <span className="connect-modal__option-icon" aria-hidden="true">
-          {getWalletIcon(connector)}
+          {connector.icon ? (
+            <img src={connector.icon} alt="" width="24" height="24" />
+          ) : (
+            <NavIcon name={getWalletIconName(connector)} size={22} />
+          )}
         </span>
         <span className="connect-modal__option-name">{getWalletLabel(connector)}</span>
         {isThisConnecting && <span className="connect-modal__status connecting">Connecting...</span>}

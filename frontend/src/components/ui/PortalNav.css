@@ -68,10 +68,8 @@
    presentational — the tabs beneath it stay part of the single tablist. */
 .portal-nav-group-label {
   padding: 12px 12px 4px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-tertiary, var(--color-text-secondary));
 }
 
@@ -98,13 +96,11 @@
   /* Comfortable density: a 36px+ target once the 11px text and this padding add up. */
   padding: 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -178,7 +174,7 @@
      decide the height of every one of these. */
   padding: 7px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -192,13 +188,13 @@
 }
 
 .portal-nav-subitem-label {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.3;
 }
 
 .portal-nav-subitem-summary {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 400;
   line-height: 1.35;
   color: var(--text-muted);
@@ -206,7 +202,7 @@
 
 .portal-nav-matches-more {
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -214,7 +210,7 @@
 .portal-nav-empty {
   margin: 0;
   padding: 16px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-tertiary, var(--color-text-secondary));
 }
 
@@ -232,11 +228,10 @@
   text-align: left;
   padding: 10px 12px;
   border: none;
-  border-left: 3px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary, var(--color-text-secondary, var(--text-secondary)));
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -257,7 +252,7 @@
   flex: 0 0 auto;
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   color: var(--text-secondary, var(--color-text-secondary, var(--text-secondary)));
   background: rgba(var(--brand-primary-rgb), 0.08);
   border: 1px solid rgba(var(--brand-primary-rgb), 0.14);
@@ -279,7 +274,6 @@
 
 .portal-nav-item.active {
   color: var(--brand-primary, var(--color-primary, var(--brand-primary)));
-  border-left-color: var(--brand-primary, var(--color-primary, var(--brand-primary)));
   background: var(--color-primary-alpha, rgba(var(--brand-primary-rgb), 0.1));
   font-weight: 600;
 }
@@ -335,10 +329,9 @@
 }
 
 .portal-nav-item-initial {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
-  text-transform: uppercase;
 }
 
 /* Group headings collapse to a hairline: the grouping stays legible without a
@@ -375,10 +368,8 @@
 }
 
 .portal-sidebar-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
   color: var(--text-tertiary, var(--color-text-secondary));
 }
@@ -394,10 +385,10 @@
   height: 36px;
   padding: 0;
   border: 1px solid var(--border-color, var(--color-border));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary, var(--color-surface));
   color: var(--text-primary, var(--color-text, var(--text-primary)));
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;

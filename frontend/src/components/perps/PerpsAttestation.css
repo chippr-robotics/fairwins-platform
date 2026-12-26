@@ -13,7 +13,7 @@
 
 .perps-attest {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -21,7 +21,7 @@
 }
 
 .perps-attest-title {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0;
 }
 
@@ -29,15 +29,15 @@
    fine print is a warning nobody reads. */
 .perps-attest-risk {
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
 .perps-attest-superseded {
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
@@ -54,7 +54,7 @@
 }
 .perps-attest-items legend {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   padding: 0;
 }
 
@@ -79,7 +79,7 @@
 .perps-attest-item label {
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   min-width: 0;
   /* A long statement wraps inside its own row — the sheet never scrolls sideways. */
@@ -90,12 +90,12 @@
 
 .perps-attest-note {
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   margin: 0;
 }
 .perps-attest-error {
   color: var(--semantic-loss);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -105,10 +105,10 @@
   appearance: none;
   background: var(--brand-primary);
   border: 1px solid var(--brand-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-on-brand);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.55rem 1rem;
   width: 100%;

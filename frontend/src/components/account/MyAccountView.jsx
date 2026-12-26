@@ -234,16 +234,16 @@ function MyAccountView() {
       <div className="my-account-sticky" ref={stickyRef}>
         <AccountCardsCarousel activeTotalUsd={activeTotalUsd} />
 
-        {/* Desktop view switcher (the pt-tabs idiom); hidden ≤768px where
+        {/* Desktop view switcher (the shared section tabs); hidden ≤768px where
             WalletPage's bottom icon bar carries the same three views. */}
-        <div className="my-account-tabs" role="tablist" aria-label="Account views">
+        <div className="my-account-tabs section-tabs" role="tablist" aria-label="Account views">
           {ACCOUNT_VIEWS.map((v) => (
             <button
               key={v.id}
               type="button"
               role="tab"
               aria-selected={view === v.id}
-              className={`my-account-tab ${view === v.id ? 'active' : ''}`}
+              className={`section-tab ${view === v.id ? 'active' : ''}`}
               onClick={() => setView(v.id)}
             >
               {v.label}

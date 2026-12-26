@@ -14,12 +14,6 @@
   gap: 0.9rem;
 }
 
-.bridge-intro {
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  margin: 0;
-}
-
 /* One labelled control per row: selector, then its plain-language hint. */
 .bridge-field {
   display: flex;
@@ -30,7 +24,7 @@
 .bridge-label {
   align-items: center;
   display: flex;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   gap: 0.3rem;
 }
@@ -41,13 +35,13 @@
   color: var(--text-secondary);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   gap: 0.3rem;
   margin: 0;
 }
 
 .bridge-asof {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   opacity: 0.8;
 }
 
@@ -62,7 +56,7 @@
    reserved for a state that actually blocks the member (below). */
 .bridge-note {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -73,11 +67,11 @@
 .bridge-gas-warning,
 .bridge-submitted {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 1rem;
@@ -105,7 +99,7 @@
 
 .bridge-quote {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
@@ -113,7 +107,7 @@
 }
 
 .bridge-quote-title {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0;
 }
 
@@ -138,7 +132,7 @@
   align-items: center;
   color: var(--text-secondary);
   display: flex;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   gap: 0.25rem;
 }
 
@@ -150,7 +144,7 @@
 }
 
 .bridge-quote-received {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
@@ -183,7 +177,7 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   gap: 0.3rem;
   margin: 0;
 }
@@ -198,7 +192,7 @@
 
 .bridge-attribution,
 .bridge-disclosure {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   margin: 0;
   opacity: 0.8;

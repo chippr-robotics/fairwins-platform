@@ -43,4 +43,4 @@ export function stakingUnavailableCopy() {
 
 /** Future areas honest copy (kept for parity with earnCopy's EARN_AREAS_FUTURE). */
 export const STAKING_AREA_DESC =
-  'Stake supported coins to earn a network reward. Choose a liquid option you can cash out any time, or delegate to a validator.'
+  'Stake coins to earn network rewards, with a liquid token or through a validator.'

@@ -465,13 +465,13 @@ describe('MarketAcceptanceModal', () => {
     it('should show accepted status for participants who accepted', () => {
       render(<MarketAcceptanceModal {...defaultProps} />)
 
-      expect(screen.getByText('✓ Accepted')).toBeInTheDocument()
+      expect(screen.getByText('Accepted')).toBeInTheDocument()
     })
 
     it('should show pending status for participants who have not accepted', () => {
       render(<MarketAcceptanceModal {...defaultProps} />)
 
-      expect(screen.getByText('⏳ Pending')).toBeInTheDocument()
+      expect(screen.getByText('Pending')).toBeInTheDocument()
     })
   })
 

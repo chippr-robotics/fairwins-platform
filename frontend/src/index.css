@@ -30,6 +30,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Browsers give form controls their own font (Arial on most desktops). */
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* iOS Safari zooms the whole page in when a focused form control has a font
    smaller than 16px. Floor interactive controls at 16px on touch/coarse
    pointers so focusing an input never triggers an unwanted zoom, while leaving
@@ -38,7 +45,7 @@ body {
   input,
   select,
   textarea {
-    font-size: 16px;
+    font-size: 1rem;
   }
 }
 

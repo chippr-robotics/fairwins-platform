@@ -39,10 +39,10 @@
   appearance: none;
   background: transparent;
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--color-text, var(--text-primary));
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.3rem 0.8rem;
 }
@@ -82,12 +82,12 @@
   gap: 0.75rem;
 }
 .bridge-status-label {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--color-text-secondary, var(--text-secondary));
 }
 .bridge-status-amount {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--color-primary);
 }
@@ -97,7 +97,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--color-text, var(--text-primary));
 }
 .bridge-status-arrow {
@@ -108,16 +108,16 @@
 .bridge-status-recourse,
 .bridge-status-meta {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--color-text-secondary, var(--text-secondary));
 }
 .bridge-status-meta {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--color-text-tertiary);
 }
 .bridge-status-recourse {
   background: color-mix(in srgb, var(--warning-text) 12%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
   padding: 0.6rem 0.75rem;
 }
@@ -126,7 +126,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .bridge-tx-link {
   color: var(--color-primary);
@@ -159,8 +159,8 @@
    Transfer section's spacing. */
 .bridge-notice {
   border: 1px solid var(--color-border, var(--border-color));
-  border-left: 4px solid var(--warning-text);
-  border-radius: 12px;
+  border-color: var(--warning-text);
+  border-radius: var(--radius-md);
   background: var(--color-surface-secondary, var(--bg-secondary));
   padding: 1rem;
   display: flex;
@@ -175,10 +175,10 @@
 .bridge-notice p {
   margin: 0;
   color: var(--color-text-secondary, var(--text-secondary));
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .bridge-notice-asof {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--color-text-tertiary);
 }
 .bridge-notice-action {
@@ -186,10 +186,10 @@
   align-self: flex-start;
   background: transparent;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--color-text, var(--text-primary));
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.4rem 1rem;
 }
