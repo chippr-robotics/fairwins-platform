@@ -99,6 +99,14 @@ AuthenticationServices; Android via Credential Manager) is part of the staged
 manual validation protocol — until a device run confirms PRF output, native
 sign-in for prf-derived wallets must be treated as unvalidated.
 
+**Correction (2026-12-26)**: hazard (1) covered extensions only, and the plugin's own
+serializer had never been run in a test. `challenge`, `user.id` and the relying party were
+wrong as well, `get` threw for want of a `mediation` key, and iOS returns no public key, so
+neither sign-up nor sign-in could complete on either platform. Fixed in the adapter; the
+test now runs the real plugin JavaScript. Still open: **the plugin's iOS side (8.5.1) has no
+PRF at all**, so the fallback named below (our own thin plugin, or an upstream change) is
+needed before encryption keys can work on iOS.
+
 **Alternatives considered**: in-repo thin plugin over the two platform APIs —
 full control but ships Swift/Kotlin this repo cannot compile-verify outside
 the CI platform jobs; kept as the fallback if the vendor plugin's PRF support

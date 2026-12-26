@@ -22,6 +22,7 @@ export const RUNTIMES = Object.freeze({
 
 export const NATIVE_CAPABILITIES = Object.freeze({
   PASSKEY_CEREMONY: 'passkey-ceremony',
+  PASSKEY_PRF: 'passkey-prf',
   BLE: 'ble',
   DEEP_LINKS: 'deep-links',
 })
@@ -61,6 +62,7 @@ function unavailable(reason) {
  */
 const NATIVE_PLUGIN_FOR = Object.freeze({
   [NATIVE_CAPABILITIES.PASSKEY_CEREMONY]: 'CapacitorPasskey',
+  [NATIVE_CAPABILITIES.PASSKEY_PRF]: 'CapacitorPasskey',
   [NATIVE_CAPABILITIES.BLE]: 'BluetoothLe',
   [NATIVE_CAPABILITIES.DEEP_LINKS]: 'App',
 })
@@ -68,11 +70,21 @@ const NATIVE_PLUGIN_FOR = Object.freeze({
 const NATIVE_GAP_REASON = Object.freeze({
   [NATIVE_CAPABILITIES.PASSKEY_CEREMONY]:
     'This device cannot run the passkey sign-in ceremony (no platform passkey support in this app build or OS version).',
+  [NATIVE_CAPABILITIES.PASSKEY_PRF]:
+    'This app build cannot use a passkey to unlock Bitcoin, private wagers or encrypted data.',
   [NATIVE_CAPABILITIES.BLE]:
     'Bluetooth is not available in this app build on this device.',
   [NATIVE_CAPABILITIES.DEEP_LINKS]:
     'Links cannot be routed into this app build.',
 })
+
+/**
+ * The passkey plugin's iOS side has no PRF at all (read in 8.5.1, pinned by passkeyBridge.test.js), so
+ * there it is a gap of the APP, whatever the passkey can do. Remove this when the plugin has it.
+ */
+const IOS_PRF_GAP =
+  'In the iPhone and iPad app, a passkey cannot unlock Bitcoin, private wagers or encrypted data yet. Use the ' +
+  'website for these, in a browser and with a passkey that support them.'
 
 /**
  * Three-state capability read: `{ state: 'available' }` or
@@ -99,9 +111,11 @@ export function nativeCapability(name, {
         ? available()
         : unavailable('This browser does not offer Bluetooth device access.')
     }
-    // Plain web links always route.
+    // Plain web links always route. PRF: the browser is not in the way; each passkey answers for itself.
     return available()
   }
+
+  if (name === NATIVE_CAPABILITIES.PASSKEY_PRF && getRuntime() === RUNTIMES.NATIVE_IOS) return unavailable(IOS_PRF_GAP)
 
   return isPluginAvailable(NATIVE_PLUGIN_FOR[name])
     ? available()
@@ -111,4 +125,9 @@ export function nativeCapability(name, {
 /** Test-only: clear the memoized runtime so a mocked platform takes effect. */
 export function __resetRuntimeForTests() {
   cachedRuntime = undefined
+}
+
+/** This session's encryption key would come from a passkey, and this app build cannot ask one for it. */
+export function passkeyKeyGap(loginMethod) {
+  return loginMethod === 'passkey' && nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state !== 'available'
 }

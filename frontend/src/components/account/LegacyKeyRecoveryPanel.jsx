@@ -41,6 +41,7 @@ import {
   sweepAllAssets,
 } from '../../lib/recovery/legacyKeys'
 import { readSession } from '../../connectors/passkey'
+import { nativeCapability, NATIVE_CAPABILITIES } from '../../lib/native/runtime'
 import { suggestWords, applySuggestion, currentWord, unknownWordsIn } from '../../lib/recovery/bip39Suggest'
 import './LegacyKeyRecoveryPanel.css'
 
@@ -112,7 +113,10 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   // always reflects the CURRENT session — a memo keyed on deps.readSession alone
   // went stale across sign-in/out and account switches.
   const sessionCredentialId = (deps.readSession ?? readSession)()?.credentialId || null
-  const biometricAvailable = loginMethod === 'passkey' && Boolean(sessionCredentialId)
+  const biometricAvailable =
+    loginMethod === 'passkey' &&
+    Boolean(sessionCredentialId) &&
+    nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state === 'available'
   const [protectMode, setProtectMode] = useState('passkey') // 'passkey' | 'passphrase'
 
   // Save-to-address-book state (on the SAVED screen).

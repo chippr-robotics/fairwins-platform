@@ -5,6 +5,8 @@ import { applyKeySwitch, prepareKeySwitch } from '../../lib/passkey/keySwitch'
 import { listSavedKeys } from '../../lib/passkey/prfKeys'
 import { onSavedKeysChange } from '../../lib/passkey/seedChange'
 import { sessionCredential } from '../../lib/passkey/sessionCredential'
+import { nativeCapability, NATIVE_CAPABILITIES } from '../../lib/native/runtime'
+import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import AccordionSection from './AccordionSection'
 import ActionSheet from './ActionSheet'
 import './EncryptionPhrasePanel.css'
@@ -306,7 +308,9 @@ export default function EncryptionPhrasePanel() {
           saved only in the browser or app where it was set up, and it does not follow your passkey. Write it down as
           28 words to restore it somewhere else.
         </p>
-        {prfCapable === false ? (
+        {nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state !== 'available' ? (
+          <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />
+        ) : prfCapable === false ? (
           <p className="encryption-phrase__note" role="note">
             This passkey cannot hold an encryption key. Sign in with a passkey that can, on a device that supports it.
           </p>

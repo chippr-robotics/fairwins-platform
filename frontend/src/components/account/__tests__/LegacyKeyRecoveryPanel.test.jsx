@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
+import { __resetRuntimeForTests } from '../../../lib/native/runtime'
 
 const mockWallet = {
   address: '0x' + 'a'.repeat(40), // passkey smart account → suggested destination
@@ -146,6 +147,25 @@ describe('LegacyKeyRecoveryPanel', () => {
     )
     expect(lib.encryptLegacySecret).not.toHaveBeenCalled()
     expect(await screen.findByTestId('lkr-saved')).toBeInTheDocument()
+  })
+
+  it('goes straight to the passphrase in the iOS app, where a passkey cannot protect the key', async () => {
+    vi.stubGlobal('webkit', { messageHandlers: { bridge: {} } })
+    __resetRuntimeForTests()
+    try {
+      const user = userEvent.setup()
+      render(<LegacyKeyRecoveryPanel deps={{ readSession: () => ({ credentialId: 'cred-1' }) }} />)
+      await user.click(screen.getByRole('button', { name: 'Recover a legacy key' }))
+      await user.click(screen.getByRole('button', { name: 'Get started' }))
+      lib.classifySecret.mockReturnValue({ kind: 'privateKey', address: LEGACY_ADDR, secret: '0xkey' })
+      await user.type(screen.getByLabelText('Private key or recovery word list'), '0xkey')
+      await user.click(screen.getByRole('button', { name: 'Continue' }))
+      expect(screen.getByLabelText('Passphrase')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /biometrics/i })).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+      __resetRuntimeForTests()
+    }
   })
 
   it('lets the member fall back to a passphrase from the biometric step', async () => {
