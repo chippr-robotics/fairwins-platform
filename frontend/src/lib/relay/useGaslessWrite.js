@@ -6,6 +6,9 @@ import { settleWalletOn } from '../chains/submitOn'
 import { signIntent } from './intentClient'
 import { INTENT_ACTIONS } from './intentTypes'
 import { useIntentAction } from './useIntentAction'
+import { assertCompleteOutcome } from '../chains/receiptOutcome'
+import { getPublicClient } from '../chains/publicClient'
+import { subjectOf } from './sentIntent'
 
 /** Strict chain name — never `getNetwork()`, which would name the default network for an unknown id. */
 const chainName = (id) => NETWORKS[Number(id)]?.name || `Chain ${Number(id)}`
@@ -129,9 +132,36 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
     }
   }, [targetOverride, verifier, chainId])
 
+  // B-054: the member sending (or cancelling) an unanswered request themselves. On the request's
+  // own chain, from whichever account is signing now — the signature inside names the actor.
+  const sendTransaction = async (tx, intent) => {
+    const settled = await settleWalletOn(Number(intent.chainId), {
+      readWallet: () => latestRef.current,
+      switchNetwork,
+      chainName,
+      needsSigner: true,
+      subject: 'This transaction',
+    })
+    const sender = signerOverride === undefined ? settled.signer : resolveSigner()
+    if (!sender) throw new Error('No wallet is available to send this from.')
+    const receipt = await (await sender.sendTransaction(tx)).wait()
+    await assertCompleteOutcome(receipt, () => getPublicClient(Number(intent.chainId)))
+    return receipt
+  }
+
   return useIntentAction({
     action,
     chainId,
+    // A session with no transaction signer (passkey) is not offered it.
+    sendTransaction: signer || signerOverride !== undefined ? sendTransaction : undefined,
+    subjectFor: (...runArgs) => {
+      try {
+        return subjectOf(typeof params === 'function' ? params(...runArgs) : params || {})
+      } catch {
+        return '' // buildIntent meets the same error and reports it
+      }
+    },
+    getAccount: async () => (await resolveSigner()?.getAddress?.()) ?? null,
     buildIntent: (...runArgs) =>
       signIntent({
         signer: resolveSigner(),

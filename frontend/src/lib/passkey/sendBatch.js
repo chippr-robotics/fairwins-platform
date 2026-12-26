@@ -20,6 +20,7 @@ import {
   SubmissionUnavailable,
 } from './submission'
 import { getNetwork } from '../../config/networks'
+import { OUTCOME_UNRESOLVED } from '../chains/receiptOutcome'
 
 /**
  * @param {object} opts
@@ -140,9 +141,13 @@ export async function sendPasskeyBatch({
   let sponsored = acct.sponsored
   let bundlerClient = acct.bundlerClient
   let hash
+  // B-054: a send that errors may still have reached the bundler, so the self-funded retry below
+  // must carry the SAME nonce — the EntryPoint then lets only one of the two execute. Left to
+  // itself viem picks a fresh nonce key per build, and both would run.
+  const nonce = await acct.account?.getNonce?.().catch(() => undefined)
   const send = async () => {
     try {
-      return await bundlerClient.sendUserOperation({ calls: shaped })
+      return await bundlerClient.sendUserOperation({ calls: shaped, ...(nonce === undefined ? {} : { nonce }) })
     } catch (err) {
       throw stopped ?? err
     }
@@ -155,7 +160,13 @@ export async function sendPasskeyBatch({
       acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
       sponsored = false
       bundlerClient = acct.bundlerClient
-      hash = await send()
+      try {
+        hash = await send()
+      } catch (retryError) {
+        // The nonce is already taken: the first attempt did arrive.
+        if (isNonceTaken(retryError)) throw firstSendArrived(retryError)
+        throw retryError
+      }
     } else {
       throw err
     }
@@ -173,6 +184,21 @@ export async function sendPasskeyBatch({
     onState,
   })
   return { route, sponsored, userOpHash: hash, ...outcome }
+}
+
+function isNonceTaken(err) {
+  const msg = String(err?.details || err?.shortMessage || err?.message || err || '').toLowerCase()
+  return /aa25|aa10|invalid account nonce|already known|underpriced/.test(msg)
+}
+
+function firstSendArrived(cause) {
+  const message =
+    'Your first attempt may have gone through, so nothing more was sent. Check your activity before you do this again.'
+  const error = new Error(message, { cause })
+  error.code = OUTCOME_UNRESOLVED
+  error.shortMessage = message
+  error.userMessage = message
+  return error
 }
 
 /**

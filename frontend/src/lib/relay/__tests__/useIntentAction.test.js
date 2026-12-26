@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { PaymentUnsupportedOnChain, RelayerUnavailable } from '../errors'
+import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from '../errors'
 
 const h = vi.hoisted(() => ({
   makeRelayer: vi.fn(),
@@ -222,7 +222,7 @@ describe('useIntentAction', () => {
 
   it('invalidate() sends invalidateNonce for a signed-but-unsubmitted intent (FR-006)', async () => {
     const relayer = makeRelayerHandle({
-      relayIntent: vi.fn().mockRejectedValue(Object.assign(new Error('rejected'), { name: 'RelayRejected', code: 'expired' })),
+      relayIntent: vi.fn().mockRejectedValue(new RelayRejected('rejected', { code: 'expired' })),
     })
     h.makeRelayer.mockReturnValue(relayer)
     const write = vi.fn().mockResolvedValue({ hash: '0xinv' })

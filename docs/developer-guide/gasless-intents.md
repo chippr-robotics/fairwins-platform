@@ -69,9 +69,10 @@ of gas. ethers reports *every* JSON-RPC error on `eth_call` as `CALL_EXCEPTION`,
 error is read (`isExecutionFailure`). A rate limit, "header not found", an internal error or anything
 unrecognised is unverifiable (`503`), never a decline.
 
-**Time budget.** The browser abandons a relay request at 15 s and self-submits, so the gateway
-refuses (`503 chain_unavailable`) instead of submitting once 12 s have passed. Engine time comes on
-top, so this narrows the double-send window without closing it.
+**Time budget.** The browser stops waiting for a relay request at 15 s, so the gateway refuses
+(`503 chain_unavailable`) instead of submitting once 12 s have passed, and does not submit (or retry
+the engine) for a caller that has hung up. Neither covers the engine's own time, which is why the
+client does not rely on them: see [No answer is not a refusal](#no-answer-is-not-a-refusal-b-054).
 
 **A silent endpoint is tried last.** The reads are sequential, so without this every one of them would
 pay a dead endpoint's 4 s again. An endpoint that times out or fails at transport level (refused,
@@ -134,6 +135,50 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
   `invalidateNonceWithSig(signer, nonce, validBefore, sig)` (relayed).
 - Cancel an unsubmitted payment leg: the token's `cancelAuthorization`.
 
+## No answer is not a refusal (B-054)
+
+A self-submit is a **second, separately built transaction**. It uses neither the intent's nonce nor
+the EIP-3009 nonce, so if the relayed copy also lands, both can take effect: a new wager, a new pool
+or a membership extension happens twice. So the app self-submits by itself only when the intent was
+certainly not taken.
+
+| What came back from `POST /v1/intents` | Read as |
+|---|---|
+| `429` | not taken: self-submit |
+| `503` with a gateway error body and no `submission: "unknown"` | not taken: self-submit |
+| other `4xx` | refused (`RelayRejected`), as before |
+| timeout, dropped connection, any `5xx` or `408` otherwise (including a proxy's `502`/`503`), `409 duplicate_in_flight`, `2xx` without an `intentId` | **unknown** (`RelayOutcomeUnknown`) |
+| an older gateway's `503 … submission engine unavailable` (no `submission` field) | **unknown** |
+
+**What the gateway says.** `error.submission` is `"none"` only when the engine provably never took the
+transaction (every attempt failed to connect, or it answered 4xx first time) and `"unknown"`
+otherwise. When unknown, an action that could then happen twice (`REPEATABLE_ACTIONS`: `createWager`,
+`extendMembership`, `poolCreate`) is answered `500 submission_unknown`, so an app from before this
+change does not self-submit it; the rest keep `503`, where a second copy only reverts.
+
+**Finding out.** `GET /v1/intents/lookup/{chainId}/{uniquenessMarker}` answers
+`in_progress | accepted | not_submitted | unknown`, or `404` for no record. Only `not_submitted` means
+not submitted. The marker is 32 random bytes the client chose, so knowing it is the permission to ask;
+no signer is in the URL or the answer. The record is **in memory, per instance, 24 h**: after a
+restart, or on another instance, the answer is `404`. The durable record is the chain:
+`authorizationState(signer, nonce)` on the verifying contract (the token, for a pool join). Used means
+it took effect or was cancelled; unused at a block past `validBefore` means it never can; a failed
+read means nothing.
+
+**What the member is offered** when neither settles it (`components/intents/RelayDecisionHost.jsx`):
+check again; send **the same signed request** from their wallet (the `…WithSig` call accepts any
+sender, so only one copy can take effect); cancel it with `invalidateNonce` (not for a pool join,
+whose nonce is the token's); or close. After closing, the request is remembered on the device
+(`fw_relay_unsettled_v1`, not backed up) and the next run of the same action settles it before
+anything new is signed. A session with no transaction signer can only check or wait for
+`validBefore`.
+
+**What still does not hold.** A record on one device says nothing on another. Clearing site data
+forgets it. A gateway that answers "not taken" and then submits anyway is trusted here, as before.
+
+Passkey UserOps have the same shape: the self-funded retry after a failed sponsored send now carries
+the **same nonce**, so the EntryPoint executes at most one.
+
 ## Frontend
 
 `frontend/src/lib/relay/` is the one client every flow uses:
@@ -160,8 +205,12 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
 - `intentClient.js` — `signIntent` / `relayIntent` / `pollStatus` / `probeHealth` / `makeRelayer`.
   `VITE_RELAYER_URL` unset ⇒ `makeRelayer` returns null ⇒ everything self-submits.
 - `useIntentAction.js` — the **never-stranded enforcement point**: relayer unset, unhealthy, 429,
-  503, `payment_unsupported_on_chain`, or timeout ⇒ transparent fallback to the caller-supplied
-  `selfSubmit()`. Status is honest: never `confirmed` before on-chain inclusion.
+  an explained 503, or `payment_unsupported_on_chain` ⇒ transparent fallback to the caller-supplied
+  `selfSubmit()`; no settling answer ⇒ the flow above. Status is honest: never `confirmed` before the
+  chain or the relayer says so.
+- `sentIntent.js` — what is known about a posted intent: chain read, gateway lookup, the send and
+  cancel transactions, and the on-device record of unsettled ones. The calldata comes from
+  `@fairwins/intent-types/entrypoints`, which the gateway also uses.
 - `components/intents/IntentStatus.jsx` — WCAG 2.1 AA status renderer.
 
 ## Relayer (spec 036)

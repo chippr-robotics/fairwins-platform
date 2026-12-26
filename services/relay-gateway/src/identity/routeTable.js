@@ -56,6 +56,7 @@ export const ROUTE_TABLE = Object.freeze([
   // ── Self-authenticating value paths. The signature is IN the payload. ──────────────────────
   r('POST', '/v1/intents', TIERS.ANONYMOUS, 'ops'),
   r('GET', '/v1/intents/:id', TIERS.ANONYMOUS, 'read'),
+  r('GET', '/v1/intents/lookup/:chainId/:marker', TIERS.ANONYMOUS, 'read'),
   r('POST', '/v1/paymaster', TIERS.ANONYMOUS, 'ops'),
   r('POST', '/v1/engine/webhook', TIERS.ANONYMOUS, 'ops'), // own shared secret; lock-exempt
 

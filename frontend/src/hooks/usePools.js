@@ -35,6 +35,7 @@ import { deriveNickname } from '../lib/pools/nickname'
 import { payoutMatrixHash } from '../lib/pools/payout'
 import { recordJoinedPool } from '../lib/lookup/myWagersSources'
 import { useGaslessWrite } from '../lib/relay/useGaslessWrite'
+import { OUTCOME_UNRESOLVED } from '../lib/chains/receiptOutcome'
 
 /** Fetch a receipt by hash, retrying briefly for relay/RPC lag (self-submit resolves on the first try). */
 async function waitReceipt(runner, txHash, tries = 8, delayMs = 1500) {
@@ -428,6 +429,13 @@ export function usePools() {
         const result = await poolCreateTx.run(form, { factoryAddress, params, account: activeAccount })
         if (result?.error) throw result.error
         txHash = result.txHash
+        // B-054: the chain can say an unanswered request took effect without saying in which
+        // transaction, so the new pool's address cannot be read. Not a failure, and not to be redone.
+        if (!txHash && result.via === 'relay' && result.status === undefined) {
+          const unread = new Error('Your pool was created, but we could not read its address here. Check your wallet history before you create another.')
+          unread.code = OUTCOME_UNRESOLVED
+          throw unread
+        }
       } else {
         const send = requireSendCalls()
         const data = encodeFactoryCall('createPool', [params])

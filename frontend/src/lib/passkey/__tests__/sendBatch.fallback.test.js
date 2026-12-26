@@ -136,3 +136,41 @@ describe('sendPasskeyBatch never-stranded fallback (spec 050)', () => {
     expect(isSponsorshipUnavailable(new Error('ERC20: transfer amount exceeds balance'))).toBe(false)
   })
 })
+
+// B-054: the first send may have reached the bundler before it errored.
+describe('sendPasskeyBatch self-funded retry cannot run twice', () => {
+  const account = () => {
+    let n = 100n
+    return { getNonce: vi.fn(async () => n++) }
+  }
+  const build = (first, second) => {
+    const clients = [first, second].map((sendUserOperation) => ({ ...receiptOk('0xtx'), sendUserOperation }))
+    // Each build would pick its own nonce, as viem does.
+    const buildAccount = vi.fn(async ({ deps }) => ({
+      account: account(),
+      sponsored: !deps.noPaymaster,
+      bundlerClient: clients[deps.noPaymaster ? 1 : 0],
+    }))
+    return { buildAccount, clients }
+  }
+
+  it('sends the retry with the same nonce as the first attempt', async () => {
+    const { buildAccount, clients } = build(
+      vi.fn().mockRejectedValue(new Error('HTTP request failed')),
+      vi.fn().mockResolvedValue('0xself')
+    )
+    await run({ buildAccount })
+    expect(clients[0].sendUserOperation.mock.calls[0][0].nonce).toBe(100n)
+    expect(clients[1].sendUserOperation.mock.calls[0][0].nonce).toBe(100n)
+  })
+
+  it('a taken nonce on the retry means the first arrived: unresolved, not failed', async () => {
+    const { buildAccount } = build(
+      vi.fn().mockRejectedValue(new Error('The request took too long to respond.')),
+      vi.fn().mockRejectedValue(new Error('AA25 invalid account nonce'))
+    )
+    const error = await run({ buildAccount }).catch((e) => e)
+    expect(error.code).toBe('OUTCOME_UNRESOLVED')
+    expect(error.message).toMatch(/may have gone through/)
+  })
+})

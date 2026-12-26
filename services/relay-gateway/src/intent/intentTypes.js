@@ -44,72 +44,16 @@ import { CONTRACT_DOMAINS, INTENT_TYPES, RECEIVE_WITH_AUTHORIZATION_TYPES } from
 //
 // Re-exported so verify.js and the tests keep importing domains from this module.
 export { CONTRACT_DOMAINS, INTENT_TYPES, RECEIVE_WITH_AUTHORIZATION_TYPES }
+import { ENTRYPOINT_ABI, EMPTY_AUTH, REPEATABLE_ACTIONS, entrypointCall } from '@fairwins/intent-types/entrypoints'
 import { GatewayError } from '../errors.js'
 
 
 // ---------------------------------------------------------------------------
-// Signer-attributed entrypoint ABI (verbatim from withsig-entrypoints.md)
+// Signer-attributed entrypoint ABI and arguments: @fairwins/intent-types/entrypoints (B-054)
 // ---------------------------------------------------------------------------
 
-const AUTH_TUPLE = '(uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce,uint8 v,bytes32 r,bytes32 s)'
-const CREATE_ARGS_TUPLE =
-  '(address opponent,address arbitrator,address token,uint128 creatorStake,uint128 opponentStake,uint64 acceptDeadline,uint64 resolveDeadline,uint8 resolutionType,bytes32 conditionId,bool creatorIsYes,bytes32 metadataHash,string metadataUri,bytes32 termsVersionHash,bytes32 paymentNonce)'
-// Tier-2 pool tuples: WagerPoolFactory.CreatePoolParams and WagerPool.PayoutEntry[].
-const POOL_CREATE_PARAMS_TUPLE =
-  '(address token,uint256 buyIn,uint32 maxMembers,uint16 thresholdBips,uint64 acceptDeadline,uint64 resolveDeadline)'
-const POOL_ENTRIES_TUPLE = '(address winner,uint256 amount)[]'
-
-export const ENTRYPOINT_ABI = [
-  // WagerRegistry — no-stake …WithSig twins
-  'function claimPayoutWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function claimRefundWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function declareDrawWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function revokeDrawWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function cancelOpenWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function declineWagerWithSig(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function declareWinnerWithSig(uint256 wagerId, address winner, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  // WagerRegistry — money-in …WithAuthorization twins (EIP-3009 pull attributed to signer)
-  `function createWagerWithAuthorization(${CREATE_ARGS_TUPLE} args, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} stakeAuth, ${AUTH_TUPLE} feeAuth) returns (uint256)`,
-  `function acceptWagerWithAuthorization(uint256 wagerId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} stakeAuth, ${AUTH_TUPLE} feeAuth)`,
-  `function acceptOpenWagerWithAuthorization(uint256 wagerId, address signer, bytes claimCodeSig, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} stakeAuth, ${AUTH_TUPLE} feeAuth)`,
-  // MembershipManager
-  `function purchaseTierWithAuthorization(bytes32 role, uint8 tier, bytes32 termsHash, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} priceAuth, ${AUTH_TUPLE} feeAuth)`,
-  `function upgradeTierWithAuthorization(bytes32 role, uint8 tier, bytes32 termsHash, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} priceAuth, ${AUTH_TUPLE} feeAuth)`,
-  `function extendMembershipWithAuthorization(bytes32 role, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes intentSig, ${AUTH_TUPLE} priceAuth, ${AUTH_TUPLE} feeAuth)`,
-  'function redeemVoucherWithSig(uint256 voucherId, bytes32 termsHash, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  // WagerPoolFactory — Tier-2 forwarders (route a clone's twin through the whitelisted factory).
-  // Each checks poolAddressToId[pool] != 0 on-chain, then calls the clone twin (pure pass-through).
-  `function createPoolWithSig(${POOL_CREATE_PARAMS_TUPLE} p, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig) returns (uint256, address)`,
-  `function joinWithAuthorizationFor(address pool, address from, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)`,
-  'function closeJoiningWithSigFor(address pool, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function cancelWithSigFor(address pool, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  `function proposeOutcomeWithSigFor(address pool, ${POOL_ENTRIES_TUPLE} entries, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)`,
-  'function approveWithSigFor(address pool, bytes32 proposalId, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  `function claimWithSigFor(address pool, ${POOL_ENTRIES_TUPLE} entries, uint256 index, address recipient, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)`,
-  'function refundWithSigFor(address pool, address signer, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  // CallsignRegistry (spec 054) — signer-attributed twins (owner == signer)
-  'function commitWithSig(address owner, bytes32 commitment, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function registerWithSig(address owner, string callsign, bytes32 salt, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function changeCallsignWithSig(address owner, string newCallsign, bytes32 salt, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function releaseWithSig(address owner, bytes32 callsignHash, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function requestRepointWithSig(address owner, bytes32 callsignHash, address newOwner, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-  'function cancelRepointWithSig(address owner, bytes32 callsignHash, bytes32 nonce, uint256 validAfter, uint256 validBefore, bytes sig)',
-]
-
+export { ENTRYPOINT_ABI, EMPTY_AUTH, REPEATABLE_ACTIONS }
 export const entrypointInterface = new ethers.Interface(ENTRYPOINT_ABI)
-
-/** Zeroed ERC3009Auth tuple — feeAuth is "ignored/empty" when fee-netting is off (spec 035). */
-export const EMPTY_AUTH = {
-  value: 0n,
-  validAfter: 0n,
-  validBefore: 0n,
-  nonce: ethers.ZeroHash,
-  v: 0,
-  r: ethers.ZeroHash,
-  s: ethers.ZeroHash,
-}
-
-const authTuple = (a) => [a.value, a.validAfter, a.validBefore, a.nonce, a.v, a.r, a.s]
 
 // ---------------------------------------------------------------------------
 // Action registry: canonical action name → class, contract, struct, encoder
@@ -119,15 +63,20 @@ const authTuple = (a) => [a.value, a.validAfter, a.validBefore, a.nonce, a.v, a.
 // "an actor address field that MUST equal the recovered signer").
 // `params` lists the client-supplied action parameters (everything else is derived).
 // `buildMessage` produces the EIP-712 message we verify the signature against.
-// `encode` produces the calldata handed to the engine (Interface.encodeFunctionData).
+// `encode` produces the calldata handed to the engine; the arguments come from the shared
+// `entrypointCall`, which the app also uses when a member sends a signed request themselves.
 
-function withSigAction({ contract, typeName, actorField, fn, paramNames, buildArgs }) {
+const encodeFor = (action) => (params, signer, intent) => {
+  const { functionName, args } = entrypointCall(action, params, signer, intent)
+  return entrypointInterface.encodeFunctionData(functionName, args)
+}
+
+function withSigAction({ contract, typeName, actorField, paramNames }) {
   return {
     intentClass: 'signer-attributed',
     contract,
     typeName,
     actorField,
-    fn,
     paramNames,
     buildMessage: (params, signer, intent) => {
       const msg = {}
@@ -140,18 +89,15 @@ function withSigAction({ contract, typeName, actorField, fn, paramNames, buildAr
       }
       return msg
     },
-    encode: (params, signer, intent) =>
-      entrypointInterface.encodeFunctionData(fn, buildArgs(params, signer, intent)),
   }
 }
 
-function withAuthAction({ contract, typeName, actorField, fn, paramNames, buildArgs }) {
+function withAuthAction({ contract, typeName, actorField, paramNames }) {
   return {
     intentClass: 'payment',
     contract,
     typeName,
     actorField,
-    fn,
     paramNames,
     buildMessage: (params, signer, intent) => {
       const msg = {}
@@ -165,19 +111,8 @@ function withAuthAction({ contract, typeName, actorField, fn, paramNames, buildA
       }
       return msg
     },
-    encode: (params, signer, intent) =>
-      entrypointInterface.encodeFunctionData(fn, buildArgs(params, signer, intent)),
   }
 }
-
-const sigArgs = (first) => (params, signer, intent) => [
-  params[first],
-  signer,
-  intent.uniquenessMarker,
-  intent.validAfter,
-  intent.validBefore,
-  intent.signature,
-]
 
 // ---- Tier-2 pool action helpers (spec 035/036) ----------------------------
 //
@@ -203,10 +138,9 @@ function poolBuildMessage(typeName, actorField) {
 
 /**
  * A pool signer-attributed forwarder: verified under the clone domain, submitted via the factory.
- * `extraParams` are the calldata args BETWEEN `pool` and `signer` (e.g. proposalId, entries, index).
- * `buildExtraArgs(params)` returns those same values in forwarder order.
+ * `extraParams` are the client params beyond `pool` (e.g. proposalId, entries, index).
  */
-function poolSigAction({ typeName, actorField, fn, extraParams = [], buildExtraArgs = () => [], verifyParams }) {
+function poolSigAction({ typeName, actorField, extraParams = [], verifyParams }) {
   return {
     intentClass: 'signer-attributed',
     contract: 'wagerPoolFactory',
@@ -215,154 +149,92 @@ function poolSigAction({ typeName, actorField, fn, extraParams = [], buildExtraA
     provenanceParam: 'pool',
     typeName,
     actorField,
-    fn,
     paramNames: ['pool', ...extraParams],
     verifyParams,
     buildMessage: poolBuildMessage(typeName, actorField),
-    encode: (params, signer, intent) =>
-      entrypointInterface.encodeFunctionData(fn, [
-        params.pool,
-        ...buildExtraArgs(params),
-        signer,
-        intent.uniquenessMarker,
-        intent.validAfter,
-        intent.validBefore,
-        intent.signature,
-      ]),
   }
 }
-
-const stakeAuthOf = (intent) => authTuple({
-  value: intent.authorization.value,
-  validAfter: intent.authorization.validAfter,
-  validBefore: intent.authorization.validBefore,
-  nonce: intent.authorization.nonce,
-  v: intent.authorization.v,
-  r: intent.authorization.r,
-  s: intent.authorization.s,
-})
-
-const feeAuthOf = (intent) => authTuple(intent.feeAuthorization ?? EMPTY_AUTH)
 
 export const ACTIONS = {
   // ---- WagerRegistry, no-stake ----
   claimPayout: withSigAction({
     contract: 'wagerRegistry', typeName: 'ClaimPayoutIntent', actorField: 'claimant',
-    fn: 'claimPayoutWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   claimRefund: withSigAction({
     contract: 'wagerRegistry', typeName: 'ClaimRefundIntent', actorField: 'actor',
-    fn: 'claimRefundWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   declareDraw: withSigAction({
     contract: 'wagerRegistry', typeName: 'DeclareDrawIntent', actorField: 'actor',
-    fn: 'declareDrawWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   revokeDraw: withSigAction({
     contract: 'wagerRegistry', typeName: 'RevokeDrawIntent', actorField: 'actor',
-    fn: 'revokeDrawWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   cancelOpen: withSigAction({
     contract: 'wagerRegistry', typeName: 'CancelOpenIntent', actorField: 'actor',
-    fn: 'cancelOpenWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   declineWager: withSigAction({
     contract: 'wagerRegistry', typeName: 'DeclineIntent', actorField: 'actor',
-    fn: 'declineWagerWithSig', paramNames: ['wagerId'], buildArgs: sigArgs('wagerId'),
+    paramNames: ['wagerId'],
   }),
   declareWinner: withSigAction({
     contract: 'wagerRegistry', typeName: 'DeclareWinnerIntent', actorField: 'actor',
-    fn: 'declareWinnerWithSig', paramNames: ['wagerId', 'winner'],
-    buildArgs: (params, signer, intent) => [
-      params.wagerId, params.winner, signer, intent.uniquenessMarker,
-      intent.validAfter, intent.validBefore, intent.signature,
-    ],
+    paramNames: ['wagerId', 'winner'],
   }),
 
   // ---- WagerRegistry, money-in (payment class) ----
   createWager: withAuthAction({
     contract: 'wagerRegistry', typeName: 'CreateWagerIntent', actorField: 'creator',
-    fn: 'createWagerWithAuthorization',
     paramNames: [
       'opponent', 'arbitrator', 'token', 'creatorStake', 'opponentStake', 'acceptDeadline',
       'resolveDeadline', 'resolutionType', 'conditionId', 'creatorIsYes', 'metadataHash',
       'metadataUri', 'termsVersionHash',
     ],
-    buildArgs: (params, signer, intent) => [
-      [
-        params.opponent, params.arbitrator, params.token, params.creatorStake, params.opponentStake,
-        params.acceptDeadline, params.resolveDeadline, params.resolutionType, params.conditionId,
-        params.creatorIsYes, params.metadataHash, params.metadataUri, params.termsVersionHash,
-        intent.authorization.nonce, // paymentNonce — asserted on-chain against stakeAuth.nonce
-      ],
-      signer, intent.uniquenessMarker, intent.validAfter, intent.validBefore,
-      intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
   }),
   acceptWager: withAuthAction({
     contract: 'wagerRegistry', typeName: 'AcceptWagerIntent', actorField: 'taker',
-    fn: 'acceptWagerWithAuthorization', paramNames: ['wagerId'],
-    buildArgs: (params, signer, intent) => [
-      params.wagerId, signer, intent.uniquenessMarker, intent.validAfter, intent.validBefore,
-      intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
+    paramNames: ['wagerId'],
   }),
   acceptOpenWager: withAuthAction({
     contract: 'wagerRegistry', typeName: 'AcceptWagerIntent', actorField: 'taker',
-    fn: 'acceptOpenWagerWithAuthorization', paramNames: ['wagerId', 'claimCodeSig'],
-    buildArgs: (params, signer, intent) => [
-      params.wagerId, signer, params.claimCodeSig, intent.uniquenessMarker, intent.validAfter,
-      intent.validBefore, intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
+    paramNames: ['wagerId', 'claimCodeSig'],
   }),
 
   // ---- MembershipManager ----
   purchaseTier: withAuthAction({
     contract: 'membershipManager', typeName: 'PurchaseTierIntent', actorField: 'member',
-    fn: 'purchaseTierWithAuthorization', paramNames: ['role', 'tier', 'acceptedTermsHash'],
-    buildArgs: (params, signer, intent) => [
-      params.role, params.tier, params.acceptedTermsHash, signer, intent.uniquenessMarker,
-      intent.validAfter, intent.validBefore, intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
+    paramNames: ['role', 'tier', 'acceptedTermsHash'],
   }),
   upgradeTier: withAuthAction({
     contract: 'membershipManager', typeName: 'UpgradeTierIntent', actorField: 'member',
-    fn: 'upgradeTierWithAuthorization', paramNames: ['role', 'tier', 'acceptedTermsHash'],
-    buildArgs: (params, signer, intent) => [
-      params.role, params.tier, params.acceptedTermsHash, signer, intent.uniquenessMarker,
-      intent.validAfter, intent.validBefore, intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
+    paramNames: ['role', 'tier', 'acceptedTermsHash'],
   }),
   extendMembership: withAuthAction({
     contract: 'membershipManager', typeName: 'ExtendMembershipIntent', actorField: 'member',
-    fn: 'extendMembershipWithAuthorization', paramNames: ['role'],
-    buildArgs: (params, signer, intent) => [
-      params.role, signer, intent.uniquenessMarker, intent.validAfter, intent.validBefore,
-      intent.signature, stakeAuthOf(intent), feeAuthOf(intent),
-    ],
+    paramNames: ['role'],
   }),
   redeemVoucher: withSigAction({
     contract: 'membershipManager', typeName: 'RedeemVoucherIntent', actorField: 'redeemer',
-    fn: 'redeemVoucherWithSig', paramNames: ['voucherId', 'acceptedTermsHash'],
-    buildArgs: (params, signer, intent) => [
-      params.voucherId, params.acceptedTermsHash, signer, intent.uniquenessMarker,
-      intent.validAfter, intent.validBefore, intent.signature,
-    ],
+    paramNames: ['voucherId', 'acceptedTermsHash'],
   }),
 
   // ---- Tier-2 group pools (spec 035/036) ----
   // Signer-attributed: verified under the clone domain, forwarded through the whitelisted factory.
-  poolCloseJoining: poolSigAction({ typeName: 'CloseJoining', actorField: 'creator', fn: 'closeJoiningWithSigFor' }),
-  poolCancel: poolSigAction({ typeName: 'Cancel', actorField: 'creator', fn: 'cancelWithSigFor' }),
-  poolRefund: poolSigAction({ typeName: 'Refund', actorField: 'member', fn: 'refundWithSigFor' }),
+  poolCloseJoining: poolSigAction({ typeName: 'CloseJoining', actorField: 'creator' }),
+  poolCancel: poolSigAction({ typeName: 'Cancel', actorField: 'creator' }),
+  poolRefund: poolSigAction({ typeName: 'Refund', actorField: 'member' }),
   poolApprove: poolSigAction({
-    typeName: 'ApproveOutcome', actorField: 'member', fn: 'approveWithSigFor',
-    extraParams: ['proposalId'], buildExtraArgs: (p) => [p.proposalId],
+    typeName: 'ApproveOutcome', actorField: 'member',
+    extraParams: ['proposalId'],
   }),
   poolProposeOutcome: poolSigAction({
     // proposalId is signed in the struct; entries is the calldata preimage the contract re-hashes.
-    typeName: 'ProposeOutcome', actorField: 'creator', fn: 'proposeOutcomeWithSigFor',
-    extraParams: ['entries', 'proposalId'], buildExtraArgs: (p) => [p.entries],
+    typeName: 'ProposeOutcome', actorField: 'creator',
+    extraParams: ['entries', 'proposalId'],
     // The signed proposalId MUST be the hash of the revealed matrix (the contract asserts the same),
     // so a mismatched pair is rejected before the engine wastes a submission.
     verifyParams: (p) => {
@@ -378,8 +250,8 @@ export const ACTIONS = {
     },
   }),
   poolClaim: poolSigAction({
-    typeName: 'ClaimShare', actorField: 'winner', fn: 'claimWithSigFor',
-    extraParams: ['entries', 'index', 'recipient'], buildExtraArgs: (p) => [p.entries, p.index, p.recipient],
+    typeName: 'ClaimShare', actorField: 'winner',
+    extraParams: ['entries', 'index', 'recipient'],
   }),
 
   // createPool is verified under the FACTORY's own domain (no clone exists yet); attributed to `creator`.
@@ -389,18 +261,8 @@ export const ACTIONS = {
     domainContract: 'wagerPoolFactory',
     typeName: 'CreatePool',
     actorField: 'creator',
-    fn: 'createPoolWithSig',
     paramNames: ['token', 'buyIn', 'maxMembers', 'thresholdBips', 'acceptDeadline', 'resolveDeadline'],
     buildMessage: poolBuildMessage('CreatePool', 'creator'),
-    encode: (params, signer, intent) =>
-      entrypointInterface.encodeFunctionData('createPoolWithSig', [
-        [params.token, params.buyIn, params.maxMembers, params.thresholdBips, params.acceptDeadline, params.resolveDeadline],
-        signer,
-        intent.uniquenessMarker,
-        intent.validAfter,
-        intent.validBefore,
-        intent.signature,
-      ]),
   },
 
   // Payment (EIP-3009): attribution comes SOLELY from the token authorization — no separate intent
@@ -412,48 +274,37 @@ export const ACTIONS = {
     authOnly: true,
     authToParam: 'pool',
     provenanceParam: 'pool',
-    fn: 'joinWithAuthorizationFor',
     paramNames: ['pool'],
-    encode: (params, signer, intent) => {
-      const a = intent.authorization
-      return entrypointInterface.encodeFunctionData('joinWithAuthorizationFor', [
-        params.pool, a.from, a.value, a.validAfter, a.validBefore, a.nonce, a.v, a.r, a.s,
-      ])
-    },
   },
 
   // ---- Callsign registry (spec 054) — signer-attributed; owner == recovered signer ----
   callsignCommit: withSigAction({
     contract: 'callsignRegistry', typeName: 'CommitCallsignIntent', actorField: 'owner',
-    fn: 'commitWithSig', paramNames: ['commitment'],
-    buildArgs: (p, signer, intent) => [signer, p.commitment, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['commitment'],
   }),
   callsignRegister: withSigAction({
     contract: 'callsignRegistry', typeName: 'RegisterCallsignIntent', actorField: 'owner',
-    fn: 'registerWithSig', paramNames: ['callsign', 'salt'],
-    buildArgs: (p, signer, intent) => [signer, p.callsign, p.salt, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['callsign', 'salt'],
   }),
   callsignChange: withSigAction({
     contract: 'callsignRegistry', typeName: 'ChangeCallsignIntent', actorField: 'owner',
-    fn: 'changeCallsignWithSig', paramNames: ['newCallsign', 'salt'],
-    buildArgs: (p, signer, intent) => [signer, p.newCallsign, p.salt, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['newCallsign', 'salt'],
   }),
   callsignRelease: withSigAction({
     contract: 'callsignRegistry', typeName: 'ReleaseCallsignIntent', actorField: 'owner',
-    fn: 'releaseWithSig', paramNames: ['callsignHash'],
-    buildArgs: (p, signer, intent) => [signer, p.callsignHash, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['callsignHash'],
   }),
   callsignRequestRepoint: withSigAction({
     contract: 'callsignRegistry', typeName: 'RequestRepointIntent', actorField: 'owner',
-    fn: 'requestRepointWithSig', paramNames: ['callsignHash', 'newOwner'],
-    buildArgs: (p, signer, intent) => [signer, p.callsignHash, p.newOwner, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['callsignHash', 'newOwner'],
   }),
   callsignCancelRepoint: withSigAction({
     contract: 'callsignRegistry', typeName: 'CancelRepointIntent', actorField: 'owner',
-    fn: 'cancelRepointWithSig', paramNames: ['callsignHash'],
-    buildArgs: (p, signer, intent) => [signer, p.callsignHash, intent.uniquenessMarker, intent.validAfter, intent.validBefore, intent.signature],
+    paramNames: ['callsignHash'],
   }),
 }
+
+for (const [name, def] of Object.entries(ACTIONS)) def.encode = encodeFor(name)
 
 /** Allowed action names per target contract key — the version-pinned allow-list (FR-025). */
 export function actionsForContract(contractKey) {

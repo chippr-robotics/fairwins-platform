@@ -234,4 +234,30 @@ describe('useGaslessWrite — the chain is named, not inherited (spec 110 T027)'
     await expect(cfg.selfSubmit(7)).resolves.toBe('0xhash')
     expect(switchNetwork).not.toHaveBeenCalled()
   })
+
+  // B-054: what the member is offered when a request has no answer.
+  it('sends an unanswered request from the wallet on its own chain, and names what it acts on', async () => {
+    const sendTransaction = vi.fn(async () => ({ wait: async () => ({ hash: '0xmine', status: 1 }) }))
+    h.useWeb3.mockReturnValue({ signer: { sendTransaction, getAddress: async () => '0xME' }, chainId: 137 })
+    renderHook(() => useGaslessWrite('claimPayout', { params: (id) => ({ wagerId: id }), selfSubmit: vi.fn() }))
+    const cfg = h.useIntentAction.mock.calls[0][0]
+    expect(cfg.subjectFor(7n)).toBe('7')
+    await expect(cfg.getAccount()).resolves.toBe('0xME')
+    await expect(cfg.sendTransaction({ to: '0x1', data: '0x2' }, { chainId: 137 })).resolves.toMatchObject({ hash: '0xmine' })
+    expect(sendTransaction).toHaveBeenCalledWith({ to: '0x1', data: '0x2' })
+  })
+
+  it('does not send it from a wallet left on another chain', async () => {
+    const sendTransaction = vi.fn()
+    h.useWeb3.mockReturnValue({ signer: { sendTransaction }, chainId: 137 })
+    renderHook(() => useGaslessWrite('claimPayout', { params: () => ({}), selfSubmit: vi.fn() }))
+    await expect(h.useIntentAction.mock.calls[0][0].sendTransaction({}, { chainId: 63 })).rejects.toThrow()
+    expect(sendTransaction).not.toHaveBeenCalled()
+  })
+
+  it('offers no send to a session with no transaction signer', () => {
+    h.useWeb3.mockReturnValue({ signer: null, chainId: 137 })
+    renderHook(() => useGaslessWrite('claimPayout', { params: () => ({}), selfSubmit: vi.fn() }))
+    expect(h.useIntentAction.mock.calls[0][0].sendTransaction).toBeUndefined()
+  })
 })

@@ -8,7 +8,8 @@
  * signed EIP-712 struct, and the money leg is a recipient-bound EIP-3009 `receiveWithAuthorization`
  * stapled to the action via `paymentNonce` (FR-007/FR-013).
  *
- * Error contract (see ./errors.js): RelayerUnavailable (429/503/network/timeout — self-submit),
+ * Error contract (see ./errors.js): RelayerUnavailable (not taken: 429, explained 503 — self-submit),
+ * RelayOutcomeUnknown (a post with no settling answer — find out; never send again by itself),
  * PaymentUnsupportedOnChain (FR-020 pre-sign domain check — self-submit),
  * RelayRejected (gateway validation verdict — surface `code`/`reason`).
  */
@@ -24,11 +25,14 @@ import {
   wagerPoolFactoryDomain,
   wagerRegistryDomain,
 } from './intentTypes'
-import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from './errors'
+import { PaymentUnsupportedOnChain, RelayOutcomeUnknown, RelayRejected, RelayerUnavailable } from './errors'
 
 const DEFAULT_VALIDITY_SECONDS = 3600
 const RELAY_TIMEOUT_MS = 15000
 const HEALTH_BUDGET_MS = 2000
+const LOOKUP_TIMEOUT_MS = 5000
+/** How a gateway from before B-054 words the one 503 that does not mean "not submitted". */
+const OLD_ENGINE_FAILURE = /submission engine unavailable/i
 
 /** The configured relay-gateway base URL, or '' when unset. Read at call time so tests can stub the env. */
 export function relayerBaseUrl() {
@@ -238,26 +242,48 @@ export async function signIntent({
  * @param {object} intent - the body built by signIntent
  * @param {{baseUrl?: string, timeoutMs?: number}} [opts]
  * @returns {Promise<{intentId: string, status: string, txHash?: string}>}
- * @throws {RelayerUnavailable} on unset base URL, network error, timeout, 429 or 503 → self-submit
- * @throws {RelayRejected} on any other non-2xx (gateway `error.code` preserved)
+ * @throws {RelayerUnavailable} nothing was taken (unset base URL, 429, a 503 the gateway explains)
+ * @throws {RelayOutcomeUnknown} it may have been taken (timeout, network error, unexplained or
+ *   unknown-submission error, 5xx, 408, duplicate_in_flight, a 2xx with no intentId)
+ * @throws {RelayRejected} any other 4xx (gateway `error.code` preserved)
  */
 export async function relayIntent(intent, { baseUrl, timeoutMs = RELAY_TIMEOUT_MS } = {}) {
   const base = baseUrl != null ? baseUrl.replace(/\/$/, '') : relayerBaseUrl()
   if (!base) throw new RelayerUnavailable('No relayer configured (VITE_RELAYER_URL unset)', { code: 'relayer_unset' })
 
-  const res = await boundedFetch(
-    `${base}/v1/intents`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(intent) },
-    timeoutMs
-  )
+  let res
+  try {
+    res = await boundedFetch(
+      `${base}/v1/intents`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(intent) },
+      timeoutMs
+    )
+  } catch (e) {
+    // The request may have arrived; only the answer is certainly missing.
+    throw new RelayOutcomeUnknown(`No answer from the relayer: ${e?.message || e}`, { code: e?.code, cause: e })
+  }
   const data = await readJson(res)
 
-  if (res.status === 429 || res.status === 503) {
+  const error = data?.error
+  // A 503 means "not taken" only when the gateway itself says so: a proxy's 503 page does not.
+  const refused503 =
+    res.status === 503 &&
+    !!error?.code &&
+    error.submission !== 'unknown' &&
+    (error.submission === 'none' || !OLD_ENGINE_FAILURE.test(error.reason || ''))
+  if (res.status === 429 || refused503) {
     const retryAfter = Number(res.headers?.get?.('Retry-After'))
     throw new RelayerUnavailable(data?.error?.reason || `Relayer unavailable (HTTP ${res.status})`, {
       code: data?.error?.code || (res.status === 429 ? 'backpressure' : 'unavailable'),
       status: res.status,
       retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : null,
+    })
+  }
+  // 409 duplicate_in_flight is this very intent being relayed already.
+  if (res.status >= 500 || res.status === 408 || res.status === 409) {
+    throw new RelayOutcomeUnknown(error?.reason || `The relayer did not say what happened (HTTP ${res.status})`, {
+      code: error?.code || 'no_verdict',
+      status: res.status,
     })
   }
   if (!res.ok) {
@@ -268,7 +294,7 @@ export async function relayIntent(intent, { baseUrl, timeoutMs = RELAY_TIMEOUT_M
     })
   }
   if (!data || typeof data.intentId !== 'string') {
-    throw new RelayerUnavailable('Relayer returned no intentId', { code: 'bad_response', status: res.status })
+    throw new RelayOutcomeUnknown('Relayer returned no intentId', { code: 'bad_response', status: res.status })
   }
   return { intentId: data.intentId, status: data.status, ...(data.txHash ? { txHash: data.txHash } : {}) }
 }
@@ -294,6 +320,25 @@ export async function pollStatus(intentId, { baseUrl, timeoutMs = RELAY_TIMEOUT_
     })
   }
   return data
+}
+
+/**
+ * Ask what became of a posted intent (`GET /v1/intents/lookup/:chainId/:marker`). Returns null
+ * whenever the gateway cannot say — no record, an older gateway, or no answer. Null is never
+ * "not submitted".
+ *
+ * @returns {Promise<null | {state: 'in_progress'|'accepted'|'not_submitted'|'unknown', intentId?: string, txHash?: string}>}
+ */
+export async function lookupIntent(chainId, marker, { baseUrl, timeoutMs = LOOKUP_TIMEOUT_MS } = {}) {
+  const base = baseUrl != null ? baseUrl.replace(/\/$/, '') : relayerBaseUrl()
+  if (!base) return null
+  try {
+    const res = await boundedFetch(`${base}/v1/intents/lookup/${Number(chainId)}/${marker}`, { method: 'GET' }, timeoutMs)
+    const data = res.ok ? await readJson(res) : null
+    return typeof data?.state === 'string' ? data : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -350,6 +395,7 @@ export function makeRelayer(chainId) {
     baseUrl: base,
     relayIntent: (intent, opts = {}) => relayIntent(intent, { baseUrl: base, ...opts }),
     pollStatus: (intentId, opts = {}) => pollStatus(intentId, { baseUrl: base, ...opts }),
+    lookupIntent: (chain, marker, opts = {}) => lookupIntent(chain, marker, { baseUrl: base, ...opts }),
     probeHealth: (opts = {}) => probeHealth(chainId, { baseUrl: base, ...opts }),
   }
 }

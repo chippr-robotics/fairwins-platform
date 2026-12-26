@@ -14,6 +14,7 @@ const INTENT_STATUS_LABELS = {
   signing: 'Waiting for your signature…',
   signed: 'Signed — not yet submitted',
   submitting: 'Submitting…',
+  checking: 'Checking whether your request was sent…',
   pending: 'Pending on-chain…',
   confirmed: 'Confirmed',
   failed: 'Failed',

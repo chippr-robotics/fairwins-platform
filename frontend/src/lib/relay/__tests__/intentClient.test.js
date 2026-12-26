@@ -9,8 +9,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ethers } from 'ethers'
-import { makeRelayer, signIntent, relayIntent, pollStatus, probeHealth, randomNonce } from '../intentClient'
-import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from '../errors'
+import { makeRelayer, signIntent, relayIntent, lookupIntent, pollStatus, probeHealth, randomNonce } from '../intentClient'
+import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable, RelayOutcomeUnknown } from '../errors'
 import { stablecoinDomain, wagerRegistryDomain, membershipManagerDomain } from '../intentTypes'
 
 const RELAYER_URL = 'https://relayer.fairwins.example'
@@ -298,10 +298,61 @@ describe('intent relay client', () => {
       expect(err.code).toBe('killswitch_active')
     })
 
-    it('throws RelayerUnavailable on a network error', async () => {
+    const answer = (status, body) => ({
+      ok: status < 300,
+      status,
+      headers: { get: () => null },
+      json: async () => {
+        if (body === undefined) throw new SyntaxError('not json')
+        return body
+      },
+    })
+    const gatewayError = (code, reason, submission) => ({ error: { code, reason, ...(submission ? { submission } : {}) } })
+
+    // B-054: none of these says the intent was not taken, so none may trigger a self-submit.
+    it.each([
+      ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['a timeout', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))],
+      ['a proxy 502', async () => answer(502)],
+      ['a proxy 503', async () => answer(503)],
+      ['a proxy 504', async () => answer(504)],
+      ['a 408', async () => answer(408)],
+      ['a gateway 500', async () => answer(500, gatewayError('internal', 'internal error'))],
+      ['engine unanswered', async () => answer(503, gatewayError('chain_unavailable', 'x', 'unknown'))],
+      ['engine unanswered, repeatable action', async () => answer(500, gatewayError('submission_unknown', 'x', 'unknown'))],
+      ['an older gateway whose engine failed', async () => answer(503, gatewayError('chain_unavailable', 'submission engine unavailable; use self-submit'))],
+      ['duplicate_in_flight', async () => answer(409, gatewayError('duplicate_in_flight', 'already being relayed'))],
+      ['a 2xx with no intentId', async () => answer(202, {})],
+    ])('throws RelayOutcomeUnknown on %s', async (_name, respond) => {
       vi.stubEnv('VITE_RELAYER_URL', RELAYER_URL)
-      globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+      globalThis.fetch = vi.fn(respond)
+      await expect(relayIntent(intentBody)).rejects.toBeInstanceOf(RelayOutcomeUnknown)
+    })
+
+    it.each([
+      ['a 429 from anything', answer(429)],
+      ['engine never reached', answer(503, gatewayError('chain_unavailable', 'submission engine unavailable; use self-submit', 'none'))],
+      ['a check that took too long', answer(503, gatewayError('chain_unavailable', 'checking this request took too long'))],
+    ])('throws RelayerUnavailable (not taken) on %s', async (_name, response) => {
+      vi.stubEnv('VITE_RELAYER_URL', RELAYER_URL)
+      globalThis.fetch = vi.fn().mockResolvedValue(response)
       await expect(relayIntent(intentBody)).rejects.toBeInstanceOf(RelayerUnavailable)
+    })
+
+    it('lookupIntent says null, never "not submitted", for no record, an old gateway or no answer', async () => {
+      vi.stubEnv('VITE_RELAYER_URL', RELAYER_URL)
+      for (const respond of [
+        async () => answer(404, gatewayError('not_found', 'no record')),
+        async () => answer(404),
+        () => Promise.reject(new TypeError('offline')),
+        async () => answer(200, {}),
+      ]) {
+        globalThis.fetch = vi.fn(respond)
+        await expect(lookupIntent(137, '0xab')).resolves.toBeNull()
+      }
+      globalThis.fetch = vi.fn().mockResolvedValue(answer(200, { state: 'not_submitted' }))
+      await expect(lookupIntent(137, '0xab')).resolves.toEqual({ state: 'not_submitted' })
+      expect(globalThis.fetch.mock.calls[0][0]).toBe(`${RELAYER_URL}/v1/intents/lookup/137/0xab`)
     })
 
     it('throws RelayRejected with the gateway error.code on validation failures', async () => {

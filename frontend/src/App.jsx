@@ -32,6 +32,7 @@ import { ActivityProvider } from './contexts/ActivityProvider.jsx'
 import { NavDrawerProvider } from './contexts/NavDrawerContext.jsx'
 import ActivityNotificationBridge from './components/notifications/ActivityNotificationBridge'
 import SignerRequestHost from './components/account/SignerRequestHost'
+import RelayDecisionHost from './components/intents/RelayDecisionHost'
 import AppNavDrawer from './components/nav/AppNavDrawer'
 import AttentionFocus from './components/nav/AttentionFocus'
 import AssistantLauncher from './components/assistant/AssistantLauncher'
@@ -94,6 +95,8 @@ function AppLayout() {
           {/* Spec 088: the deferred-signing ceremony host — unlock/device dialogs render HERE,
               at the moment a signature is needed, never at account-switch time. */}
           <SignerRequestHost />
+          {/* B-054: asks what to do when a relayed request got no answer. */}
+          <RelayDecisionHost />
           {/* Spec 007 (US4): client-side eligibility notice gate before any app content. */}
           <EntryGate />
           {/* Entering the app with no account opens the unlock dialog by itself —

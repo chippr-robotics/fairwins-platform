@@ -6,20 +6,38 @@
  * payment-class intent (PaymentUnsupportedOnChain, FR-020). `selfSubmit` is therefore MANDATORY — the
  * hook throws at wiring time if it is missing, so no call site can ship a gasless-only dead end.
  *
+ * NO ANSWER IS NOT A REFUSAL (B-054). The automatic fallback runs only when the intent was
+ * certainly not taken. A post that ends without a settling answer (RelayOutcomeUnknown) goes to
+ * `checking`: the gateway and the chain are asked, and if neither settles it the member chooses —
+ * check again, send the SAME signed request from their wallet, cancel it, or stop. Until it is
+ * settled it is remembered on the device, and the next run of the same action settles it before
+ * anything new is signed.
+ *
  * Honest status (FR-018/SC-007): the machine is
- *   idle → signing → signed → submitting → pending → confirmed | failed | expired | invalidated
+ *   idle → signing → signed → submitting → (checking →) pending → confirmed | failed | expired | invalidated
  * plus the fallback leg `self-submitting → confirmed | self-submitted`. 'confirmed' is NEVER set
- * before a txHash-bearing confirmed relay status or a mined self-submit receipt.
+ * before a txHash-bearing confirmed relay status, a mined transaction, or the chain reporting the
+ * intent's nonce used.
  *
  * Activity (spec 031): the provider's feed is poll-sourced with no push API, so lifecycle entries are
  * emitted through the pluggable `onActivity(entry)` callback using the spec-031 ActivityEntry shape
  * (`type ∈ intent-submitted|intent-confirmed|intent-failed|intent-expired|intent-invalidated`,
  * `domain: 'intents'`) — wire it to an ActivitySource aux buffer or a toast, as the call site prefers.
  */
-import { incompleteOutcomeMessage } from '../chains/receiptOutcome'
+import { OUTCOME_UNRESOLVED, incompleteOutcomeMessage } from '../chains/receiptOutcome'
 import { useCallback, useRef, useState } from 'react'
 import { makeRelayer } from './intentClient'
-import { PaymentUnsupportedOnChain, RelayerUnavailable } from './errors'
+import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from './errors'
+import { askRelayDecision } from './relayDecision'
+import {
+  cancelTransaction,
+  findOut,
+  findUnsettled,
+  forgetUnsettled,
+  intentTransaction,
+  readNonce,
+  rememberUnsettled,
+} from './sentIntent'
 
 /** Client lifecycle states (spec 035 data-model.md "Intent Status"). */
 export const INTENT_STATUS = {
@@ -27,6 +45,7 @@ export const INTENT_STATUS = {
   SIGNING: 'signing',
   SIGNED: 'signed',
   SUBMITTING: 'submitting',
+  CHECKING: 'checking',
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
   FAILED: 'failed',
@@ -38,6 +57,36 @@ export const INTENT_STATUS = {
 
 const DEFAULT_POLL_INTERVAL_MS = 4000
 const DEFAULT_MAX_POLL_MS = 180000
+const DEFAULT_SETTLE_ROUNDS = 3
+const DEFAULT_SETTLE_INTERVAL_MS = 3000
+
+export const EARLIER_REQUEST_DONE_MESSAGE =
+  'Your earlier request went through. Nothing new was sent. Check it before you do this again.'
+
+const CANCELLED_MESSAGE = 'You cancelled the earlier request. Nothing from it can take effect now.'
+
+/** Lives for the tab: a second tap while the first is still being sent must not sign a copy. */
+const sending = new Set()
+
+/**
+ * An error callers already treat as "some of this may have happened" (spec 126): no retry offered,
+ * nothing sent again by itself, and `message` shown instead of "failed".
+ */
+function unsettledError(message) {
+  const error = new Error(message)
+  error.code = OUTCOME_UNRESOLVED
+  error.shortMessage = message
+  error.userMessage = message
+  return error
+}
+
+function unansweredMessage(intent) {
+  const until = new Date(Number(intent.validBefore) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return (
+    `The relayer did not answer, so we do not know whether your request was sent. It can still go through until ${until}. ` +
+    'Check before you do it again. Starting the same action here lets you check it, send it from your wallet, or cancel it.'
+  )
+}
 
 const ENTRY_SEVERITY = { confirmed: 'success', failed: 'error', expired: 'warning', invalidated: 'info', submitted: 'info' }
 
@@ -104,6 +153,14 @@ function txHashOf(receipt) {
  * @param {number} [args.pollIntervalMs=4000]
  * @param {number} [args.maxPollMs=180000] - polling budget; past it the intent stays 'pending'
  *   (honest — the relayer may still land it) unless its validBefore has passed ('expired')
+ * @param {(tx: {to: string, data: string}, intent: object) => Promise<object>} [args.sendTransaction] -
+ *   send from the member's wallet on `intent.chainId` and resolve with the MINED receipt. Without
+ *   it an unanswered intent can only be checked or left.
+ * @param {(...runArgs) => string} [args.subjectFor] - what this run acts on (`subjectOf(params)`)
+ * @param {() => Promise<string|null>} [args.getAccount] - the signing address, without a prompt
+ * @param {number} [args.relayTimeoutMs] - override the post's time budget
+ * @param {number} [args.settleRounds=3] - times to ask before asking the member
+ * @param {number} [args.settleIntervalMs=3000]
  * @returns {{status: string, intent: object|null, result: object|null, error: Error|null,
  *   run: (...args) => Promise<object>, invalidate: (write?: Function) => Promise<void>,
  *   selfSubmitNow: (...args) => Promise<object>, reset: () => void}}
@@ -117,6 +174,12 @@ export function useIntentAction({
   onActivity,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   maxPollMs = DEFAULT_MAX_POLL_MS,
+  sendTransaction,
+  subjectFor,
+  getAccount,
+  relayTimeoutMs,
+  settleRounds = DEFAULT_SETTLE_ROUNDS,
+  settleIntervalMs = DEFAULT_SETTLE_INTERVAL_MS,
 }) {
   // Never-stranded rule: refuse to wire a gasless flow with no self-submit twin (FR-014).
   if (typeof selfSubmit !== 'function') {
@@ -177,6 +240,152 @@ export function useIntentAction({
   )
 
   /**
+   * Settle an intent that has no answer. Asks the gateway and the chain, then the member.
+   *
+   * @returns {Promise<{kind: 'accepted'|'done'|'not-sent'|'cancelled'|'left', intentId?: string,
+   *   txHash?: string, byMember?: boolean}>}
+   */
+  const settle = useCallback(
+    async (signed, relayer) => {
+      setStatus(INTENT_STATUS.CHECKING)
+      let found
+      for (let round = 0; round < settleRounds; round += 1) {
+        if (round > 0) await sleep(settleIntervalMs)
+        found = await findOut(signed, relayer)
+        if (found.kind !== 'pending') return found
+      }
+      let problem = null
+      for (;;) {
+        const cancel = cancelTransaction(signed)
+        const choice = await askRelayDecision({
+          action: signed.action,
+          validBefore: Number(signed.validBefore),
+          canSend: typeof sendTransaction === 'function',
+          canCancel: typeof sendTransaction === 'function' && !!cancel,
+          problem,
+        })
+        if (choice !== 'check' && choice !== 'send' && choice !== 'cancel') return { kind: 'left' }
+        problem = null
+        if (choice !== 'check') {
+          try {
+            const receipt = await sendTransaction(choice === 'send' ? intentTransaction(signed) : cancel, signed)
+            return choice === 'send' ? { kind: 'done', txHash: txHashOf(receipt), byMember: true } : { kind: 'cancelled' }
+          } catch (e) {
+            // A revert here is often the relayed copy having landed first; the chain says.
+            problem = e?.shortMessage || e?.message || 'Your wallet did not send it.'
+          }
+        }
+        found = await findOut(signed, relayer)
+        if (found.kind !== 'pending') return found
+        problem ??= 'Still no answer.'
+      }
+    },
+    [sendTransaction, settleRounds, settleIntervalMs]
+  )
+
+  /** A mined or chain-recorded intent. */
+  const finishDone = useCallback(
+    (signed, { intentId, txHash } = {}) => {
+      forgetUnsettled(signed)
+      unsubmittedRef.current = null
+      const res = { via: 'relay', ...(intentId ? { intentId } : {}), txHash: txHash ?? null }
+      setResult(res)
+      setStatus(INTENT_STATUS.CONFIRMED)
+      emit('confirmed', { intentId, txHash, uniquenessMarker: signed.uniquenessMarker })
+      return res
+    },
+    [emit]
+  )
+
+  const finishUnsettled = useCallback((signed, message, keep = true) => {
+    if (!keep) forgetUnsettled(signed)
+    const e = unsettledError(message)
+    setStatus(INTENT_STATUS.PENDING)
+    setError(e)
+    return { via: 'relay', error: e }
+  }, [])
+
+  const finishCancelled = useCallback(
+    (signed) => {
+      forgetUnsettled(signed)
+      unsubmittedRef.current = null
+      setStatus(INTENT_STATUS.INVALIDATED)
+      emit('invalidated', { uniquenessMarker: signed.uniquenessMarker })
+      return { via: 'relay', status: 'invalidated', error: new Error(CANCELLED_MESSAGE) }
+    },
+    [emit]
+  )
+
+  /** Poll an accepted intent to a terminal state or the end of the budget. */
+  const follow = useCallback(
+    async (signed, relayer, intentId) => {
+      setStatus(INTENT_STATUS.PENDING)
+      const deadline = Date.now() + maxPollMs
+      let last
+      while (Date.now() <= deadline) {
+        try {
+          last = await relayer.pollStatus(intentId)
+        } catch {
+          last = null // transient status-check failure — keep polling within the budget
+        }
+        if (last && last.status === 'confirmed' && last.txHash) return finishDone(signed, { intentId, txHash: last.txHash })
+        if (last && (last.status === 'failed' || last.status === 'rejected')) {
+          // The engine may have sent it twice; the copy it tracks can revert after the other landed.
+          if ((await readNonce(signed)).used) return finishDone(signed, { intentId })
+          const e = new Error(last.reason || `Relayed ${action} ${last.status}`)
+          setStatus(INTENT_STATUS.FAILED)
+          setError(e)
+          emit('failed', { intentId, uniquenessMarker: signed.uniquenessMarker, message: e.message })
+          return { via: 'relay', intentId, error: e }
+        }
+        if (signed.validBefore && Date.now() / 1000 > Number(signed.validBefore)) break
+        await sleep(pollIntervalMs)
+      }
+      // Poll budget exhausted without a terminal status: stay honestly 'pending' unless expired.
+      if (signed.validBefore && Date.now() / 1000 > Number(signed.validBefore)) {
+        setStatus(INTENT_STATUS.EXPIRED)
+        emit('expired', { intentId, uniquenessMarker: signed.uniquenessMarker })
+        return { via: 'relay', intentId, status: 'expired' }
+      }
+      return { via: 'relay', intentId, status: 'pending' }
+    },
+    [maxPollMs, pollIntervalMs, finishDone, emit, action]
+  )
+
+  /**
+   * An earlier run of this same action left a signed intent unsettled. Settle it before anything
+   * new is signed. Resolves null when it can never have taken effect, so this run goes ahead.
+   */
+  const resume = useCallback(
+    async (earlier, relayer, subject) => {
+      unsubmittedRef.current = earlier
+      setIntent(earlier)
+      const found = await settle(earlier, relayer)
+      if (found.kind === 'not-sent') {
+        forgetUnsettled(earlier)
+        return null
+      }
+      if (found.kind === 'cancelled') return finishCancelled(earlier)
+      if (found.kind === 'left') return finishUnsettled(earlier, unansweredMessage(earlier))
+      let done = found
+      if (found.kind === 'accepted') {
+        const followed = await follow(earlier, relayer, found.intentId)
+        forgetUnsettled(earlier)
+        if (followed.error) return followed
+        if (followed.status) {
+          return finishUnsettled(earlier, 'Your earlier request was accepted and is still pending. Nothing new was sent.', false)
+        }
+        done = followed
+      }
+      // Where the action names what it acts on, the earlier request WAS this one. Where it does not
+      // (a new wager, pool or membership period), the member may mean a second: say so instead.
+      if (subject) return finishDone(earlier, done)
+      return finishUnsettled(earlier, EARLIER_REQUEST_DONE_MESSAGE, false)
+    },
+    [settle, follow, finishDone, finishCancelled, finishUnsettled]
+  )
+
+  /**
    * Execute the action: probe → sign → relay → poll, self-submitting on any availability gap.
    * Arguments are forwarded verbatim to buildIntent and (on fallback) selfSubmit.
    */
@@ -186,99 +395,98 @@ export function useIntentAction({
       setResult(null)
       setIntent(null)
 
-      // Relayer unset → gasless disabled → self-submit (the dormant-safe default).
-      const relayer = makeRelayer(chainId)
-      if (!relayer) return runSelfSubmit('relayer-unset', runArgs)
-
-      // Failed health probe routes to self-submit BEFORE the user signs (FR-016).
-      const healthy = await relayer.probeHealth()
-      if (!healthy) return runSelfSubmit('relayer-unhealthy', runArgs)
-
-      setStatus(INTENT_STATUS.SIGNING)
-      let signed
-      try {
-        signed = await buildIntent(...runArgs)
-      } catch (e) {
-        if (e instanceof PaymentUnsupportedOnChain || e?.code === 'payment_unsupported_on_chain') {
-          return runSelfSubmit('payment-unsupported', runArgs)
-        }
-        setStatus(INTENT_STATUS.FAILED)
+      const subject = subjectFor ? subjectFor(...runArgs) : ''
+      const key = `${chainId}:${action}:${subject}`
+      if (sending.has(key)) {
+        const e = unsettledError('This request is already being sent. Wait for it to finish.')
         setError(e)
         return { via: 'relay', error: e }
       }
-      unsubmittedRef.current = signed
-      setIntent(signed)
-      setStatus(INTENT_STATUS.SIGNED)
-
-      setStatus(INTENT_STATUS.SUBMITTING)
-      let accepted
+      sending.add(key)
       try {
-        accepted = await relayer.relayIntent(signed)
-      } catch (e) {
-        if (e instanceof RelayerUnavailable) return runSelfSubmit(e.code || 'relayer-unavailable', runArgs)
-        if (e instanceof PaymentUnsupportedOnChain || e?.code === 'payment_unsupported_on_chain') {
-          return runSelfSubmit('payment-unsupported', runArgs)
+        const relayer = makeRelayer(chainId)
+
+        // Before anything else: self-submitting around an unsettled request would send it twice too.
+        const signerAddress = getAccount ? await getAccount().catch(() => null) : null
+        const earlier = findUnsettled({ chainId, action, subject, signer: signerAddress })
+        if (earlier) {
+          const settled = await resume(earlier, relayer, subject)
+          if (settled) return settled
         }
-        // A validation verdict (RelayRejected): the intent stays unsubmitted — Invalidate and
-        // self-submit remain available to the caller.
-        setStatus(INTENT_STATUS.FAILED)
-        setError(e)
-        emit('failed', { uniquenessMarker: signed.uniquenessMarker, message: `${action} rejected by relayer: ${e?.reason || e?.message}` })
-        return { via: 'relay', error: e }
-      }
 
-      emit('submitted', { intentId: accepted.intentId, uniquenessMarker: signed.uniquenessMarker })
+        // Relayer unset → gasless disabled → self-submit (the dormant-safe default).
+        if (!relayer) return await runSelfSubmit('relayer-unset', runArgs)
 
-      // Only a txHash-bearing 'confirmed' may render as confirmed (FR-018/SC-007).
-      if (accepted.status === 'confirmed' && accepted.txHash) {
-        unsubmittedRef.current = null
-        const res = { via: 'relay', intentId: accepted.intentId, txHash: accepted.txHash }
-        setResult(res)
-        setStatus(INTENT_STATUS.CONFIRMED)
-        emit('confirmed', { intentId: accepted.intentId, txHash: accepted.txHash, uniquenessMarker: signed.uniquenessMarker })
-        return res
-      }
+        // Failed health probe routes to self-submit BEFORE the user signs (FR-016).
+        const healthy = await relayer.probeHealth()
+        if (!healthy) return await runSelfSubmit('relayer-unhealthy', runArgs)
 
-      setStatus(INTENT_STATUS.PENDING)
-      const deadline = Date.now() + maxPollMs
-      let last
-      while (Date.now() <= deadline) {
+        setStatus(INTENT_STATUS.SIGNING)
+        let signed
         try {
-          last = await relayer.pollStatus(accepted.intentId)
-        } catch {
-          last = null // transient status-check failure — keep polling within the budget
-        }
-        if (last && last.status === 'confirmed' && last.txHash) {
-          unsubmittedRef.current = null
-          const res = { via: 'relay', intentId: accepted.intentId, txHash: last.txHash }
-          setResult(res)
-          setStatus(INTENT_STATUS.CONFIRMED)
-          emit('confirmed', { intentId: accepted.intentId, txHash: last.txHash, uniquenessMarker: signed.uniquenessMarker })
-          return res
-        }
-        if (last && (last.status === 'failed' || last.status === 'rejected')) {
-          const e = new Error(last.reason || `Relayed ${action} ${last.status}`)
+          signed = await buildIntent(...runArgs)
+        } catch (e) {
+          if (e instanceof PaymentUnsupportedOnChain || e?.code === 'payment_unsupported_on_chain') {
+            return await runSelfSubmit('payment-unsupported', runArgs)
+          }
           setStatus(INTENT_STATUS.FAILED)
           setError(e)
-          emit('failed', { intentId: accepted.intentId, uniquenessMarker: signed.uniquenessMarker, message: e.message })
-          return { via: 'relay', intentId: accepted.intentId, error: e }
+          return { via: 'relay', error: e }
         }
-        if (signed.validBefore && Date.now() / 1000 > Number(signed.validBefore)) {
-          setStatus(INTENT_STATUS.EXPIRED)
-          emit('expired', { intentId: accepted.intentId, uniquenessMarker: signed.uniquenessMarker })
-          return { via: 'relay', intentId: accepted.intentId, status: 'expired' }
+        unsubmittedRef.current = signed
+        setIntent(signed)
+        setStatus(INTENT_STATUS.SIGNED)
+
+        setStatus(INTENT_STATUS.SUBMITTING)
+        // Written before the post: a tab closed mid-request is a request with no answer.
+        rememberUnsettled(signed)
+        let accepted
+        try {
+          accepted = await relayer.relayIntent(signed, ...(relayTimeoutMs ? [{ timeoutMs: relayTimeoutMs }] : []))
+        } catch (e) {
+          if (e instanceof RelayerUnavailable) {
+            forgetUnsettled(signed)
+            return await runSelfSubmit(e.code || 'relayer-unavailable', runArgs)
+          }
+          if (e instanceof PaymentUnsupportedOnChain || e?.code === 'payment_unsupported_on_chain') {
+            forgetUnsettled(signed)
+            return await runSelfSubmit('payment-unsupported', runArgs)
+          }
+          if (e instanceof RelayRejected) {
+            // A validation verdict: the intent stays unsubmitted — Invalidate and self-submit
+            // remain available to the caller.
+            forgetUnsettled(signed)
+            setStatus(INTENT_STATUS.FAILED)
+            setError(e)
+            emit('failed', { uniquenessMarker: signed.uniquenessMarker, message: `${action} rejected by relayer: ${e?.reason || e?.message}` })
+            return { via: 'relay', error: e }
+          }
+          // Anything else says nothing about whether it was taken.
+          const found = await settle(signed, relayer)
+          if (found.kind === 'not-sent') {
+            forgetUnsettled(signed)
+            return await runSelfSubmit('relay-not-submitted', runArgs)
+          }
+          if (found.kind === 'done') return finishDone(signed, found)
+          if (found.kind === 'cancelled') return finishCancelled(signed)
+          if (found.kind === 'left') return finishUnsettled(signed, unansweredMessage(signed))
+          accepted = { intentId: found.intentId }
         }
-        await sleep(pollIntervalMs)
+
+        // Accepted: the member is told so, and the gateway can report on it.
+        forgetUnsettled(signed)
+        emit('submitted', { intentId: accepted.intentId, uniquenessMarker: signed.uniquenessMarker })
+
+        // Only a txHash-bearing 'confirmed' may render as confirmed (FR-018/SC-007).
+        if (accepted.status === 'confirmed' && accepted.txHash) {
+          return finishDone(signed, { intentId: accepted.intentId, txHash: accepted.txHash })
+        }
+        return await follow(signed, relayer, accepted.intentId)
+      } finally {
+        sending.delete(key)
       }
-      // Poll budget exhausted without a terminal status: stay honestly 'pending' unless expired.
-      if (signed.validBefore && Date.now() / 1000 > Number(signed.validBefore)) {
-        setStatus(INTENT_STATUS.EXPIRED)
-        emit('expired', { intentId: accepted.intentId, uniquenessMarker: signed.uniquenessMarker })
-        return { via: 'relay', intentId: accepted.intentId, status: 'expired' }
-      }
-      return { via: 'relay', intentId: accepted.intentId, status: 'pending' }
     },
-    [chainId, buildIntent, runSelfSubmit, emit, action, pollIntervalMs, maxPollMs]
+    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, resume, settle, follow, finishDone, finishCancelled, finishUnsettled]
   )
 
   /**
