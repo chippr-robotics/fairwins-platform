@@ -20,7 +20,7 @@
 
 import { formatUnits } from '../../lib/evm/units'
 import { deriveTransfers } from './transferDerivation'
-import { enrichTransfers } from './receiptEnrichment'
+import { enrichTransfers, readNetworkFee } from './receiptEnrichment'
 import { valueTransfer, PAR_VALUATION_NOTE } from './valuation'
 import { resolveTokenMeta } from './tokenMeta'
 import {
@@ -78,6 +78,9 @@ export function computeTotals(lineItems, nativeSymbol) {
   let platformFeesUsd = 0
   let platformFeeUnknownCount = 0
   let failedCount = 0
+  // Spec 126: fees the member may have paid that no figure exists for. Failed operations included —
+  // they burn gas too.
+  const networkFeeUnknownCount = lineItems.filter((it) => it.feeNotKnown).length
   for (const it of lineItems) {
     if (it.status === 'failed') {
       failedCount += 1
@@ -161,6 +164,7 @@ export function computeTotals(lineItems, nativeSymbol) {
       platformFeeUnknownCount,
       feesNative: overallFees,
       feesNativeSymbol: nativeSymbol,
+      ...(networkFeeUnknownCount ? { networkFeeUnknownCount } : {}),
       count: lineItems.length,
       failedCount,
     },
@@ -179,7 +183,7 @@ const WAGER_DIRECTIONS = new Set(['deposit', 'payout', 'refund'])
  * Map one ledger entry to a report line item (contracts/ledger-entry.md CSV
  * mapping). Keeps the legacy wager fields so per-ticker totals reconcile.
  */
-function ledgerEntryToLineItem(entry, { feeNative, feeNativeSymbol, feeUnavailableReason }) {
+function ledgerEntryToLineItem(entry, { feeNative, feeNativeSymbol, feeUnavailableReason, feeNotKnown }) {
   const amountNumber = Number(entry.amount) || 0
   // A bridge is one movement of the member's own money across two networks: the
   // counterparty is themselves, so from/to name their own addresses rather than
@@ -214,6 +218,7 @@ function ledgerEntryToLineItem(entry, { feeNative, feeNativeSymbol, feeUnavailab
     feeNative,
     feeNativeSymbol,
     feeUnavailableReason,
+    ...(feeNotKnown ? { feeNotKnown } : {}),
     // The FairWins platform fee actually charged — for a self-transfer this is
     // the only cost the report attributes to it (FR-036).
     platformFee: platformFeeOf(entry),
@@ -285,27 +290,18 @@ export async function buildReport({
 
     const lineItems = []
     for (const entry of entries) {
-      let feeNative = null
-      let feeUnavailableReason = null
+      let fee = { feeNative: null, feeUnavailableReason: null }
       if (isRealTxHash(entry.txHash) && typeof dataSource?.getTransactionReceipt === 'function') {
         try {
-          const receipt = await getReceipt(entry.txHash)
-          if (receipt && String(receipt.from).toLowerCase() === String(account).toLowerCase()) {
-            const gasUsed = receipt.gasUsed
-            const price = receipt.effectiveGasPrice ?? receipt.gasPrice
-            feeNative = gasUsed != null && price != null ? Number(BigInt(gasUsed) * BigInt(price)) / 1e18 : null
-            if (feeNative == null) feeUnavailableReason = 'Fee data unavailable for this transaction.'
-          } else {
-            feeUnavailableReason = 'Not sent by you — no gas fee paid.'
-          }
+          fee = readNetworkFee(await getReceipt(entry.txHash), account)
         } catch {
-          feeUnavailableReason = 'Fee data unavailable for this transaction.'
+          fee.feeUnavailableReason = 'Fee data unavailable for this transaction.'
         }
       } else {
-        feeUnavailableReason =
+        fee.feeUnavailableReason =
           entry.status === 'failed' ? 'Never reached the chain — no fee.' : 'No transaction reference.'
       }
-      lineItems.push(ledgerEntryToLineItem(entry, { feeNative, feeNativeSymbol: nativeSymbol, feeUnavailableReason }))
+      lineItems.push(ledgerEntryToLineItem(entry, { ...fee, feeNativeSymbol: nativeSymbol }))
     }
 
     // Chronological, entries with no real timestamp last (contract G2/FR-006).
@@ -394,6 +390,7 @@ export async function buildReport({
       feeNative: it.feeNative,
       feeNativeSymbol: it.feeNativeSymbol,
       feeUnavailableReason: it.feeUnavailableReason,
+      ...(it.feeNotKnown ? { feeNotKnown: true } : {}),
       txHash: it.txHash,
       fromAddress: it.fromAddress,
       toAddress: it.toAddress,

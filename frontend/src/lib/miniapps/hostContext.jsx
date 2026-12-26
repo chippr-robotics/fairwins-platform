@@ -66,6 +66,8 @@ import { useEffectiveAccount } from '../../hooks/useEffectiveAccount'
 import { useNotification } from '../../hooks/useUI'
 import { useAddressScreening } from '../../hooks/useAddressScreening'
 import { getReadProvider } from '../../utils/rpcProvider'
+import { getPublicClient } from '../chains/publicClient'
+import { assertCompleteOutcome } from '../chains/receiptOutcome'
 import { NETWORKS, cohortChainIds } from '../../config/networks'
 import { getContractAddressForChain } from '../../config/contracts'
 import { createAppStore } from './store'
@@ -184,6 +186,10 @@ export const STATE_AUDIT_WINDOW_MS = 60_000
  * data object — `JSON.stringify`, structured clone and equality assertions all
  * see the same three fields they saw before.
  *
+ * One thing differs (spec 126): a frame transaction that may have taken effect in part rejects, and
+ * the host says so itself. A package frozen before frame transactions existed would read its
+ * status 0 as "reverted", and some swallow a `wait` error altogether.
+ *
  * A `proposed` result rejects rather than hanging: nothing was broadcast, a
  * vault action is waiting on its threshold, and there is no hash to wait for.
  * Waiting forever on a transaction that does not exist is the worst answer.
@@ -194,8 +200,9 @@ export const STATE_AUDIT_WINDOW_MS = 60_000
  *
  * @param {{kind: string, txHash: string|null, safeTxHash: string|null}} result
  * @param {number} chainId - the chain the submission named
+ * @param {(message: string, type: string) => void} [notify] - the host's own notification bar
  */
-function withWait(result, chainId) {
+function withWait(result, chainId, notify) {
   Object.defineProperty(result, 'wait', {
     enumerable: false,
     value: async (confirmations = 1) => {
@@ -224,7 +231,15 @@ function withWait(result, chainId) {
           { userMessage: `No network connection is configured for network ${chainId}.` },
         )
       }
-      return provider.waitForTransaction(result.txHash, confirmations)
+      const receipt = await provider.waitForTransaction(result.txHash, confirmations)
+      try {
+        await assertCompleteOutcome(receipt, () => getPublicClient(chainId))
+      } catch (error) {
+        // Held: a package may follow this with its own success toast, and there is one slot.
+        notify?.(error.message, 'warning', 0, { hold: true })
+        throw error
+      }
+      return receipt
     },
   })
   return Object.freeze(result)
@@ -653,7 +668,7 @@ export function MiniAppHostProvider({ appId, declaredContracts = EMPTY_CONTRACTS
         // the first-party token path does. Never fabricate one.
         const txHash = sent?.txHash ?? sent?.userOpHash ?? sent?.intentId ?? null
         safeAudit(() => captureMiniAppTxSubmitted(address, requestedChain, { appId, txHash, to }))
-        return withWait({ kind: 'sent', txHash, safeTxHash: null }, requestedChain)
+        return withWait({ kind: 'sent', txHash, safeTxHash: null }, requestedChain, showNotification)
       }
 
       // A classic personal session with no signer has no rail either — say so
@@ -699,10 +714,11 @@ export function MiniAppHostProvider({ appId, declaredContracts = EMPTY_CONTRACTS
       safeAudit(() =>
         captureMiniAppTxSubmitted(address, requestedChain, { appId, txHash: result?.txHash, to }),
       )
-      return withWait({ kind: 'sent', txHash: result?.txHash ?? null, safeTxHash: null }, requestedChain)
+      return withWait({ kind: 'sent', txHash: result?.txHash ?? null, safeTxHash: null }, requestedChain, showNotification)
     },
     [
       appId,
+      showNotification,
       address,
       isConnected,
       walletChain,
@@ -929,7 +945,7 @@ export function MiniAppHostProvider({ appId, declaredContracts = EMPTY_CONTRACTS
           const text = message == null ? '' : String(message).slice(0, MAX_TOAST_MESSAGE)
           if (!text) return
           if (typeof showNotification !== 'function') return
-          showNotification(text, TOAST_TYPES.has(type) ? type : 'info')
+          showNotification(text, TOAST_TYPES.has(type) ? type : 'info', undefined, { fromApp: true })
         },
       }),
     [showNotification],

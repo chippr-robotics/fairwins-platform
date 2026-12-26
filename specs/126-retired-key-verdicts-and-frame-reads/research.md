@@ -128,7 +128,13 @@ type 6, and a tax report must not present a lower bound as the fee.
 
 The packages are frozen at a published address. Changing them means a new release and a curator
 approval. They only read receipts for transactions they submitted through the host, whose `wait`
-gives the outcome first. The next release of each picks this up.
+now gives the outcome first (it did not before this slice, and it is not the only reader this table
+missed: see the corrections in `contracts/receipt-outcome.md`). The next release of each picks this up.
+`token-mint`'s own panel still claims success until then.
+
+**Open before any network with type-6 transactions is offered (B-059)**: `VaultQueueView`, `usePools`,
+`useFundingPools`, `useVouchers`, `useAdminTx` and `EarnRewardsView` show the sentence and keep a live
+button. Other callers have not been judged; `contracts/receipt-outcome.md` lists both groups.
 
 ## R8. Protect on a devnet
 

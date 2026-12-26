@@ -234,3 +234,33 @@ describe('useOpenChallengeCreate', () => {
     expect(h.provider.getTransactionReceipt).not.toHaveBeenCalled()
   })
 })
+
+describe('useOpenChallengeCreate passkey batch that is a failed frame transaction (spec 126)', () => {
+  const create = async (status) => {
+    h.loginMethod = 'passkey'
+    h.signer = makeSigner()
+    h.allowance = 0n
+    h.staticCallReject = null
+    h.sendCalls.mockReset().mockResolvedValue({ txHash: '0xpasskeytx' })
+    h.provider.getTransactionReceipt.mockReset().mockResolvedValue({ type: status.type, status: 0, hash: '0xpasskeytx', logs: [] })
+    const { result } = renderHook(() => useOpenChallengeCreate())
+    let error
+    await act(async () => {
+      await result.current
+        .createOpenChallenge({ stake: '10', acceptDeadline: 1000, resolveDeadline: 2000 })
+        .catch((e) => { error = e })
+    })
+    return error
+  }
+
+  it('that cannot be read is unresolved, not a plain failure', async () => {
+    expect(await create({ type: 6 })).toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
+    expect(h.sendCalls).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves an ordinary reverted batch as it was', async () => {
+    const error = await create({ type: 2 })
+    expect(error).toBeInstanceOf(Error)
+    expect(error.code).not.toBe('OUTCOME_UNRESOLVED')
+  })
+})

@@ -333,3 +333,15 @@ describe('the coin picker (spec 108) — the asset is the entry point', () => {
     expect(screen.queryByRole('option', { name: /POL.*Polygon/ })).not.toBeInTheDocument()
   })
 })
+
+describe('an incomplete outcome (spec 126)', () => {
+  it('clears the amount, so one tap cannot send it again', async () => {
+    wrapper.current = base()
+    wrap.mockRejectedValue(Object.assign(new Error('We could not tell.'), { code: 'OUTCOME_UNRESOLVED' }))
+    render(<WrapView />)
+    await userEvent.type(amountBox(), '1')
+    await userEvent.click(screen.getByRole('button', { name: 'Wrap ETC' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not tell.')
+    expect(amountBox()).toHaveValue('')
+  })
+})

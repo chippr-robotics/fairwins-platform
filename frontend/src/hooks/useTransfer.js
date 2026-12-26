@@ -18,6 +18,7 @@ import {
 import { recordTransfer, updateTransfer, TRANSFER_STATUS } from '../lib/transfer/transferStore'
 import { appendClientRecord } from '../data/ledger'
 import { transferRecordToEntry } from '../data/ledger/sources/transferLedgerSource'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 /**
  * Mirror a transfer record (or a status transition) into the append-only
@@ -427,8 +428,13 @@ export function useTransfer() {
         return result
       } catch (err) {
         const message = err?.shortMessage || err?.message || 'Transfer failed.'
-        updateTransfer(address, entry.id, { status: TRANSFER_STATUS.FAILED, error: message })
-        mirrorToLedger(address, entry, { status: TRANSFER_STATUS.FAILED, error: message }, 'fail')
+        // Spec 126: an incomplete outcome is not a failed transfer. The store has no status of its
+        // own for it, so it stays in process, with the sentence and the hash to check it by.
+        const update = isIncompleteOutcome(err)
+          ? { status: TRANSFER_STATUS.IN_PROCESS, error: message, txHash: err.receipt?.hash ?? null }
+          : { status: TRANSFER_STATUS.FAILED, error: message }
+        updateTransfer(address, entry.id, update)
+        mirrorToLedger(address, entry, update, isIncompleteOutcome(err) ? 'submitted' : 'fail')
         setError(message)
         setStatus('error')
         throw err

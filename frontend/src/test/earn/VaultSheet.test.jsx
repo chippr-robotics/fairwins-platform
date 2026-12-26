@@ -259,3 +259,18 @@ describe('VaultSheet platform-fee disclosure (spec 060)', () => {
     expect(screen.getByRole('button', { name: /withdraw usdc/i })).not.toBeDisabled()
   })
 })
+
+describe('VaultSheet and an incomplete outcome (spec 126)', () => {
+  it('never says nothing was moved, and clears the amount', async () => {
+    mockSend.current.sendOnChain = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('We could not tell.'), { code: 'OUTCOME_UNRESOLVED' }))
+    renderSheet()
+    await depositQuoteReady()
+    fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: /deposit usdc/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not tell.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/nothing was moved/i)
+    expect(screen.getByLabelText(/amount/i)).toHaveValue('')
+  })
+})

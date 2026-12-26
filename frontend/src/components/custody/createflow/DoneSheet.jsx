@@ -19,12 +19,22 @@ export default function DoneSheet({ address, selected, byChain, label, onClose }
     if (entry.status === DEPLOY_STATUS.CONFIRMING || entry.status === DEPLOY_STATUS.DEPLOYING) {
       pending.push(`${name} is still confirming.`)
     } else if (entry.status === DEPLOY_STATUS.FAILED) {
-      pending.push(`${name} did not deploy${entry.reason ? ` — ${entry.reason}` : ''}. You can retry from the vault's details.`)
+      // Spec 126: an incomplete outcome is neither "did not deploy" nor something to retry.
+      pending.push(
+        entry.incomplete
+          ? `${name}: ${entry.reason}`
+          : `${name} did not deploy${entry.reason ? ` — ${entry.reason}` : ''}. You can retry from the vault's details.`,
+      )
     }
     if (entry.rulesStatus === RULES_STATUS.AWAITING_APPROVAL) {
       pending.push(`Rules on ${name} are queued and take effect once your co-owners approve them.`)
     } else if (entry.rulesStatus === RULES_STATUS.INSTALL_FAILED) {
-      pending.push(`Rules on ${name} are not installed yet${entry.reason ? ` — ${entry.reason}` : ''}.`)
+      // Spec 126: after an incomplete outcome, "not installed" is not known to be true.
+      pending.push(
+        entry.incomplete
+          ? `Rules on ${name}: ${entry.reason}`
+          : `Rules on ${name} are not installed yet${entry.reason ? ` — ${entry.reason}` : ''}.`,
+      )
     }
   }
 

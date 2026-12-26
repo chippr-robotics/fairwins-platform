@@ -913,6 +913,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                   progressFraction={flow.progressFraction}
                   canContinueAnyway={flow.canContinueAnyway}
                   onRetry={flow.retry}
+                  incompleteOutcome={flow.incompleteOutcome}
                   onContinueAnyway={flow.continueAnyway}
                 />
               </section>

@@ -40,6 +40,7 @@
  * Everything unknown is reported as unknown. There is no branch in this file that invents progress,
  * and every failure to observe resolves toward the *lower* claim (research R7, FR-054).
  */
+import { isFrameType } from '../chains/receiptOutcome'
 import { decodeEventLog, numberToHex, toEventSelector } from 'viem'
 import { normalizeAbi } from '../chains/readContract'
 import { getPublicClient } from '../chains/publicClient'
@@ -393,8 +394,11 @@ async function readOriginEvidence({ provider, srcTxHash, depositId }) {
   }
   if (!receipt) return unknown
 
-  const status = Number(receipt.status)
-  if (status === 0) return { sourceMined: true, sourceReverted: true, depositIndexed: false }
+  const failed = Number(receipt.status) === 0
+  // Spec 126: in a frame transaction (type 6) an earlier frame survives a later one's failure, so
+  // status 0 does not mean the deposit did not happen. The receipt's logs are the SURVIVING logs.
+  const frameTx = isFrameType(receipt)
+  if (failed && !frameTx) return { sourceMined: true, sourceReverted: true, depositIndexed: false }
 
   const depositTopics = new Set(topicsFor(DEPOSIT_EVENT_NAMES))
   const wanted = depositId == null ? null : String(depositId)
@@ -404,6 +408,12 @@ async function readOriginEvidence({ provider, srcTxHash, depositId }) {
     if (!parsed) return false
     return wanted == null || String(parsed.args.depositId) === wanted
   })
+
+  if (failed && !depositIndexed) {
+    // No surviving deposit. With no log list at all there is nothing to conclude from.
+    if (!Array.isArray(receipt.logs)) return unknown
+    return { sourceMined: true, sourceReverted: true, depositIndexed: false }
+  }
 
   return { sourceMined: true, sourceReverted: false, depositIndexed }
 }

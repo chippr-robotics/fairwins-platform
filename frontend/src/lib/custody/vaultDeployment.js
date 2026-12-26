@@ -197,12 +197,13 @@ export function deploymentReducer(state, event) {
     case 'rules-queued':
       return set({ rulesStatus: RULES_STATUS.AWAITING_APPROVAL })
     case 'rules-failed':
-      return set({ rulesStatus: RULES_STATUS.INSTALL_FAILED, reason: event.reason })
+      // `incomplete` (spec 126): part of a transaction may have taken effect, so no retry.
+      return set({ rulesStatus: RULES_STATUS.INSTALL_FAILED, reason: event.reason, incomplete: event.incomplete })
     case 'failed':
       // Every failure names its stage and carries a member-facing reason; retry re-enters here.
-      return set({ status: DEPLOY_STATUS.FAILED, stage: event.stage, reason: event.reason })
+      return set({ status: DEPLOY_STATUS.FAILED, stage: event.stage, reason: event.reason, incomplete: event.incomplete })
     case 'retry':
-      return set({ status: DEPLOY_STATUS.QUEUED, reason: undefined })
+      return set({ status: DEPLOY_STATUS.QUEUED, reason: undefined, incomplete: undefined })
     default:
       return state
   }

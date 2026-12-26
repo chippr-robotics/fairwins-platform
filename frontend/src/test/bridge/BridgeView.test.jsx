@@ -104,6 +104,7 @@ import { SPOKE_POOL_ABI } from '../../lib/bridge/bridgeStatus'
 // `Interface.encodeEventLog` has no single viem twin (spec 110). SPOKE_POOL_ABI is the parsed form.
 const encodeSpokeLog = (name, values) => encodeEventLog(SPOKE_POOL_ABI, name, values)
 import { BRIDGE_UNAVAILABLE, BRIDGE_SETTLEMENT } from '../../lib/bridge/bridgeCopy'
+import { incompleteError } from '../fixtures/frameTransactions'
 
 // ---- fixtures ----------------------------------------------------------------------
 const USDC = {
@@ -653,5 +654,47 @@ describe('BridgeView — accessibility (WCAG 2.1 AA)', () => {
     await screen.findByText(/Route availability as of/i)
     await openSelect(user, 'Destination network')
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('BridgeView and an incomplete outcome (spec 126)', () => {
+  const bridge = async (user) => {
+    render(<BridgeView />)
+    await screen.findByText(/Route availability as of/i)
+    await user.type(screen.getByLabelText(/^Amount/), '100')
+    await screen.findByRole('region', { name: /What this transfer costs/i })
+    return screen.getByRole('button', { name: /^Bridge USDC$/ })
+  }
+
+  it('sends once, and records a deposit that survived the failed frame', async () => {
+    const deposit = encodeSpokeLog('V3FundsDeposited', [
+      USDC[137], USDC[42161], 100_000_000n, 98_500_000n, 42161, 4242,
+      Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000) + 3600, 0,
+      walletState.address, walletState.address, ZeroAddress, '0x',
+    ])
+    sendOnChain.mockRejectedValue(
+      Object.assign(incompleteError(), {
+        receipt: { type: 6, status: 0, hash: '0xabc', transactionHash: '0xabc', logs: [{ ...deposit, transactionHash: '0xabc' }] },
+      }),
+    )
+    getTransactionReceipt.mockResolvedValue({ logs: [{ ...deposit, transactionHash: '0xabc' }] })
+    const user = userEvent.setup()
+    const button = await bridge(user)
+    await user.click(button)
+    await waitFor(() => expect(captureBridgeSubmission).toHaveBeenCalledTimes(1))
+    expect(captureBridgeSubmission.mock.calls[0][2].depositId).toBe('4242')
+    const again = screen.queryByRole('button', { name: /^Bridge USDC$/ })
+    if (again) await user.click(again) // EITHER-WAY: gone or inert; the count below is the claim
+    expect(sendOnChain).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the retry after an ordinary failure', async () => {
+    sendOnChain.mockRejectedValue(new Error('the node refused it'))
+    const user = userEvent.setup()
+    await user.click(await bridge(user))
+    expect(await screen.findByText(/the node refused it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Bridge USDC$/ }))
+    await waitFor(() => expect(sendOnChain).toHaveBeenCalledTimes(2))
+    expect(captureBridgeSubmission).not.toHaveBeenCalled()
   })
 })

@@ -11,6 +11,8 @@ import { ethers } from 'ethers'
 import { KEY_REGISTRY_ABI } from '../abis/KeyRegistry'
 import { getContractAddress, getContractAddressForChain } from '../config/contracts'
 import { getCurrentDocument } from './legalDocs'
+import { assertCompleteOutcome } from '../lib/chains/receiptOutcome'
+import { getPublicClient } from '../lib/chains/publicClient'
 
 // In-memory cache: address → { publicKeyHex, timestamp }
 const keyCache = new Map()
@@ -210,7 +212,21 @@ export async function registerEncryptionKey(signer, publicKeyBytes) {
   } else {
     tx = await contract.registerKey('0x' + publicKeyHex)
   }
-  const receipt = await tx.wait()
+  let receipt
+  try {
+    receipt = await tx.wait()
+  } catch (error) {
+    // Spec 126: this is ethers' own `wait`, which reads status 0 as a revert. A frame
+    // transaction is checked first, so a partial result is not reported as one.
+    if (error?.receipt) {
+      // The chain is asked for only inside the read, so for every other receipt `getNetwork` is
+      // never called and cannot replace the original error.
+      await assertCompleteOutcome(error.receipt, async () =>
+        getPublicClient(Number((await signer.provider.getNetwork()).chainId)),
+      )
+    }
+    throw error
+  }
 
   // Invalidate cache for this user
   const userAddress = await signer.getAddress()

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useWallet, useWeb3 } from '../../hooks'
 import { useEncryption } from '../../hooks/useEncryption'
 import { useFriendMarketCreation } from '../../hooks/useFriendMarketCreation'
@@ -42,6 +43,7 @@ import AmountKeypad from '../ui/AmountKeypad'
 import { getTransactionUrl } from '../../config/blockExplorer'
 import TransactionProgress from './TransactionProgress'
 import './FriendMarketsModal.css'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 // Stake token options derived from the active chain's tokens. The token
 // metadata is sourced from useDex() at render time so the Testnet/Mainnet
@@ -339,6 +341,11 @@ function FriendMarketsModal({
     txHash: null,
     error: null
   })
+
+  // Spec 126. `acceptanceDeadline` is recomputed by the app on submit, so it is not an input.
+  const incompleteLock = useIncompleteLock(
+    JSON.stringify([isOpen, { ...formData, acceptanceDeadline: undefined }]),
+  )
 
   // QR Scanner state
   const [qrScannerOpen, setQrScannerOpen] = useState(false)
@@ -1055,12 +1062,19 @@ function FriendMarketsModal({
       setCreationStep('success')
     } catch (error) {
       console.error('Error creating friend market:', error)
+      incompleteLock.note(error)
       const errorMessage = error.message || 'Failed to create wager. Please try again.'
       setErrors({ submit: errorMessage })
       // Reset step to 'idle' so the error banner is visible
       // (TransactionProgress unmounts when submitting=false, and
       // the error banner only shows when txProgress.step === 'idle')
-      setTxProgress({ step: 'idle', message: '', txHash: null, error: errorMessage })
+      setTxProgress({
+        step: 'idle',
+        message: '',
+        txHash: null,
+        error: errorMessage,
+        incompleteOutcome: isIncompleteOutcome(error),
+      })
     } finally {
       setSubmitting(false)
     }
@@ -1841,6 +1855,7 @@ function FriendMarketsModal({
                       type="friend_market"
                       currentStep={submitting ? txProgress.step : 'idle'}
                       error={txProgress.error}
+                      incompleteOutcome={txProgress.incompleteOutcome}
                       txHash={txProgress.txHash}
                       isNativeToken={formData.stakeTokenId === 'NATIVE'}
                       pendingState={!submitting && pendingTransaction ? {
@@ -1893,7 +1908,7 @@ function FriendMarketsModal({
                     <button
                       type="submit"
                       className="fm-btn-primary"
-                      disabled={submitting || !isConnected || !isCorrectNetwork}
+                      disabled={submitting || !isConnected || !isCorrectNetwork || incompleteLock.locked}
                     >
                       {submitting ? (
                         <>

@@ -26,6 +26,7 @@ export default function HashPerpTicket({
   symbol,
   busy,
   onSubmit,
+  locked = false,
   error,
   notice,
   isVault,
@@ -57,7 +58,7 @@ export default function HashPerpTicket({
       aria-label="Request a position"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!blocker && !blocked) onSubmit(quote)
+        if (!blocker && !blocked && !locked) onSubmit(quote)
       }}
     >
       <h4>Request a position</h4>
@@ -186,7 +187,7 @@ export default function HashPerpTicket({
       ) : (
         <>
           {writeRail.kind === 'signer-switch' && <p className="hp-hint">Your wallet will be asked to switch network first.</p>}
-          <button type="submit" className="hp-btn-primary" disabled={busy || Boolean(blocker)}>
+          <button type="submit" className="hp-btn-primary" disabled={busy || locked || Boolean(blocker)}>
             {busy ? 'Waiting for confirmation…' : `Request ${form.isLong ? 'long' : 'short'}`}
           </button>
           {blocker && (
@@ -222,6 +223,7 @@ HashPerpTicket.propTypes = {
   symbol: PropTypes.string.isRequired,
   busy: PropTypes.bool,
   onSubmit: PropTypes.func.isRequired,
+  locked: PropTypes.bool,
   error: PropTypes.string,
   notice: PropTypes.string,
   isVault: PropTypes.bool,

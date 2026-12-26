@@ -166,3 +166,11 @@ describe('useHashPerpTrade', () => {
     await expect(run(result)).rejects.toThrow('The confirmation was cancelled. Nothing was moved.')
   })
 })
+
+describe('useHashPerpTrade — an incomplete outcome (spec 126)', () => {
+  it('is thrown, never reported as submitted', async () => {
+    wait.mockRejectedValue(Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED' }))
+    const { result } = renderHook(() => useHashPerpTrade(63))
+    await expect(run(result)).rejects.toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
+  })
+})

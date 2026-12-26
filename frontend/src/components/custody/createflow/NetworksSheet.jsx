@@ -88,7 +88,7 @@ export default function NetworksSheet({
                     {entry.reason}
                   </span>
                 )}
-                {failed && (
+                {failed && !entry?.incomplete && (
                   <button type="button" onClick={() => onRetry(id)} disabled={running}>
                     Retry
                   </button>

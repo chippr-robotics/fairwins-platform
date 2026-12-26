@@ -20,6 +20,7 @@ import { settleWalletOn } from '../lib/chains/submitOn'
 import { getPublicClient } from '../lib/chains/publicClient'
 import { withEstimate } from '../lib/hashperp/calls'
 import { describeHashPerpError, isRevert } from '../lib/hashperp/errors'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 const chainName = (id) => NETWORKS[Number(id)]?.name || `chain ${id}`
 
@@ -119,6 +120,8 @@ export function useHashPerpTrade(chainId) {
         const receipt = await sent.wait()
         return { status: 'mined', txHash: receipt?.hash ?? sent.hash, logs: receipt?.logs ?? [] }
       } catch (err) {
+        // Spec 126 — thrown as it is: neither "reverted, only the fee was spent" nor "submitted".
+        if (isIncompleteOutcome(err)) throw err
         if (sent) {
           if (err?.code === 'CALL_EXCEPTION') {
             throw new Error('The transaction was mined and reverted. Only the network fee was spent.', { cause: err })

@@ -10,6 +10,7 @@ const STATUS_LABEL = {
   [GROUP_OUTCOME.PROPOSED]: 'Proposed',
   [GROUP_OUTCOME.FAILED]: 'Failed',
   [GROUP_OUTCOME.SKIPPED]: 'Skipped',
+  [GROUP_OUTCOME.UNCERTAIN]: 'Check before sending again',
 }
 
 /**
@@ -56,6 +57,7 @@ export function GroupPayOutcomes({ outcomes = [], summary, symbol = '', onDone }
   if (summary?.pending) parts.push(`${summary.pending} still confirming`)
   if (summary?.failed) parts.push(`${summary.failed} failed`)
   if (summary?.skipped) parts.push(`${summary.skipped} skipped`)
+  if (summary?.uncertain) parts.push(`${summary.uncertain} to check`)
 
   return (
     <div className="gp-outcomes" data-testid="group-pay-outcomes" aria-live="polite">

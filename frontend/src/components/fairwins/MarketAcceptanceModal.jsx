@@ -21,6 +21,7 @@ import { WAGER_DEFAULTS } from '../../constants/wagerDefaults'
 import { getTransactionUrl } from '../../config/blockExplorer'
 import { getFeeOverrides } from '../../utils/feeOverrides'
 import './MarketAcceptanceModal.css'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 // Helper to format stake amount as USD (rounded to nearest cent)
 const formatUSD = (amount, symbol) => {
@@ -122,6 +123,8 @@ function MarketAcceptanceModal({
 
   const [step, setStep] = useState('review') // 'review', 'confirm', 'confirmDecline', 'processing', 'success', 'declined', 'error'
   const [error, setError] = useState(null)
+  // Spec 126: the failed step may have taken effect in part, so the error view offers no retry.
+  const [incomplete, setIncomplete] = useState(false)
   const [txHash, setTxHash] = useState(null)
   const [timeRemaining, setTimeRemaining] = useState(0)
 
@@ -492,6 +495,14 @@ function MarketAcceptanceModal({
     } catch (err) {
       console.error('Error accepting offer:', err)
 
+      const partial = incompleteOutcomeMessage(err)
+      setIncomplete(Boolean(partial))
+      if (partial) {
+        setError(partial)
+        setStep('error')
+        return
+      }
+
       // v2 WagerRegistry custom-error string matches. These used to read `err.reason`, which ethers
       // populated with the DECODED custom error name; viem puts that name in no message at all
       // (spec 110 divergence 23), so the reads here route through `revertReasonFrom`, which knows
@@ -645,6 +656,13 @@ function MarketAcceptanceModal({
       if (result?.txHash) setTxHash(result.txHash)
       setStep('declined')
     } catch (err) {
+      const partial = incompleteOutcomeMessage(err)
+      setIncomplete(Boolean(partial))
+      if (partial) {
+        setError(partial)
+        setStep('error')
+        return
+      }
       let errorMessage = 'Failed to decline the offer.'
       // Same divergence-23 reason as the accept path above: a decoded custom error's name is not
       // in any viem message, so it is read through the shared helper rather than off `.reason`.
@@ -1130,15 +1148,17 @@ function MarketAcceptanceModal({
           {step === 'error' && (
             <div className="ma-error">
               <div className="ma-error-icon">&times;</div>
-              <h3>Transaction Failed</h3>
-              <p className="ma-error-message">{error}</p>
+              <h3>{incomplete ? 'Check this transaction' : 'Transaction Failed'}</h3>
+              <p className="ma-error-message" role="alert">{error}</p>
               <div className="ma-actions">
                 <button className="ma-btn-secondary" onClick={onClose}>
-                  Cancel
+                  {incomplete ? 'Close' : 'Cancel'}
                 </button>
-                <button className="ma-btn-primary" onClick={handleRetry}>
-                  Try Again
-                </button>
+                {!incomplete && (
+                  <button className="ma-btn-primary" onClick={handleRetry}>
+                    Try Again
+                  </button>
+                )}
               </div>
             </div>
           )}

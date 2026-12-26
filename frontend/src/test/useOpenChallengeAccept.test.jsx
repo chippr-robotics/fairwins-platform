@@ -357,3 +357,24 @@ describe('useOpenChallengeAccept.lookup (oracle open challenges, spec 041)', () 
     expect(calls).toEqual([])
   })
 })
+
+describe('a frame-transaction acceptance that cannot be read (spec 126)', () => {
+  it('is not reported as accepted, or as simply reverted', async () => {
+    calls.length = 0
+    state.allowance = 10n ** 30n
+    state.balance = 100_000_000n
+    state.staticCallReject = null
+    wallet.provider = { isFakeProvider: true }
+    wallet.loginMethod = 'injected'
+    wallet.signer = {
+      ...makeSigner(),
+      sendTransaction: async () => ({ hash: '0xtxhash', wait: async () => ({ type: 6, status: 0, hash: '0xtxhash' }) }),
+    }
+    const { result } = renderHook(() => useOpenChallengeAccept())
+    let error
+    await act(async () => {
+      await result.current.accept('river tiger kite zoo', 4n).catch((e) => { error = e })
+    })
+    expect(error?.message).toMatch(/could not tell/)
+  })
+})

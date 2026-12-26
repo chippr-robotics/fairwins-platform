@@ -15,6 +15,7 @@
  * liquid options never show one (rewards accrue into the token). Every action
  * records to the notification feed + ledger (T034).
  */
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatUnits, parseUnits } from '../../lib/evm/units'
 import { useStakingActions } from '../../hooks/useStakingActions'
@@ -60,6 +61,10 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
   const [inputError, setInputError] = useState(null)
   const [ackWait, setAckWait] = useState(false)
   const [txState, setTxState] = useState({ step: 'idle', txUrl: null, error: null, doneKind: null })
+  const incompleteLock = useIncompleteLock(JSON.stringify([mode, amountText, ackWait]))
+  // Claim and the ready exits take no input, so nothing typed here may release them: only
+  // reopening the sheet does.
+  const exitLock = useIncompleteLock('exits')
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement
@@ -141,6 +146,15 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
       setTxState({ step: 'done', txUrl: res.txUrl, error: null, doneKind })
       onActionComplete?.()
     } catch (err) {
+      // Spec 126 — part of a frame transaction may have taken effect, so "nothing was moved" would
+      // be false. The amount is cleared so one tap cannot send it again.
+      const lock = doneKind === 'claim' || doneKind === 'withdraw' ? exitLock : incompleteLock
+      const incomplete = lock.note(err)
+      if (incomplete) {
+        setAmountText('')
+        setTxState({ step: 'error', txUrl: null, doneKind: null, error: incomplete })
+        return
+      }
       const rejected = /rejected|denied|cancelled|not allowed|abort/i.test(err?.message || '')
       setTxState({
         step: 'error',
@@ -329,7 +343,7 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
                     <button
                       type="button"
                       className="earn-btn primary"
-                      disabled={busy || !canTransact}
+                      disabled={busy || !canTransact || exitLock.locked}
                       onClick={() => submitWithdraw(exit)}
                     >
                       Withdraw
@@ -348,7 +362,7 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
                     {STAKING_TIPS.rewards}
                   </InfoTip>
                 </span>
-                <button type="button" className="earn-btn secondary" disabled={busy || !canTransact} onClick={submitClaim}>
+                <button type="button" className="earn-btn secondary" disabled={busy || !canTransact || exitLock.locked} onClick={submitClaim}>
                   Claim
                 </button>
               </div>
@@ -526,7 +540,7 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
               type="button"
               className="earn-btn primary earn-submit"
               onClick={mode === 'stake' ? submitStake : submitUnstake}
-              disabled={mode === 'stake' ? stakeDisabled : busy || !canTransact}
+              disabled={incompleteLock.locked || (mode === 'stake' ? stakeDisabled : busy || !canTransact)}
               title={canTransact ? undefined : cannotTransactReason(option.chainId)}
             >
               {txState.step === 'switching'
