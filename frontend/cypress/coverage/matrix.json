@@ -881,6 +881,28 @@
             "frontend/cypress/e2e/full/07-manual-resolution.cy.js::RES-18",
             "frontend/cypress/e2e/full/07-manual-resolution.cy.js::RES-19"
           ]
+        },
+        {
+          "id": "intents.unanswered-request",
+          "name": "A relayed request that gets no answer is shown as unknown, is not sent again, and is settled",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "custody",
+          "tests": [
+            "frontend/cypress/e2e/fast/55-relay-unanswered.cy.js::RU-01"
+          ]
+        },
+        {
+          "id": "intents.unanswered-send-or-cancel",
+          "name": "After an unanswered request the member sends the same signed request or cancels it from their wallet, against real contracts (the full tier sets no relayer URL, so it posts no intents today; unit: src/lib/relay/__tests__/relayNoAnswer.test.js)",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1400"
         }
       ]
     },

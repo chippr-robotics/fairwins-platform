@@ -6,6 +6,8 @@ import { settleWalletOn } from '../chains/submitOn'
 import { signIntent } from './intentClient'
 import { INTENT_ACTIONS } from './intentTypes'
 import { useIntentAction } from './useIntentAction'
+import { subjectOf } from './sentIntent'
+import { useIntentSender } from './useIntentSender'
 
 /** Strict chain name — never `getNetwork()`, which would name the default network for an unknown id. */
 const chainName = (id) => NETWORKS[Number(id)]?.name || `Chain ${Number(id)}`
@@ -118,6 +120,9 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
     return override === undefined ? signer : override
   }
 
+  // B-054: for an unanswered request. From whichever account is signing now.
+  const sendTransaction = useIntentSender({ signer: signerOverride })
+
   // The EIP-712 verifying contract is the action's target proxy (wagerRegistry | membershipManager).
   const targetContract = useMemo(() => {
     if (targetOverride) return targetOverride
@@ -132,6 +137,22 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
   return useIntentAction({
     action,
     chainId,
+    // A session with no transaction signer (passkey) is not offered it.
+    sendTransaction,
+    subjectFor: (...runArgs) => {
+      try {
+        return subjectOf(typeof params === 'function' ? params(...runArgs) : params || {})
+      } catch {
+        return '' // buildIntent meets the same error and reports it
+      }
+    },
+    // What is being asked for now: an unanswered request stands in for it only when this is equal.
+    wantedFor: (...runArgs) => ({
+      params: typeof params === 'function' ? params(...runArgs) : params || {},
+      value: typeof payment === 'function' ? payment(...runArgs)?.value : undefined,
+      targetContract,
+    }),
+    getAccount: async () => (await resolveSigner()?.getAddress?.()) ?? null,
     buildIntent: (...runArgs) =>
       signIntent({
         signer: resolveSigner(),

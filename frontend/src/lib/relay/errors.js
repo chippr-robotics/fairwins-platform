@@ -5,6 +5,8 @@
  * (spec 035 FR-014, spec 036 FR-016/SC-004): RelayerUnavailable and PaymentUnsupportedOnChain mean
  * "fall back to self-submit" (identical on-chain result, user pays gas); RelayRejected means the
  * gateway validated and refused the intent (no funds moved) — surface `code`/`reason` to the user.
+ * RelayOutcomeUnknown means NEITHER (B-054): the intent may have been accepted, so it must not be
+ * sent again by itself.
  */
 
 /** Base class so `err instanceof RelayError` catches every relay-client failure. */
@@ -18,9 +20,10 @@ export class RelayError extends Error {
 }
 
 /**
- * The relayer cannot take the intent right now: unset/unreachable endpoint, timeout, 429 back-pressure
- * or 503 (kill switch, screening outage, chain down). Never a validation verdict — the same intent may
- * be self-submitted immediately (spec 036 relay-gateway-api.md 429/503 semantics).
+ * The relayer definitely did not take the intent: unset endpoint, 429 back-pressure, or a 503 it
+ * explains itself (kill switch, screening outage, chain down, engine not reached). Never a
+ * validation verdict — the same action may be self-submitted immediately (spec 036
+ * relay-gateway-api.md 429/503 semantics). A failed health probe or status poll raises it too.
  */
 export class RelayerUnavailable extends RelayError {
   constructor(message, { code, status, retryAfterSeconds, cause } = {}) {
@@ -28,6 +31,18 @@ export class RelayerUnavailable extends RelayError {
     this.name = 'RelayerUnavailable'
     this.status = status ?? null
     this.retryAfterSeconds = retryAfterSeconds ?? null
+  }
+}
+
+/**
+ * A posted intent got no answer that settles it: timeout, dropped connection, a proxy's error page,
+ * a 5xx, or the gateway saying its engine did not answer. It is not a refusal and not a failure.
+ */
+export class RelayOutcomeUnknown extends RelayError {
+  constructor(message, { code, status, cause } = {}) {
+    super(message, { code: code || 'relay_outcome_unknown', cause })
+    this.name = 'RelayOutcomeUnknown'
+    this.status = status ?? null
   }
 }
 

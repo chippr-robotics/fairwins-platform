@@ -41,11 +41,22 @@ Request body = the **Intent** entity (see data-model.md). The gateway recovers t
 | `429 Too Many Requests` | `Retry-After` header; `error.code ∈ quota_exceeded, backpressure` | Per-signer/global quota or bounded-queue back-pressure (FR-009, FR-014). Client offers self-submit. |
 | `503 Service Unavailable` | `error.code ∈ screening_unavailable, killswitch_active, chain_unavailable, payment_unsupported_on_chain` | Fail-closed screening outage (FR-013), kill switch (FR-015), all RPCs down, or `payment` class on a chain without EIP-3009 (ETC/Mordor). `chain_unavailable` also covers an account whose code or ERC-1271 answer could not be read, and a request that used its 12 s time budget before submission (spec 126). Client offers self-submit. |
 
+**Unknown submission (B-054):** when the engine did not answer, the error carries
+`submission: "unknown"`: `500 submission_unknown` for `createWager`, `extendMembership` and
+`poolCreate`, `503 chain_unavailable` for the rest. `submission: "none"` means the engine never took
+it. A client treats a timeout, a dropped connection, `409` and any unexplained `5xx` as unknown too,
+and does not self-submit by itself.
+
 **Guarantees:** the on-chain effect is attributed to the recovered `signer`, never the relayer (FR-002/SC-003). Every terminal outcome yields an audit record (FR-021). Any non-2xx leaves funds untouched.
 
 ## GET /v1/intents/{intentId} — status
 
 **200 OK:** `{ "intentId", "status", "txHash"?, "reason"? }` where `status` ∈ `queued | submitted | confirmed | rejected | failed` (see Intent Status lifecycle). Never returns `confirmed` before on-chain inclusion (FR-006).
+
+## GET /v1/intents/lookup/{chainId}/{uniquenessMarker} — what became of a posted intent
+
+**200 OK:** `{ "state": "in_progress" | "accepted" | "not_submitted" | "unknown", "intentId"?, "status"?, "txHash"? }`.
+**404** `not_found`: no record here (not the same as not submitted). In memory, per instance, 24 h.
 
 ## GET /healthz — liveness/readiness (origin-lock exempt)
 

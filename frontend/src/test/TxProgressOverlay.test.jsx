@@ -57,6 +57,15 @@ describe('txProgressBus lifecycle mapping', () => {
     failTx('boom')
     expect(getSnapshot()).toMatchObject({ phase: PHASE.FAILED, reason: 'boom' })
   })
+
+  it('failTx does not turn an unresolved send into a failed one, and a new send starts clean (B-054)', () => {
+    beginTx({ chainId: 137 })
+    publishLifecycle({ state: 'unresolved', reason: 'we do not know' })
+    failTx('boom')
+    expect(getSnapshot()).toMatchObject({ phase: PHASE.UNCONFIRMED, reason: 'we do not know' })
+    beginTx({ chainId: 137 })
+    expect(getSnapshot()).toMatchObject({ phase: PHASE.PREPARING, reason: null })
+  })
 })
 
 describe('TxProgressOverlay rendering', () => {
@@ -90,7 +99,19 @@ describe('TxProgressOverlay rendering', () => {
       publishLifecycle({ state: 'stalled', lastKnown: {} })
     })
     expect(screen.getByText('Taking longer than usual')).toBeInTheDocument()
+    expect(screen.getByText(/can still go through, so do not send it again/i)).toBeInTheDocument()
     act(() => screen.getByLabelText('Dismiss').click())
     expect(screen.queryByText('Taking longer than usual')).toBeNull()
+  })
+
+  it('a reverted transaction says why, and never that nothing was sent', () => {
+    render(<TxProgressOverlay />)
+    act(() => {
+      beginTx({ chainId: 137 })
+      publishLifecycle({ state: 'failed' })
+    })
+    expect(screen.getByText('Transaction failed')).toBeInTheDocument()
+    expect(screen.getByText('The transaction reverted on-chain.')).toBeInTheDocument()
+    expect(screen.queryByText(/nothing was sent/i)).toBeNull()
   })
 })

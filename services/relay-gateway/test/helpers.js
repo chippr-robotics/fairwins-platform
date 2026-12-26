@@ -203,6 +203,7 @@ export async function signedPaymentIntent(config, {
   validAfter = 0,
   validBefore = TEST_NOW + 3600,
   marker = randomMarker(),
+  params: paramsOverride,
 } = {}) {
   const def = ACTIONS[action]
   const chain = config.chains[chainId]
@@ -230,7 +231,7 @@ export async function signedPaymentIntent(config, {
   // Intent leg: the action struct under the contract's domain.
   const role = ethers.id('POOL_PARTICIPANT_ROLE')
   const termsHash = ethers.id('terms-v1')
-  const params = { role, tier: 1, acceptedTermsHash: termsHash }
+  const params = paramsOverride ?? { role, tier: 1, acceptedTermsHash: termsHash }
   const message = {
     ...params,
     member: signer.address,

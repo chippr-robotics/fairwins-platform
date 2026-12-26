@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { throwUnlessSettled } from '../../hooks/relayOutcome'
 import { encodeFunctionData, zeroAddress } from 'viem'
 import { readContract, normalizeAbi } from '../../lib/chains/readContract'
 import { formatUnits } from '../../lib/evm/units'
@@ -127,6 +128,11 @@ function MarketAcceptanceModal({
   const [error, setError] = useState(null)
   // Spec 126: the failed step may have taken effect in part, so the error view offers no retry.
   const [incomplete, setIncomplete] = useState(false)
+  // B-054: the request is kept on this device, so trying again asks about it first.
+  const [resumable, setResumable] = useState(false)
+  // B-054: the relayed request just made, for "Check this request". Checking never signs or sends.
+  const madeRef = useRef(null)
+  const [cancelled, setCancelled] = useState(false)
   const [txHash, setTxHash] = useState(null)
   const [timeRemaining, setTimeRemaining] = useState(0)
 
@@ -487,8 +493,9 @@ function MarketAcceptanceModal({
       // Gasless-or-self-submit acceptance: the self-submit closure keeps the existing
       // approve → acceptWager flow; the gasless path skips the approve (EIP-3009 pulls the
       // acceptor's stake) and lets the relayer pay gas. Stake + token come from getWager above.
-      const result = await acceptWagerTx.run(marketId, stakeAmount, stakeTokenAddress)
-      if (result?.error) throw result.error
+      madeRef.current = { kind: 'accept', args: [marketId, stakeAmount, stakeTokenAddress] }
+      const result = await acceptWagerTx.run(...madeRef.current.args)
+      throwUnlessSettled(result)
       if (result?.txHash) setTxHash(result.txHash)
 
       setStep('success')
@@ -499,6 +506,13 @@ function MarketAcceptanceModal({
 
       const partial = incompleteOutcomeMessage(err)
       setIncomplete(Boolean(partial))
+      setResumable(Boolean(err?.resumable))
+      setCancelled(Boolean(err?.cancelled))
+      if (err?.cancelled || err?.notSent) {
+        setError(err.message)
+        setStep('error')
+        return
+      }
       if (partial) {
         setError(partial)
         setStep('error')
@@ -652,14 +666,22 @@ function MarketAcceptanceModal({
         const sent = await sendCalls([{ target: contractAddress, data, value: 0n }])
         result = { txHash: sent?.txHash ?? sent?.userOpHash ?? sent?.intentId }
       } else {
-        result = await declineWagerTx.run(marketId)
+        madeRef.current = { kind: 'decline', args: [marketId] }
+        result = await declineWagerTx.run(...madeRef.current.args)
       }
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       if (result?.txHash) setTxHash(result.txHash)
       setStep('declined')
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       setIncomplete(Boolean(partial))
+      setResumable(Boolean(err?.resumable))
+      setCancelled(Boolean(err?.cancelled))
+      if (err?.cancelled || err?.notSent) {
+        setError(err.message)
+        setStep('error')
+        return
+      }
       if (partial) {
         setError(partial)
         setStep('error')
@@ -679,6 +701,35 @@ function MarketAcceptanceModal({
         errorMessage = 'Transaction was cancelled in your wallet.'
       }
       setError(errorMessage)
+      setStep('error')
+    }
+  }
+
+  const handleCheck = async () => {
+    if (!madeRef.current) return handleRetry()
+    const { kind, args } = madeRef.current
+    setStep('processing')
+    setError(null)
+    try {
+      const result = await (kind === 'accept' ? acceptWagerTx : declineWagerTx).check(...args)
+      if (result?.status === 'no-record') {
+        setIncomplete(false)
+        setResumable(false)
+        setCancelled(false)
+        setError('This request is no longer waiting on this device, so there is nothing left to check. Check the wager before you do it again.')
+        setStep('error')
+        return
+      }
+      throwUnlessSettled(result)
+      if (result?.txHash) setTxHash(result.txHash)
+      setStep(kind === 'accept' ? 'success' : 'declined')
+      if (kind === 'accept' && onAccepted) onAccepted(marketId)
+    } catch (err) {
+      const partial = incompleteOutcomeMessage(err)
+      setIncomplete(Boolean(partial))
+      setResumable(Boolean(err?.resumable))
+      setCancelled(Boolean(err?.cancelled))
+      setError(partial ?? err?.message ?? 'We could not check this request.')
       setStep('error')
     }
   }
@@ -1152,15 +1203,15 @@ function MarketAcceptanceModal({
           {step === 'error' && (
             <div className="ma-error">
               <div className="ma-error-icon">&times;</div>
-              <h3>{incomplete ? 'Check this transaction' : 'Transaction Failed'}</h3>
+              <h3>{cancelled ? 'Request cancelled' : incomplete ? 'Check this transaction' : 'Transaction Failed'}</h3>
               <p className="ma-error-message" role="alert">{error}</p>
               <div className="ma-actions">
                 <button className="ma-btn-secondary" onClick={onClose}>
                   {incomplete ? 'Close' : 'Cancel'}
                 </button>
-                {!incomplete && (
-                  <button className="ma-btn-primary" onClick={handleRetry}>
-                    Try Again
+                {(!incomplete || resumable) && (
+                  <button className="ma-btn-primary" onClick={resumable ? handleCheck : handleRetry}>
+                    {resumable ? 'Check this request' : 'Try Again'}
                   </button>
                 )}
               </div>

@@ -32,6 +32,8 @@ import { ActivityProvider } from './contexts/ActivityProvider.jsx'
 import { NavDrawerProvider } from './contexts/NavDrawerContext.jsx'
 import ActivityNotificationBridge from './components/notifications/ActivityNotificationBridge'
 import SignerRequestHost from './components/account/SignerRequestHost'
+import RelayDecisionHost from './components/intents/RelayDecisionHost'
+import UnsettledRequestNotice from './components/intents/UnsettledRequestNotice'
 import AppNavDrawer from './components/nav/AppNavDrawer'
 import AttentionFocus from './components/nav/AttentionFocus'
 import AssistantLauncher from './components/assistant/AssistantLauncher'
@@ -72,6 +74,8 @@ function AppLayout() {
             and ignores this padding, but everything below needs to clear it. */}
         <div className="app-shell">
           <Header appMode />
+          {/* B-054: the way back to a relayed request that is not confirmed. Renders nothing otherwise. */}
+          <UnsettledRequestNotice />
           <AppNavDrawer />
           {/* Spec 095: the opt-in assistant's floating entry point. Renders NOTHING unless the
               tenant enables it, a wallet is connected, that account opted in (default off), and its
@@ -92,6 +96,8 @@ function AppLayout() {
           {/* Spec 088: the deferred-signing ceremony host — unlock/device dialogs render HERE,
               at the moment a signature is needed, never at account-switch time. */}
           <SignerRequestHost />
+          {/* B-054: asks what to do when a relayed request got no answer. */}
+          <RelayDecisionHost />
           {/* Spec 007 (US4): client-side eligibility notice gate before any app content. */}
           <EntryGate />
           {/* Entering the app with no account opens the unlock dialog by itself —

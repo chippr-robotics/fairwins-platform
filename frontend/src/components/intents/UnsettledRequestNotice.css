@@ -1,0 +1,58 @@
+.unsettled-notice {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Every request stays reachable without the notice taking over the page. */
+.unsettled-notice .unsettled-notice__list {
+  max-height: 30vh;
+  /* The rows' padding keeps a focus ring inside the scroller; this puts their text under the heading. */
+  margin: 0 -0.25rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.unsettled-notice__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.25rem;
+}
+
+.unsettled-notice .unsettled-notice__text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unsettled-notice__row .unsettled-notice__text {
+  flex: 1 1 16rem;
+}
+
+.unsettled-notice__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.unsettled-notice .unsettled-notice__button {
+  min-width: 6rem;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.unsettled-notice .unsettled-notice__button[aria-disabled='true'] {
+  border-color: var(--border-color);
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: default;
+}

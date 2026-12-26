@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.js",
     "./offchain": "./src/offchain.js",
+    "./entrypoints": "./src/entrypoints.js",
     "./account-code": "./src/accountCode.js",
     "./package.json": "./package.json"
   },

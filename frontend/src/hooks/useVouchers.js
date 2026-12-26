@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { throwUnlessSettled } from './relayOutcome'
 import { encodeFunctionData, decodeEventLog, parseAbiItem, zeroHash } from 'viem'
 import { readContract, normalizeAbi } from '../lib/chains/readContract'
 import { eventScanHandle } from '../lib/chains/eventScan'
@@ -335,17 +336,19 @@ export function useVouchers() {
           return { txHash }
         }
         const result = await voucherTx.run(tokenId, termsHash)
-        if (result?.error) throw result.error
-        setLastTxHash(result.txHash || lastTxHash)
+        throwUnlessSettled(result)
+        // This request's own transaction or none: never an earlier one's.
+        const txHash = result.txHash ?? null
+        setLastTxHash(txHash)
         setStatus('success')
-        return { txHash: result.txHash || lastTxHash }
+        return { txHash }
       } catch (e) {
         setStatus('error')
         setError(e?.shortMessage || e?.message || 'Redemption failed.')
         throw e
       }
     },
-    [isPasskey, sendCalls, managerAddress, signer, voucherAvailable, voucherTx, lastTxHash]
+    [isPasskey, sendCalls, managerAddress, signer, voucherAvailable, voucherTx]
   )
 
   /**

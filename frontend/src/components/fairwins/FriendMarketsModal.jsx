@@ -1051,7 +1051,8 @@ function FriendMarketsModal({
       setCreationStep('success')
     } catch (error) {
       console.error('Error creating friend market:', error)
-      incompleteLock.note(error)
+      // B-054: a request kept on this device is asked about by the same button, so it stays usable.
+      if (!error.resumable) incompleteLock.note(error)
       const errorMessage = error.message || 'Failed to create wager. Please try again.'
       setErrors({ submit: errorMessage })
       // Reset step to 'idle' so the error banner is visible

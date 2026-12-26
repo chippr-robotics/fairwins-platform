@@ -109,7 +109,10 @@ export function getTransferRelayer() {
     })
     if (!res.ok) {
       const detail = await res.text().catch(() => '')
-      throw new Error(`Transfer relayer rejected the authorization (${res.status})${detail ? `: ${detail}` : ''}`)
+      const error = new Error(`Transfer relayer rejected the authorization (${res.status})${detail ? `: ${detail}` : ''}`)
+      // A 4xx says it was not taken. A timeout, a conflict or a server error does not.
+      error.refused = res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status)
+      throw error
     }
     const json = await res.json()
     const txHash = json?.txHash ?? json?.transactionHash ?? json?.hash

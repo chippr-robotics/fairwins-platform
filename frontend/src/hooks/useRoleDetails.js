@@ -7,6 +7,7 @@ import { getContractAddressForChain } from '../config/contracts'
 import { membershipChainId } from '../config/networks'
 import { getReadProvider } from '../utils/rpcProvider'
 import { MEMBERSHIP_MANAGER_ABI } from '../abis/MembershipManager'
+import { useOnRequestSettled } from './useOnRequestSettled'
 
 /**
  * Hook to read per-user role + tier details from MembershipManager.
@@ -269,6 +270,8 @@ export function useRoleDetails() {
       setRoleDetails({})
     }
   }, [isConnected, address, provider, fetchAllRoleDetails])
+
+  useOnRequestSettled(fetchAllRoleDetails)
 
   const getRoleDetails = useCallback((roleName) => roleDetails[roleName] || null, [roleDetails])
   const getActiveRoles = useCallback(() =>

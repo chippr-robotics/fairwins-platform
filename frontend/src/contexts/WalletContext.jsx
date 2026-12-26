@@ -18,6 +18,7 @@ import {
 import { hasRoleOnChain } from '../utils/blockchainService'
 import { WalletContext } from './WalletContext'
 import { beginTx, publishLifecycle, failTx } from '../lib/passkey/txProgressBus'
+import { useOnRequestSettled } from '../hooks/useOnRequestSettled'
 
 /** Strict chain name — never `getNetwork()`, which names the DEFAULT network for an unknown id. */
 const strictChainName = (id) => NETWORKS[Number(id)]?.name || `chain ${Number(id)}`
@@ -574,6 +575,8 @@ export function WalletProvider({ children }) {
     if (!address) return
     await loadRoles(address, chainId)
   }, [address, chainId, loadRoles])
+
+  useOnRequestSettled(refreshRoles)
 
   // Fetch wallet balances
   const fetchBalances = useCallback(async (walletAddress) => {

@@ -20,6 +20,7 @@ vi.mock('../utils/blockchainService', () => ({
 
 import { FriendMarketsProvider } from '../contexts/FriendMarketsContext.jsx'
 import { FriendMarketsContext } from '../contexts/FriendMarketsContext'
+import { announceSettled } from '../lib/relay/sentIntent'
 
 function Consumer() {
   const { friendMarkets, unreadableNetworks, partial } = useContext(FriendMarketsContext)
@@ -64,6 +65,15 @@ describe('FriendMarketsContext — the list is the estate (spec 110 T040)', () =
 
   afterEach(() => {
     localStorage.clear()
+  })
+
+  it('re-reads when the notice settles a request (B-054)', async () => {
+    fetchMock.mockResolvedValue([])
+    await act(async () => { renderProvider() })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    fetchMock.mockClear()
+    await act(async () => announceSettled({ action: 'claimPayout', chainId: 63 }, 'executed'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
   })
 
   it('reads every cohort chain that carries a wager contract, tagging each wager with its own', async () => {

@@ -137,3 +137,36 @@ describe('PurchaseProgressView — accessibility (FR-013, constitution V)', () =
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('PurchaseProgressView — an unconfirmed step is not "failed" (B-054)', () => {
+  const failed = [step('pay', 'transaction', 'failed', { failureReason: 'We could not confirm your request.' })]
+  const props = (over) => runningProps({ steps: failed, activeIndex: 0, activeStep: failed[0], status: 'failed', completedCount: 0, total: 1, ...over })
+
+  it('a request kept on this device offers to check it', async () => {
+    const onRetry = vi.fn()
+    render(<PurchaseProgressView {...props({ resumable: true, onRetry })} />)
+    expect(screen.getByRole('status').textContent).toMatch(/not confirmed/)
+    expect(screen.getByRole('listitem').getAttribute('aria-label')).not.toMatch(/failed/)
+    await userEvent.click(screen.getByRole('button', { name: 'Check this request' }))
+    expect(onRetry).toHaveBeenCalled()
+  })
+
+  it('an outcome nothing can check offers no retry', () => {
+    render(<PurchaseProgressView {...props({ incompleteOutcome: true })} />)
+    expect(screen.getByRole('status').textContent).toMatch(/not confirmed/)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('PurchaseProgressView — after a check (B-054)', () => {
+  it('shows what is known and the named button when the payment went through', () => {
+    render(<PurchaseProgressView {...runningProps({ status: 'paid', retryLabel: 'Continue setup', notice: 'Your payment went through.' })} />)
+    expect(screen.getByText('Your payment went through.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue setup' })).toBeInTheDocument()
+  })
+
+  it('uses the given name on a failed step', () => {
+    render(<PurchaseProgressView {...runningProps({ status: 'failed', retryLabel: 'Start the payment again' })} />)
+    expect(screen.getByRole('button', { name: 'Start the payment again' })).toBeInTheDocument()
+  })
+})

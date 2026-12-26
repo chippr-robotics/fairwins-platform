@@ -20,6 +20,7 @@
  * bundler in turn. This module narrows it.
  */
 import { http, fallback } from 'viem'
+import { refusedOutright } from './sendError'
 
 /**
  * ERC-4337 bundler rejections (EIP-4337 §RPC error codes) plus the JSON-RPC codes that describe
@@ -64,6 +65,32 @@ export function isTerminalBundlerError(error) {
 }
 
 /**
+ * A bundler that did not answer may hold the operation it was sent. When the next one refuses that
+ * operation, its refusal is all viem reports, and it would read as "nothing landed" (B-054). So the
+ * refusal is marked, and `readSendError` reads it as unknown.
+ */
+function rememberUnanswered() {
+  const unanswered = new WeakSet() // by `params`: viem hands every transport the same array
+  return (transport) => (config) => {
+    const inner = transport(config)
+    return {
+      ...inner,
+      request: async (args, options) => {
+        try {
+          return await inner.request(args, options)
+        } catch (err) {
+          if (args.method === 'eth_sendUserOperation' && args.params) {
+            if (unanswered.has(args.params)) err.earlierUnanswered = true
+            else if (!refusedOutright(err)) unanswered.add(args.params)
+          }
+          throw err
+        }
+      },
+    }
+  }
+}
+
+/**
  * Build the transport for a chain's bundler list.
  *
  * One URL yields a plain `http()` — byte-identical to the previous behaviour, so a single-bundler
@@ -75,7 +102,8 @@ export function bundlerTransport(bundlerUrls, { httpImpl = http, fallbackImpl = 
   const urls = (bundlerUrls ?? []).filter(Boolean)
   if (urls.length === 0) throw new Error('bundlerTransport: no bundler URL configured')
   if (urls.length === 1) return httpImpl(urls[0])
-  return fallbackImpl(urls.map((url) => httpImpl(url)), {
+  const remember = rememberUnanswered()
+  return fallbackImpl(urls.map((url) => remember(httpImpl(url))), {
     rank: false,
     shouldThrow: isTerminalBundlerError,
   })

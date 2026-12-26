@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // Mock the data hooks so we can render VouchersPage deterministically (spec 026).
@@ -22,6 +22,7 @@ import { useWallet } from '../hooks/useWalletManagement'
 import { useVouchers } from '../hooks/useVouchers'
 import { getCurrentDocument } from '../utils/legalDocs'
 import VouchersPage from '../pages/VouchersPage'
+import { announceSettled } from '../lib/relay/sentIntent'
 
 function renderPage(initialEntries = ['/vouchers']) {
   return render(
@@ -67,6 +68,16 @@ describe('VouchersPage (spec 026)', () => {
     expect(screen.getByText(/Gift to address/i)).toBeInTheDocument()
     // Flush the initial vouchers load so the effect's state update is settled.
     await waitFor(() => expect(screen.getByText(/don’t have any vouchers to redeem/i)).toBeInTheDocument())
+  })
+
+  it('re-reads the held vouchers when the notice settles a request (B-054)', async () => {
+    const listMyVouchers = vi.fn().mockResolvedValue([])
+    useVouchers.mockReturnValue({ ...baseVouchers, listMyVouchers })
+    renderPage()
+    await waitFor(() => expect(listMyVouchers).toHaveBeenCalled())
+    const before = listMyVouchers.mock.calls.length
+    await act(async () => announceSettled({ action: 'redeemVoucher', chainId: 137 }, 'executed'))
+    expect(listMyVouchers.mock.calls.length).toBeGreaterThan(before)
   })
 
   it('tells the user when they have no vouchers to redeem', async () => {

@@ -69,9 +69,10 @@ of gas. ethers reports *every* JSON-RPC error on `eth_call` as `CALL_EXCEPTION`,
 error is read (`isExecutionFailure`). A rate limit, "header not found", an internal error or anything
 unrecognised is unverifiable (`503`), never a decline.
 
-**Time budget.** The browser abandons a relay request at 15 s and self-submits, so the gateway
-refuses (`503 chain_unavailable`) instead of submitting once 12 s have passed. Engine time comes on
-top, so this narrows the double-send window without closing it.
+**Time budget.** The browser stops waiting for a relay request at 15 s, so the gateway refuses
+(`503 chain_unavailable`) instead of submitting once 12 s have passed, and does not submit (or retry
+the engine) for a caller that has hung up. Neither covers the engine's own time, which is why the
+client does not rely on them: see [No answer is not a refusal](#no-answer-is-not-a-refusal-b-054).
 
 **A silent endpoint is tried last.** The reads are sequential, so without this every one of them would
 pay a dead endpoint's 4 s again. An endpoint that times out or fails at transport level (refused,
@@ -134,6 +135,133 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
   `invalidateNonceWithSig(signer, nonce, validBefore, sig)` (relayed).
 - Cancel an unsubmitted payment leg: the token's `cancelAuthorization`.
 
+## No answer is not a refusal (B-054)
+
+A self-submit is a **second, separately built transaction**. It uses neither the intent's nonce nor
+the EIP-3009 nonce, so if the relayed copy also lands, both can take effect. So the app self-submits
+by itself only when the intent was certainly not taken.
+
+### What a second submission does, by action
+
+From the contract code.
+
+| Action | A second submission |
+|---|---|
+| `createWager` | **takes effect**: a second wager, the stake escrowed twice, both acceptable |
+| `extendMembership` | **takes effect**: charged twice |
+| `poolCreate` | **takes effect**: a second pool (no funds, but gas and confusion) |
+| `acceptWager`, `acceptOpenWager` | reverts `NotOpen`; the self-submit path leaves a token approval behind (unlimited for an open accept) |
+| `claimPayout`, `claimRefund`, `cancelOpen`, `declineWager`, `declareWinner`, `revokeDraw` | reverts |
+| `declareDraw` | no-op or revert; a late relayed declare after a revoke adds consent again |
+| `purchaseTier`, `upgradeTier`, `redeemVoucher`, `invalidateNonce` | reverts |
+| `poolJoin`, `poolCloseJoining`, `poolCancel`, `poolApprove`, `poolClaim`, `poolRefund` | reverts |
+| `poolProposeOutcome` | no-op for the same entries; a late relayed older proposal can replace a newer self-sent one |
+| callsign actions (no app call sites) | revert, or only restart the repoint timelock |
+
+### What a post's answer means
+
+| What came back from `POST /v1/intents` | Read as |
+|---|---|
+| `429` | not taken: self-submit |
+| `503` with a gateway error body and no `submission: "unknown"` | not taken: self-submit |
+| other `4xx` | refused (`RelayRejected`) |
+| timeout, dropped connection, any other `5xx` or `408`, `409 duplicate_in_flight`, `2xx` without an `intentId` | **unknown** (`RelayOutcomeUnknown`) |
+| an older gateway's `503 … submission engine unavailable` (no `submission` field) | **unknown** |
+
+`error.submission` is `"none"` only when the engine provably never took the transaction. When it is
+`"unknown"`, the three actions that could happen twice (`REPEATABLE_ACTIONS`) are answered
+`500 submission_unknown`, so an app from before this change does not self-submit them.
+
+### Finding out
+
+The chain first, then the gateway.
+
+- `authorizationState(signer, nonce)` on the verifying contract (the token, for a pool join), read at
+  one block. **A used nonce is not "done": cancelling uses it too.** The events say which
+  (`IntentNonceUsed` / `NonceInvalidated`; `AuthorizationUsed` / `AuthorizationCanceled`), searched by
+  signer and nonce over a bounded range, from the chain's log endpoint
+  (`config/logScanEndpoints.js`, `getLogScanClient`). The range starts at a block mined before the
+  signing, found from block timestamps (chains make blocks at very different rates), and is searched
+  forward in at most 30 windows, never more than 3,000,000 blocks back. If they cannot be read the answer is "done or
+  cancelled, we cannot tell yet", never a success, and the record is **kept**: it can be checked again,
+  or dismissed from the notice. Unused at a block at least 120 s past `validBefore` means it never can
+  take effect. A failed read means nothing.
+- `GET /v1/intents/lookup/{chainId}/{uniquenessMarker}` answers
+  `in_progress | accepted | not_submitted | unknown`, or `404` for no record. Only `not_submitted`
+  means not submitted. No signer is in the URL or the answer. The record is in memory, per instance,
+  24 h: after a restart, or on another instance, the answer is `404`.
+
+### What the member is offered
+
+When neither settles it (`components/intents/RelayDecisionHost.jsx`): check again; send **the same
+signed request** from their wallet (only one copy can take effect); cancel it with `invalidateNonce`
+(not for a pool join); or close.
+
+A relayer `failed` answer is not the end of a signature. While the nonce is unused and in time the
+record is kept, nothing new is signed, and the same choices are offered. A button named "Check this
+request" (membership purchase, wager acceptance) calls `check()`, which asks about that one request and
+never signs or sends. The account, signer and network are checked at the moment of sending,
+because a cancel from another account burns that account's nonce and changes nothing.
+
+When another tab or press holds the send, this one signs nothing. It says whether that is the same
+request or another one; only an equal request may later stand in for it, and another one's success is
+never reported as this one's.
+
+A check never answers "nothing to check" for a request it cannot see:
+
+- **Another account or network is selected, or the signer cannot be read**: it says which account to
+  connect and which network to switch to, and stays a check.
+- **The record was removed since** (settled from the notice or another tab): the chain and the gateway
+  are asked again, from any account and network. Done is reported as done, never as something to start
+  again. If neither settles it, the record is kept again.
+
+**Check again never signs or sends.** If it finds the request definitely not taken (the gateway says
+`not_submitted`, or it expired unused), the record is cleared, the member is told, and they start
+again themselves. The one automatic self-submit is in the same press, when a definite "not submitted"
+arrives before the member has been asked anything.
+
+After the standing notice settles a request it sends `fw:request-settled`, and the surfaces that have
+a re-read run it (`useOnRequestSettled`): the pool page, My Pools, the wager list, vouchers,
+membership details and roles. The wager acceptance page (`MarketAcceptancePage`) has no re-read and is
+not wired.
+
+### Earlier requests
+
+An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
+settled, including one the relayer accepted and has not confirmed. While nothing is working on it, a
+standing notice under the header (`UnsettledRequestNotice`) lists each one of this account for review
+(remounted when the account changes, which also closes a question it had open), with **Dismiss** for
+one that is used but unexplained or past its time limit **by the chain's block time** (the device clock
+can be set; with no block time, age is no ground). The button that made
+it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new. The next run of the same action on the same thing, by the same
+signer, also settles it before anything new is signed. It stands in for the new
+request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
+told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they
+start it again. **The device clock decides none of this.** By the chain's block time, signatures (the claim-code proof
+inside `params` included) are dropped an hour past `validBefore` and the record a week past it; while
+the block time cannot be read, both are kept. Above 50 records, ones the chain shows over are dropped
+early, never one that may still be valid. The same clock decides what the dialog says about the time
+limit and whether it offers Send and Cancel: unread, it says so and offers both (the contract refuses
+a late one). Polling is budgeted on a monotonic clock and reports `expired` only on the chain's word. Amounts are
+shown only for the chain's stablecoin, in its own decimals; a pool payout proposal does not carry its
+token, so it names winners and no amounts. One send at a time per action and subject
+is held with a Web Lock where the browser has one.
+
+### What still does not hold
+
+A record on one device says nothing on another, and clearing site data forgets it. A browser without
+Web Locks can sign twice from two tabs. A gateway that answers "not taken" and then submits anyway is
+trusted. A session with no transaction signer can only check or wait for `validBefore`. Apps released
+before this change still self-submit after their own 15 s timeout.
+
+Passkey UserOps have the same shape. A signed send without a clear refusal from the bundler is
+reported as unresolved, never as failed. The self-funded retry is made only after a refusal or silence
+that paying could get past, carries the same nonce, is not made when no nonce could be pinned and the
+first may have landed, and nothing it is told clears an earlier unanswered attempt. A passkey prompt
+that was closed, stopped or failed (`Authentication.SignFailedError` in viem, or a bare `AbortError` /
+`SecurityError`) is never followed by a second prompt on its own. See `lib/passkey/sendError.js` and
+[transaction-lifecycle.md](./transaction-lifecycle.md).
+
 ## Frontend
 
 `frontend/src/lib/relay/` is the one client every flow uses:
@@ -160,8 +288,12 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
 - `intentClient.js` — `signIntent` / `relayIntent` / `pollStatus` / `probeHealth` / `makeRelayer`.
   `VITE_RELAYER_URL` unset ⇒ `makeRelayer` returns null ⇒ everything self-submits.
 - `useIntentAction.js` — the **never-stranded enforcement point**: relayer unset, unhealthy, 429,
-  503, `payment_unsupported_on_chain`, or timeout ⇒ transparent fallback to the caller-supplied
-  `selfSubmit()`. Status is honest: never `confirmed` before on-chain inclusion.
+  an explained 503, or `payment_unsupported_on_chain` ⇒ transparent fallback to the caller-supplied
+  `selfSubmit()`; no settling answer ⇒ the flow above. Status is honest: never `confirmed` before the
+  chain or the relayer says so.
+- `sentIntent.js` — what is known about a posted intent: chain read, gateway lookup, the send and
+  cancel transactions, and the on-device record of unsettled ones. The calldata comes from
+  `@fairwins/intent-types/entrypoints`, which the gateway also uses.
 
 ## Relayer (spec 036)
 

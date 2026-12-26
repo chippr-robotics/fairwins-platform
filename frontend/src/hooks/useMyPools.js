@@ -3,6 +3,7 @@ import { useWallet } from './useWalletManagement'
 import { usePools } from './usePools'
 import { loadMyWagersSources, readJoinedPoolAddresses } from '../lib/lookup/myWagersSources'
 import { aggregateMyItems } from '../lib/lookup/myWagersAggregation'
+import { useOnRequestSettled } from './useOnRequestSettled'
 
 // Bound the RPC fallback so a long device history can't fan out into dozens of reads per open.
 const MAX_FALLBACK_READS = 12
@@ -61,6 +62,8 @@ export function useMyPools() {
       .then((list) => setItems(list))
       .catch(() => { /* keep prior items on a transient failure */ })
   }, [account, load])
+
+  useOnRequestSettled(refresh)
 
   // Load on mount and auto-refresh on an interval while mounted (spec 040 US4 /
   // FR-012..014), so pools stay current alongside wagers without a manual

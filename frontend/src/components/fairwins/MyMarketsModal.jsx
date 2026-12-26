@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { throwUnlessSettled } from '../../hooks/relayOutcome'
 import { decodeEventLog, encodeFunctionData, zeroAddress } from 'viem'
 import { readContract, normalizeAbi } from '../../lib/chains/readContract'
 import { errorParser } from '../../lib/evm/revertParser'
@@ -199,7 +200,8 @@ function MyMarketsModal({
   }, [])
   useEffect(() => {
     if (!toast) return
-    const id = setTimeout(() => setToast(null), 2600)
+    // A sentence that says what may have happened needs longer than a two-word confirmation.
+    const id = setTimeout(() => setToast(null), Math.max(2600, toast.length * 70))
     return () => clearTimeout(id)
   }, [toast])
 
@@ -955,17 +957,23 @@ function MyMarketsModal({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'claimPayout', [wagerId])
         : await claimPayoutTx.run(wagerId)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       // Pull fresh on-chain data so the claimed wager flips to paid (which
       // hides the Claim affordances) and clear its unread activity.
       markWagerRead?.(id)
-      fireToast(result?.txHash ? 'Winnings claimed' : 'Claim submitted — confirming…')
+      fireToast(result?.txHash || result?.via === 'relay' ? 'Winnings claimed' : 'Claim submitted — confirming…')
       await refreshFriendMarkets?.()
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        noteIncomplete(id, partial)
+        // A request still kept on this device is asked about by the same button, so it stays.
+        if (!err.resumable) noteIncomplete(id, partial)
         fireToast(partial)
+        await refreshFriendMarkets?.()
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        fireToast(err.message)
         await refreshFriendMarkets?.()
         return
       }
@@ -1062,7 +1070,7 @@ function MyMarketsModal({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'claimRefund', [wagerId])
         : await claimRefundRowTx.run(wagerId)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       // Pull fresh on-chain data so the refunded wager leaves the list and clear
       // its unread activity.
       markWagerRead?.(id)
@@ -1071,8 +1079,14 @@ function MyMarketsModal({
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        noteIncomplete(id, partial)
+        // A request still kept on this device is asked about by the same button, so it stays.
+        if (!err.resumable) noteIncomplete(id, partial)
         fireToast(partial)
+        await refreshFriendMarkets?.()
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        fireToast(err.message)
         await refreshFriendMarkets?.()
         return
       }
@@ -1147,7 +1161,7 @@ function MyMarketsModal({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'claimRefund', [wagerId])
         : await claimRefundRowTx.run(wagerId)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       // A txHash is the ONLY evidence the refund landed. The relay rail can also
       // come back `{status:'pending'}` (poll budget exhausted) or
       // `{status:'expired'}` (the signed intent passed validBefore and can now
@@ -1172,8 +1186,14 @@ function MyMarketsModal({
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        noteIncomplete(id, partial)
+        // A request still kept on this device is asked about by the same button, so it stays.
+        if (!err.resumable) noteIncomplete(id, partial)
         fireToast(partial)
+        await refreshFriendMarkets?.()
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        fireToast(err.message)
         await refreshFriendMarkets?.()
         return
       }
@@ -1866,9 +1886,10 @@ function MarketDetailView({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'cancelOpen', [wagerId])
         : await cancelOpenTx.run(wagerId)
-      if (result?.error) throw result.error
-      if (result?.txHash) {
-        setWithdrawTxHash(result.txHash)
+      throwUnlessSettled(result)
+      // A relayed result that got this far is settled, with or without a hash to link to.
+      if (result?.txHash || result?.via === 'relay') {
+        setWithdrawTxHash(result.txHash ?? null)
         setWithdrawSuccess(true)
         onWithdraw?.(market)
       } else {
@@ -1879,7 +1900,12 @@ function MarketDetailView({
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        onIncomplete?.(market.id, partial)
+        if (err.resumable) setWithdrawError(partial)
+        else onIncomplete?.(market.id, partial)
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        setWithdrawError(err.message)
         return
       }
       const reason = err?.reason || err?.data?.message || err?.message || ''
@@ -1971,9 +1997,9 @@ function MarketDetailView({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'claimRefund', [wagerId])
         : await claimRefundTx.run(wagerId)
-      if (result?.error) throw result.error
-      if (result?.txHash) {
-        setRefundTxHash(result.txHash)
+      throwUnlessSettled(result)
+      if (result?.txHash || result?.via === 'relay') {
+        setRefundTxHash(result.txHash ?? null)
         setRefundSuccess(true)
         onRefunded?.(market)
       } else {
@@ -1982,7 +2008,12 @@ function MarketDetailView({
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        onIncomplete?.(market.id, partial)
+        if (err.resumable) setRefundError(partial)
+        else onIncomplete?.(market.id, partial)
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        setRefundError(err.message)
         return
       }
       const reason = err?.reason || err?.shortMessage || err?.message || ''
@@ -2622,7 +2653,7 @@ function ResolutionModal({
         const result = isPasskey
           ? await sendRegistryCall(sendCalls, targetChainId, 'declareDraw', [market.id])
           : await declareDrawTx.run(market.id)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         if (result?.txHash) setTxHash(result.txHash)
         setStep('success')
         return
@@ -2665,7 +2696,7 @@ function ResolutionModal({
       const result = isPasskey
         ? await sendRegistryCall(sendCalls, targetChainId, 'declareWinner', [market.id, winner])
         : await declareWinnerTx.run(market.id, winner)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       if (result?.txHash) setTxHash(result.txHash)
 
       setStep('success')
@@ -2674,8 +2705,12 @@ function ResolutionModal({
 
       const partial = incompleteOutcomeMessage(err)
       if (partial) {
-        setIncomplete(true)
+        setIncomplete(!err.resumable)
         setError(partial)
+        return
+      }
+      if (err?.cancelled || err?.notSent) {
+        setError(err.message)
         return
       }
 

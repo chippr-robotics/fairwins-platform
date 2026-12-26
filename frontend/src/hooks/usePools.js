@@ -35,6 +35,8 @@ import { deriveNickname } from '../lib/pools/nickname'
 import { payoutMatrixHash } from '../lib/pools/payout'
 import { recordJoinedPool } from '../lib/lookup/myWagersSources'
 import { useGaslessWrite } from '../lib/relay/useGaslessWrite'
+import { OUTCOME_UNRESOLVED } from '../lib/chains/receiptOutcome'
+import { throwUnlessSettled } from './relayOutcome'
 
 /** Fetch a receipt by hash, retrying briefly for relay/RPC lag (self-submit resolves on the first try). */
 async function waitReceipt(runner, txHash, tries = 8, delayMs = 1500) {
@@ -426,8 +428,15 @@ export function usePools() {
       if (writeSigner) {
         // Gasless when a relayer is live (createPoolWithSig, attributed to the signer), else self-submit.
         const result = await poolCreateTx.run(form, { factoryAddress, params, account: activeAccount })
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         txHash = result.txHash
+        // B-054: the chain can say an unanswered request took effect without saying in which
+        // transaction, so the new pool's address cannot be read. Not a failure, and not to be redone.
+        if (!txHash && result.via === 'relay') {
+          const unread = new Error('Your pool was created, but we could not read its address here. Check your wallet history on this network before you create another.')
+          unread.code = OUTCOME_UNRESOLVED
+          throw unread
+        }
       } else {
         const send = requireSendCalls()
         const data = encodeFactoryCall('createPool', [params])
@@ -484,7 +493,7 @@ export function usePools() {
       let txHash
       if (writeSigner) {
         const result = await joinTx.run(poolAddress, summary, activeAccount)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         txHash = result.txHash
       } else {
         const send = requireSendCalls()
@@ -578,7 +587,7 @@ export function usePools() {
   const closeJoining = useCallback(async (poolAddress) => {
     if (signer) {
       const result = await closeJoiningTx.run(poolAddress)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       return result.txHash
     }
     await requireContext()
@@ -610,7 +619,7 @@ export function usePools() {
   const cancelPool = useCallback(async (poolAddress) => {
     if (signer) {
       const result = await cancelTx.run(poolAddress)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       return result.txHash
     }
     await requireContext()
@@ -630,7 +639,7 @@ export function usePools() {
   const proposeOutcome = useCallback(async (poolAddress, entries) => {
     if (signer) {
       const result = await proposeTx.run(poolAddress, entries)
-      if (result?.error) throw result.error
+      throwUnlessSettled(result)
       return result.txHash
     }
     await requireContext()
@@ -683,7 +692,7 @@ export function usePools() {
       let txHash
       if (writeSigner) {
         const result = await approveTx.run(poolAddress, proposalId, step)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         txHash = result.txHash
       } else {
         const send = requireSendCalls()
@@ -720,7 +729,7 @@ export function usePools() {
       let txHash
       if (signer) {
         const result = await claimTx.run(poolAddress, entries, index, recipient)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         txHash = result.txHash
       } else {
         await requireContext()
@@ -752,7 +761,7 @@ export function usePools() {
       let txHash
       if (signer) {
         const result = await refundTx.run(poolAddress)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         txHash = result.txHash
       } else {
         await requireContext()

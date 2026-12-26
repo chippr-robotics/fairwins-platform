@@ -9,6 +9,7 @@
  * Routes (contracts/relay-gateway-api.md — implemented faithfully):
  *   POST /v1/intents          submit a signed intent           (origin-locked)
  *   GET  /v1/intents/:id      honest status                    (origin-locked)
+ *   GET  /v1/intents/lookup/:chainId/:marker  what became of a posted intent (origin-locked; B-054)
  *   POST /v1/engine/webhook   engine status callback           (shared-secret)
  *   GET  /healthz             liveness/readiness               (origin-lock EXEMPT)
  *   GET  /v1/opensea/*        read-only collectibles proxy     (origin-locked; spec 055)
@@ -26,7 +27,8 @@ import { loadConfig } from './config/index.js'
 import { assertChainEndpoints, buildProviders } from './config/providers.js'
 import { createFeeRouterReader } from './fees/onchain.js'
 import { parseIntent, verifyIntent } from './intent/verify.js'
-import { createIntentStore } from './intent/store.js'
+import { createIntentStore, createOutcomeStore } from './intent/store.js'
+import { REPEATABLE_ACTIONS } from './intent/intentTypes.js'
 import { createSanctionsScreen } from './policy/sanctions.js'
 import { createDedupStore } from './policy/dedup.js'
 import { createQuotas, createSpendTracker, createTokenBudget } from './policy/quotas.js'
@@ -170,6 +172,7 @@ export function createApp(config, deps = {}) {
   // Elapsed time within one request (not wall-clock time of day).
   const monotonicMs = deps.monotonicMs ?? (() => performance.now())
   const store = createIntentStore({ now: nowMs })
+  const outcomes = createOutcomeStore({ now: nowMs })
   const dedup = createDedupStore({ now: nowMs })
   const quotas = createQuotas({
     signerPerWindow: config.quotas.signerPerWindow,
@@ -209,9 +212,10 @@ export function createApp(config, deps = {}) {
   // that do real work BEFORE any quota can key: the health snapshot's edge-auth comparison and the
   // intent pipeline's signature recovery. A limit of 0 disables that limiter (an empty middleware
   // keeps the registration sites uniform). 429s use the gateway's error body + Retry-After.
-  const makeRouteLimiter = (perMin, scope) =>
+  const makeRouteLimiter = (perMin, scope, options = {}) =>
     perMin > 0
       ? rateLimit({
+          ...options,
           windowMs: 60_000,
           limit: perMin,
           standardHeaders: 'draft-7',
@@ -228,6 +232,15 @@ export function createApp(config, deps = {}) {
       : (_req, _res, next) => next()
   const healthLimiter = makeRouteLimiter(config.rateLimit.healthPerMin, 'health')
   const intentsLimiter = makeRouteLimiter(config.rateLimit.intentsPerMin, 'intents')
+  // Lookups have their own allowance, per intent asked about: `req.ip` is nginx for every caller
+  // here, so keying on it would let one busy member use up everyone's answers (and no forwarded
+  // header can be trusted instead). The second, wide bucket bounds the total.
+  const lookupLimiters = [
+    makeRouteLimiter(config.rateLimit.intentsPerMin > 0 ? 30 : 0, 'intent lookup', {
+      keyGenerator: (req) => String(req.params.marker).toLowerCase().slice(0, 66),
+    }),
+    makeRouteLimiter(config.rateLimit.intentsPerMin * 10, 'intent lookups'),
+  ]
 
   // ---- CORS: the SPA calls the gateway cross-origin (fairwins.app -> relay.fairwins.app). Echo an
   // allow-listed Origin and answer preflight BEFORE the origin lock — browsers cannot attach
@@ -613,6 +626,13 @@ export function createApp(config, deps = {}) {
   app.post('/v1/intents', intentsLimiter, async (req, res) => {
     let reserved = null // {chainId, marker} released on any post-reservation rejection
     const startedMs = monotonicMs()
+    // The caller hung up before being answered. Seeing it is reliable; not seeing it is not proof
+    // that they are still waiting (a proxy in between may hold the connection open).
+    let abandoned = false
+    res.on('close', () => {
+      if (!res.writableFinished) abandoned = true
+    })
+    let engineCalled = false
     try {
       // Kill switch first: when active the gateway cleanly stops ACCEPTING intents (FR-015).
       if (killSwitch.isActive()) {
@@ -678,6 +698,7 @@ export function createApp(config, deps = {}) {
         throw new GatewayError(409, 'duplicate_in_flight', 'an identical intent is already being relayed')
       }
       reserved = { chainId: intent.chainId, marker: intent.uniquenessMarker, intentId: record.intentId }
+      outcomes.set(intent.chainId, intent.uniquenessMarker, 'in_progress')
 
       // Sanctions re-screen of the RECOVERED signer — fail-closed (FR-013).
       await screen.screen(intent.chainId, signer)
@@ -715,12 +736,16 @@ export function createApp(config, deps = {}) {
           )
         }
       }
-      // The browser abandons this request at 15 s and self-submits. Submitting after that would
-      // send the same action twice, so give up first. This narrows the window but does not close
-      // it (the engine's own time comes on top). Checked before the spend cap is charged; nothing
-      // is awaited between here and the engine call.
-      if (monotonicMs() - startedMs > SUBMIT_BUDGET_MS) {
+      // The browser stops waiting at 15 s. An app from before B-054 then self-submits, so give up
+      // first; a later app asks what happened, and 'not submitted' is the useful answer. This does
+      // not cover the engine's own time. Checked before the spend cap is charged; nothing is awaited
+      // between here and the engine call.
+      const overBudget = () => monotonicMs() - startedMs > SUBMIT_BUDGET_MS
+      if (overBudget()) {
         throw new GatewayError(503, 'chain_unavailable', 'checking this request took too long, so nothing was submitted; use self-submit')
+      }
+      if (abandoned) {
+        throw new GatewayError(503, 'chain_unavailable', 'the request was abandoned before it was submitted, so nothing was submitted')
       }
 
       const sp = spend.tryAdd(intent.chainId, estimatedCostWei)
@@ -733,21 +758,36 @@ export function createApp(config, deps = {}) {
       // Hand the built call to the engine (contracts/engine-integration.md).
       let engineTx
       try {
+        engineCalled = true
         engineTx = await engineClient.submitTransaction({
           relayerId: chainCfg.engineRelayerId,
           to: intent.targetContract,
           data: calldata,
+          mayRetry: () => !abandoned && !overBudget(),
         })
       } catch (e) {
         if (e instanceof EngineUnavailableError) {
           // Surface WHY the engine was unavailable (auth, non-2xx, timeout) — the client only ever
           // sees the generic 503, so without this an engine outage is invisible in the logs.
           console.error('[relay-gateway] engine submission failed:', e.message, e.cause ? `| cause: ${e.cause?.message ?? e.cause}` : '')
-          throw new GatewayError(503, 'chain_unavailable', 'submission engine unavailable; use self-submit')
+          if (e.submission === 'none') {
+            throw new GatewayError(503, 'chain_unavailable', 'submission engine unavailable; use self-submit', { submission: 'none' })
+          }
+          // It may have been taken. An app from before B-054 self-submits on any 503, so an action
+          // that could then happen twice is answered with a status it does not do that for. The
+          // others keep the 503: a second copy of those reverts.
+          const repeatable = REPEATABLE_ACTIONS.includes(intent.action)
+          throw new GatewayError(
+            repeatable ? 500 : 503,
+            repeatable ? 'submission_unknown' : 'chain_unavailable',
+            'the submission engine did not answer, so it is not known whether your request was submitted. It may still go through; check before you do it again',
+            { submission: 'unknown' }
+          )
         }
         throw e
       }
 
+      outcomes.set(intent.chainId, intent.uniquenessMarker, 'accepted', record.intentId)
       store.attachEngineTx(record.intentId, engineTx.id, engineTx.hash)
       const status = engineTx.hash ? 'submitted' : 'queued'
       reserved = null // submission handed off; marker stays reserved until a terminal webhook
@@ -768,9 +808,12 @@ export function createApp(config, deps = {}) {
         ...(engineTx.hash ? { txHash: engineTx.hash } : {}),
       })
     } catch (err) {
+      // Anything but a GatewayError after the engine call (a fault here) leaves it unknown.
+      const unknown = engineCalled && !(err instanceof GatewayError && err.submission === 'none')
       if (reserved) {
         dedup.release(reserved.chainId, reserved.marker)
         store.remove(reserved.intentId)
+        outcomes.set(reserved.chainId, reserved.marker, unknown ? 'unknown' : 'not_submitted')
       }
       if (err instanceof GatewayError) {
         // Terminal rejection -> audit record (FR-021): every outcome is reviewable.
@@ -788,8 +831,28 @@ export function createApp(config, deps = {}) {
         return
       }
       console.error('[relay-gateway] unexpected error', err) // never leak internals to clients
-      res.status(500).json({ error: { code: 'internal', reason: 'internal error' } })
+      res.status(500).json({ error: { code: 'internal', reason: 'internal error', ...(unknown ? { submission: 'unknown' } : {}) } })
     }
+  })
+
+  // ---- GET /v1/intents/lookup/:chainId/:marker (B-054) -----------------------------------------
+  // For a client that posted and got no answer. The marker is 32 random bytes the client chose, so
+  // knowing it is the permission to ask; the answer carries no signer and no parameters, and the
+  // address is not in the URL (access logs). 404 means "no record here", never "not submitted".
+  app.get('/v1/intents/lookup/:chainId/:marker', ...lookupLimiters, (req, res) => {
+    const { chainId, marker } = req.params
+    const held = /^\d{1,10}$/.test(chainId) && /^0x[0-9a-fA-F]{64}$/.test(marker) ? outcomes.get(Number(chainId), marker) : null
+    if (!held) {
+      res.status(404).json({ error: { code: 'not_found', reason: 'no record of this intent here' } })
+      return
+    }
+    const rec = held.intentId ? store.get(held.intentId) : null
+    res.set('Cache-Control', 'no-store').json({
+      state: held.state,
+      ...(held.intentId ? { intentId: held.intentId } : {}),
+      ...(rec ? { status: rec.status } : {}),
+      ...(rec?.txHash ? { txHash: rec.txHash } : {}),
+    })
   })
 
   // ---- GET /v1/intents/:id -------------------------------------------------------------------

@@ -95,3 +95,41 @@ export function createIntentStore({ now = () => Date.now(), ttlMs = 24 * 3600 * 
     },
   }
 }
+
+/**
+ * What this process did with a signed intent, keyed by the marker the client chose before posting
+ * (B-054). A client that never got an answer asks this instead of guessing.
+ *
+ *   in_progress    being checked or submitted now
+ *   accepted       handed to the engine (`intentId`)
+ *   not_submitted  refused here, and nothing was handed to the engine
+ *   unknown        the engine may or may not have taken it
+ *
+ * No entry is NOT `not_submitted`: it may not have arrived yet, this process may have restarted, or
+ * another instance holds it. In memory on purpose. The chain (`authorizationState`) is the durable
+ * record, and a lost or evicted entry only costs the client a chain read and a question to the
+ * member. No signer is stored. `accepted` and `unknown` are never downgraded by a later refusal of
+ * the same marker.
+ */
+export function createOutcomeStore({ now = () => Date.now(), ttlMs = 24 * 3600 * 1000, maxEntries = 20_000 } = {}) {
+  const entries = new Map()
+  const keyOf = (chainId, marker) => `${chainId}:${marker.toLowerCase()}`
+
+  function get(chainId, marker) {
+    const e = entries.get(keyOf(chainId, marker))
+    if (!e || e.at < now() - ttlMs) return null
+    return { state: e.state, ...(e.intentId ? { intentId: e.intentId } : {}) }
+  }
+
+  return {
+    get,
+    set(chainId, marker, state, intentId) {
+      const held = get(chainId, marker)?.state
+      if ((held === 'accepted' || held === 'unknown') && state !== 'accepted') return
+      const key = keyOf(chainId, marker)
+      entries.delete(key) // re-insert, so eviction drops the longest-untouched
+      entries.set(key, { state, intentId, at: now() })
+      if (entries.size > maxEntries) entries.delete(entries.keys().next().value)
+    },
+  }
+}

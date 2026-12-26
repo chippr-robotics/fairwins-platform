@@ -14,6 +14,10 @@ const h = vi.hoisted(() => ({
   getContractAddressForChain: vi.fn((name, cid) => `0xADDR_${name}_${cid}`),
   useWeb3: vi.fn(() => ({ signer: { getAddress: async () => '0xSIGNER' }, chainId: 63 })),
 }))
+vi.mock('../../chains/publicClient', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getPublicClient: () => ({ getTransaction: async () => null, getTransactionReceipt: async () => null }),
+}))
 vi.mock('../useIntentAction', () => ({ useIntentAction: h.useIntentAction }))
 vi.mock('../intentClient', () => ({ signIntent: h.signIntent }))
 vi.mock('../../../config/contracts', () => ({ getContractAddressForChain: h.getContractAddressForChain }))
@@ -233,5 +237,63 @@ describe('useGaslessWrite — the chain is named, not inherited (spec 110 T027)'
     const cfg = h.useIntentAction.mock.calls[0][0]
     await expect(cfg.selfSubmit(7)).resolves.toBe('0xhash')
     expect(switchNetwork).not.toHaveBeenCalled()
+  })
+
+  // B-054: the member sending or cancelling an unanswered request themselves.
+  const ME = '0x' + 'a1'.repeat(20)
+  const OTHER = '0x' + 'c3'.repeat(20)
+  const request = { chainId: 137, action: 'claimPayout', params: { claimant: ME } }
+
+  function wallet({ address = ME, account = address, network = 137n, status = 1, type, getNetwork } = {}) {
+    const sendTransaction = vi.fn(async () => ({ wait: async () => ({ hash: '0xmine', status, type }) }))
+    const signer = {
+      sendTransaction,
+      getAddress: async () => address,
+      provider: { getNetwork: getNetwork ?? (async () => ({ chainId: network })) },
+    }
+    h.useWeb3.mockReturnValue({ signer, account, chainId: 137 })
+    renderHook(() => useGaslessWrite('claimPayout', { params: (id) => ({ wagerId: id }), selfSubmit: vi.fn() }))
+    return { cfg: h.useIntentAction.mock.calls.at(-1)[0], sendTransaction }
+  }
+
+  it('sends from the signing account on the request’s chain, and names what it acts on', async () => {
+    const { cfg, sendTransaction } = wallet()
+    expect(cfg.subjectFor(7n)).toBe('7')
+    await expect(cfg.getAccount()).resolves.toBe(ME)
+    await expect(cfg.sendTransaction({ to: '0x1' }, request)).resolves.toMatchObject({ hash: '0xmine' })
+    expect(sendTransaction).toHaveBeenCalledWith({ to: '0x1' })
+  })
+
+  it.each([
+    ['the signer is another account', { address: OTHER }, /Switch back/],
+    ['only the signer’s own address says it is another account', { address: OTHER, account: ME }, /Switch back/],
+    ['the wallet moved to another account and the signer is stale', { account: OTHER }, /Switch back/],
+    [
+      'the network changed after the wallet settled',
+      { getNetwork: vi.fn().mockResolvedValueOnce({ chainId: 137n }).mockResolvedValue({ chainId: 63n }) },
+      /not on/,
+    ],
+  ])('sends nothing when %s', async (_name, over, message) => {
+    const { cfg, sendTransaction } = wallet(over)
+    // The settle step is satisfied by the reported chain; the checks under test come after it.
+    await expect(cfg.sendTransaction({}, request)).rejects.toThrow(message)
+    expect(sendTransaction).not.toHaveBeenCalled()
+  })
+
+  it('a receipt that cannot say the call took effect is not a send either', async () => {
+    const { cfg, sendTransaction } = wallet({ status: 0, type: '0x6' }) // a frame transaction: some steps may stand
+    await expect(cfg.sendTransaction({}, request)).rejects.toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('a reverted receipt is not a send', async () => {
+    const { cfg } = wallet({ status: 0 })
+    await expect(cfg.sendTransaction({}, request)).rejects.toThrow(/reverted/)
+  })
+
+  it('offers no send to a session with no transaction signer', () => {
+    h.useWeb3.mockReturnValue({ signer: null, chainId: 137 })
+    renderHook(() => useGaslessWrite('claimPayout', { params: () => ({}), selfSubmit: vi.fn() }))
+    expect(h.useIntentAction.mock.calls.at(-1)[0].sendTransaction).toBeUndefined()
   })
 })

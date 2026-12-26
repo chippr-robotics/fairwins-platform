@@ -22,6 +22,7 @@ vi.mock('../lib/lookup/myWagersAggregation', () => ({
 }))
 
 import { useMyPools } from '../hooks/useMyPools'
+import { announceSettled } from '../lib/relay/sentIntent'
 
 describe('useMyPools auto-refresh (spec 040 US4)', () => {
   beforeEach(() => {
@@ -39,6 +40,14 @@ describe('useMyPools auto-refresh (spec 040 US4)', () => {
     expect(clearSpy).toHaveBeenCalledWith(intervalId)
     setSpy.mockRestore()
     clearSpy.mockRestore()
+  })
+
+  it('re-reads when the notice settles a request (B-054)', async () => {
+    renderHook(() => useMyPools())
+    await waitFor(() => expect(loadMyWagersSources).toHaveBeenCalled())
+    loadMyWagersSources.mockClear()
+    await act(async () => announceSettled({ action: 'poolCancel', chainId: 1 }, 'executed'))
+    expect(loadMyWagersSources).toHaveBeenCalled()
   })
 
   it('loads on mount and exposes a manual refresh() that re-loads', async () => {

@@ -9,7 +9,8 @@
  * self-funded. AA1x/AA2x and execution reverts are the member's op — surface, never re-send.
  */
 import { describe, it, expect } from 'vitest'
-import { isSponsorshipUnavailable } from '../../lib/passkey/sendBatch'
+import { isSponsorshipUnavailable } from '../../lib/passkey/sendError'
+import { httpAnswer, rpcAnswer, timeout } from '../fixtures/bundler'
 
 // The verbatim shape viem surfaced in production (details carries the bundler's reason).
 const INCIDENT_MESSAGE =
@@ -19,13 +20,13 @@ const INCIDENT_MESSAGE =
 
 describe('isSponsorshipUnavailable — paymaster AA3x beats the generic revert patterns', () => {
   it('classifies the verbatim empty-deposit incident message as sponsorship-unavailable', () => {
-    expect(isSponsorshipUnavailable(new Error(INCIDENT_MESSAGE))).toBe(true)
+    expect(isSponsorshipUnavailable(rpcAnswer(-32500, INCIDENT_MESSAGE))).toBe(true)
   })
 
   it('classifies every AA3x as sponsorship-unavailable, even phrased as a simulation revert', () => {
     for (const code of ['AA30 paymaster not deployed', 'AA31 paymaster deposit too low', 'AA33 reverted (or OOG)', 'AA34 signature error']) {
       const bundlerPhrasing = `UserOperation reverted during simulation with reason: ${code}`
-      expect(isSponsorshipUnavailable(new Error(bundlerPhrasing)), code).toBe(true)
+      expect(isSponsorshipUnavailable(rpcAnswer(-32500, bundlerPhrasing)), code).toBe(true)
     }
   })
 
@@ -36,24 +37,24 @@ describe('isSponsorshipUnavailable — paymaster AA3x beats the generic revert p
       'execution reverted: ERC20: transfer amount exceeds balance',
       'UserOperation reverted during simulation with reason: 0x... out of gas',
     ]) {
-      expect(isSponsorshipUnavailable(new Error(msg)), msg).toBe(false)
+      expect(isSponsorshipUnavailable(rpcAnswer(-32500, msg)), msg).toBe(false)
     }
   })
 
   it('still treats endpoint refusals and transport failures as sponsorship-unavailable', () => {
-    for (const msg of [
-      'sponsorship pool cannot cover this operation; self-submit',
-      'killswitch_active: sponsorship is temporarily paused; self-submit',
-      'fetch failed',
-      'HTTP 503',
+    for (const err of [
+      rpcAnswer(-32000, 'sponsorship pool cannot cover this operation; self-submit'),
+      rpcAnswer(-32000, 'killswitch_active: sponsorship is temporarily paused; self-submit'),
+      httpAnswer(503, 'Service Unavailable'),
+      timeout(),
+      new Error('fetch failed'),
     ]) {
-      expect(isSponsorshipUnavailable(new Error(msg)), msg).toBe(true)
+      expect(isSponsorshipUnavailable(err), err.message).toBe(true)
     }
   })
 
-  it('reads the reason from err.details where viem puts it, not only err.message', () => {
-    const err = new Error('User operation failed.')
-    err.details = 'UserOperation reverted during simulation with reason: AA31 paymaster deposit too low'
-    expect(isSponsorshipUnavailable(err)).toBe(true)
+  it('finds the bundler\'s reason inside what viem wraps it in', () => {
+    const cause = rpcAnswer(-32500, 'UserOperation reverted during simulation with reason: AA31 paymaster deposit too low')
+    expect(isSponsorshipUnavailable(new Error('User operation failed.', { cause }))).toBe(true)
   })
 })

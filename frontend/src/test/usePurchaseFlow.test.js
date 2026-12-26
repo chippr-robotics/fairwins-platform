@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 
 // Mock the services the hook depends on so we drive the wallet sequence
@@ -15,7 +15,7 @@ vi.mock('../utils/keyRegistryService', () => ({
 
 // Spec 098 — capture the config each gasless write is wired with, so the acting-signer
 // binding (FR-007: cfg.signer getter must resolve to the ACTING signer) is assertable.
-const gasless = vi.hoisted(() => ({ cfgs: {} }))
+const gasless = vi.hoisted(() => ({ cfgs: {}, answer: null, check: null }))
 
 // Specs 035 + 036: the hook now routes the pay through useGaslessWrite. With no relayer configured
 // (test default) the real seam self-submits anyway, but useGaslessWrite calls useWeb3() which throws
@@ -27,6 +27,7 @@ vi.mock('../lib/relay/useGaslessWrite', () => ({
     gasless.cfgs[action] = cfg
     return {
       run: async (...args) => {
+        if (gasless.answer) return gasless.answer(action, ...args)
         try {
           const receipt = await cfg.selfSubmit(...args)
           return { via: 'self-submit', receipt, txHash: receipt?.hash ?? receipt?.transactionHash }
@@ -34,6 +35,7 @@ vi.mock('../lib/relay/useGaslessWrite', () => ({
           return { via: 'self-submit', error }
         }
       },
+      check: (...args) => gasless.check(action, ...args),
       status: 'idle', intent: null, result: null, error: null,
       invalidate: vi.fn(), selfSubmitNow: vi.fn(), reset: vi.fn(),
     }
@@ -453,5 +455,82 @@ describe('usePurchaseFlow — an incomplete outcome is never retried (spec 126)'
     expect(result.current.incompleteOutcome).toBe(true)
     await act(async () => { await result.current.retry() })
     expect(purchaseRoleWithStablecoin).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** B-054: the button named "Check this request" may only check. */
+describe('usePurchaseFlow — an unconfirmed relayed payment', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const unconfirmed = () => Object.assign(new Error('We could not confirm your request.'), { code: 'OUTCOME_UNRESOLVED', resumable: true })
+
+  async function started() {
+    resolveMembershipIntentParams.mockResolvedValue(INTENT_PARAMS)
+    checkApprovalNeeded.mockResolvedValue(false)
+    const run = vi.fn(async () => ({ via: 'relay', error: unconfirmed() }))
+    gasless.answer = run
+    gasless.check = vi.fn()
+    const params = baseParams({ action: 'extend' })
+    const view = renderHook(() => usePurchaseFlow())
+    await act(async () => { await view.result.current.start(params) })
+    expect(view.result.current.retryLabel).toBe('Check this request')
+    return { ...view, run, params, press: () => act(async () => { await view.result.current.retry() }) }
+  }
+  afterEach(() => { gasless.answer = null })
+
+  const pay = (t) => t.result.current.steps.find((s) => s.id === 'pay')
+
+  it('checks the same request and never runs the step again', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', error: unconfirmed() })
+    await t.press()
+    expect(gasless.check).toHaveBeenCalledWith('extendMembership', INTENT_PARAMS)
+    expect(t.run).toHaveBeenCalledTimes(1)
+    expect(purchaseRoleWithStablecoin).not.toHaveBeenCalled()
+    expect(t.result.current.retryLabel).toBe('Check this request')
+  })
+
+  it('cannot look from here: still offers only the check', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', status: 'cannot-look', error: Object.assign(unconfirmed(), { resumable: true }) })
+    await t.press()
+    expect(t.result.current.retryLabel).toBe('Check this request')
+    expect(t.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('record gone: says what is known and offers a plainly named start', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', status: 'no-record' })
+    await t.press()
+    expect(pay(t).failureReason).toMatch(/nothing left to check/)
+    expect(t.result.current.retryLabel).toBe('Start the payment again')
+    expect(t.run).toHaveBeenCalledTimes(1)
+    await t.press() // the member's own start
+    expect(t.run).toHaveBeenCalledTimes(2)
+  })
+
+  it('definitely not taken: same, and the sentence is its own', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', error: Object.assign(new Error('did not go through'), { notSent: true }) })
+    await t.press()
+    expect(pay(t).failureReason).toBe('did not go through')
+    expect(t.result.current.retryLabel).toBe('Start the payment again')
+    expect(t.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('went through: paid once, and the signing steps wait for their own button', async () => {
+    const t = await started()
+    gasless.check.mockResolvedValue({ via: 'relay', txHash: '0xpaid' })
+    await t.press()
+    expect(t.result.current.status).toBe('paid')
+    expect(t.result.current.notice).toMatch(/payment went through/)
+    expect(pay(t).state).toBe('completed')
+    expect(t.params.onPaid).toHaveBeenCalledTimes(1)
+    expect(t.params.ensureInitialized).not.toHaveBeenCalled()
+    expect(t.result.current.retryLabel).toBe('Continue setup')
+    ensureKeyRegistered.mockResolvedValue(true)
+    await t.press()
+    expect(t.params.ensureInitialized).toHaveBeenCalledTimes(1)
+    expect(t.run).toHaveBeenCalledTimes(1)
+    expect(t.result.current.status).toBe('succeeded')
   })
 })

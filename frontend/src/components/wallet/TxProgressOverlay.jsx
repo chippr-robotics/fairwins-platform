@@ -27,9 +27,11 @@ const COPY = {
   [PHASE.CONFIRMED]: { title: 'Confirmed', sub: 'Your transaction is on-chain.' },
   [PHASE.STALLED]: {
     title: 'Taking longer than usual',
-    sub: "The network is congested. Your transaction is still being tracked — it's safe to wait, or check Activity later.",
+    sub: 'It was sent and is not confirmed yet. It can still go through, so do not send it again. Check your activity in a few minutes.',
   },
-  [PHASE.FAILED]: { title: 'Transaction failed', sub: 'Nothing was sent. You can try again.' },
+  // These two say why in `reason`, which the bus always sets.
+  [PHASE.UNCONFIRMED]: { title: 'Not confirmed' },
+  [PHASE.FAILED]: { title: 'Transaction failed' },
 }
 
 const AUTO_DISMISS_MS = 7000
@@ -93,7 +95,8 @@ export default function TxProgressOverlay() {
   const copy = COPY[phase] || COPY[PHASE.PREPARING]
   const activeStep = PHASE_STEP[phase] ?? 0
   const failed = phase === PHASE.FAILED
-  const stalled = phase === PHASE.STALLED
+  const unconfirmed = phase === PHASE.UNCONFIRMED
+  const stalled = phase === PHASE.STALLED || unconfirmed
   const confirmed = phase === PHASE.CONFIRMED
   const explorerUrl =
     confirmed && progress.txHash && progress.chainId
@@ -115,7 +118,7 @@ export default function TxProgressOverlay() {
           </span>
           <div className="txp-titles">
             <div className="txp-title">{copy.title}</div>
-            <div className="txp-sub">{failed && progress.reason ? progress.reason : copy.sub}</div>
+            <div className="txp-sub">{copy.sub ?? progress.reason}</div>
           </div>
           {!terminal && <span className="txp-elapsed">{elapsed}s</span>}
         </div>
@@ -142,8 +145,9 @@ export default function TxProgressOverlay() {
 
         {/* Route / sponsorship truth + references */}
         <div className="txp-meta">
-          {progress.sponsored === true && <span className="txp-badge txp-badge--gasless">Gas sponsored</span>}
-          {progress.sponsored === false && <span className="txp-badge txp-badge--self">You pay gas</span>}
+          {/* After two attempts, which of them went through decides who paid. */}
+          {!unconfirmed && progress.sponsored === true && <span className="txp-badge txp-badge--gasless">Gas sponsored</span>}
+          {!unconfirmed && progress.sponsored === false && <span className="txp-badge txp-badge--self">You pay gas</span>}
           {confirmed && explorerUrl && (
             <a className="txp-link" href={explorerUrl} target="_blank" rel="noopener noreferrer">
               View on explorer ↗

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ethers } from 'ethers'
 import { saveProposedMatrix } from '../lib/pools/proposalStore'
 import { payoutMatrixHash } from '../lib/pools/payout'
+import { announceSettled } from '../lib/relay/sentIntent'
 
 // PoolPage (spec 034, address-based): the routed pool-management view — live state + the member's
 // address-derived alias (no signature, no reveal/restore) + the state-driven actions (creator
@@ -60,6 +61,17 @@ describe('PoolPage', () => {
     const state = await screen.findByTestId('pool-state')
     expect(state).toHaveTextContent('Open')
     expect(state).not.toHaveTextContent('JoiningOpen')
+  })
+
+  it('re-reads when the notice settles a request: no stale "Open" with Cancel (B-054)', async () => {
+    const mine = { ...openSummary, isCreator: true }
+    const getPoolSummary = vi.fn().mockResolvedValueOnce(mine).mockResolvedValue({ ...mine, state: 3, stateLabel: 'Cancelled' })
+    usePools.mockReturnValue(base({ getPoolSummary }))
+    renderPoolAt(mine)
+    expect(await screen.findByTestId('cancel-pool')).toBeInTheDocument()
+    await act(async () => announceSettled({ action: 'poolCancel', chainId: 137 }, 'executed'))
+    await waitFor(() => expect(screen.getByTestId('pool-state')).toHaveTextContent('Cancel'))
+    expect(screen.queryByTestId('cancel-pool')).toBeNull()
   })
 
   it('auto-shows a joined member’s alias derived from their address (no click, no signature)', async () => {

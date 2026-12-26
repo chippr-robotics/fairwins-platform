@@ -6,7 +6,7 @@ import { isAddress, getAddress } from '../lib/evm/address'
 import { useWallet } from './useWalletManagement'
 import { useActiveAccount } from './useActiveAccount'
 import { useChainTokens } from './useChainTokens'
-import { getNetwork } from '../config/networks'
+import { getNetwork, NETWORKS } from '../config/networks'
 import { makeReadProvider } from '../utils/rpcProvider'
 import { useEndpointsRevision } from './useRpcEndpoints'
 import {
@@ -18,7 +18,7 @@ import {
 import { recordTransfer, updateTransfer, TRANSFER_STATUS } from '../lib/transfer/transferStore'
 import { appendClientRecord } from '../data/ledger'
 import { transferRecordToEntry } from '../data/ledger/sources/transferLedgerSource'
-import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
+import { OUTCOME_UNRESOLVED, isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 /**
  * Mirror a transfer record (or a status transition) into the append-only
@@ -75,6 +75,24 @@ const transferCall = (to, value) =>
     abi: TRANSFER_ABI_PARSED,
     functionName: 'transfer',
     args: [getAddress(String(to)), value],
+  })
+
+/** The signed EIP-3009 transfer, as the member sends it themselves. */
+const authorizedTransferCall = (a) =>
+  encodeFunctionData({
+    abi: TRANSFER_ABI_PARSED,
+    functionName: 'transferWithAuthorization',
+    args: [
+      getAddress(String(a.from)),
+      getAddress(String(a.to)),
+      BigInt(a.value),
+      BigInt(a.validAfter),
+      BigInt(a.validBefore),
+      a.nonce,
+      a.v,
+      a.r,
+      a.s,
+    ],
   })
 
 export function useTransfer() {
@@ -395,11 +413,25 @@ export function useTransfer() {
             txHash = relayed.txHash
             route = 'gasless'
           } catch (relayErr) {
-            // Never stranded: fall back to a self-submitted transfer (sender pays gas).
+            // Never stranded: the member submits it and pays gas. It is the SAME authorization, not
+            // a fresh `transfer`: the relayer may already have sent it, and the token honours a
+            // nonce once (B-054).
             console.warn('[useTransfer] relayer failed, self-submitting:', relayErr?.message)
-            const tx = await signer.sendTransaction({ to: a.address, data: transferCall(to, value) })
-            const receipt = await tx.wait()
-            txHash = receipt?.hash ?? tx.hash
+            try {
+              const tx = await signer.sendTransaction({ to: a.address, data: authorizedTransferCall(auth) })
+              const receipt = await tx.wait()
+              txHash = receipt?.hash ?? tx.hash
+            } catch (selfErr) {
+              // Refused outright by the relayer: a declined or failed self-submit is just that.
+              if (isIncompleteOutcome(selfErr) || relayErr?.refused) throw selfErr
+              // The relayer still holds a live authorization, so this is not "failed".
+              const unsettled = new Error(
+                `We could not confirm this transfer on ${NETWORKS[Number(chainId)]?.name || `chain ${chainId}`}. It may have gone through already, or it can still go through until ${new Date(auth.validBefore * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Check your history before you send it again.`,
+                { cause: selfErr }
+              )
+              unsettled.code = OUTCOME_UNRESOLVED
+              throw unsettled
+            }
             route = 'self'
           }
         } else if (!a.isNative) {
