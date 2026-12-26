@@ -17,6 +17,7 @@ import { useBitcoinWallet, __resetBitcoinWalletForTests } from '../useBitcoinWal
 import { rememberCredential } from '../../lib/passkey/credentials'
 import { addressAt } from '../../lib/bitcoin/derivation'
 import { ledgerStore } from '../../lib/bitcoin/wallet'
+import { announceSeedChange } from '../../lib/passkey/seedChange'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
 const OTHER_ACCOUNT = '0x0000000000000000000000000000000000000B0b'
@@ -85,7 +86,9 @@ function fundedGateway(overrides = {}) {
   })
 }
 
-function passkeySession({ address = ACCOUNT, prfCapable = true } = {}) {
+function passkeySession({ address = ACCOUNT, ...rest } = {}) {
+  // Not a parameter default: `prfCapable: undefined` is a case under test, and a default replaces it.
+  const prfCapable = 'prfCapable' in rest ? rest.prfCapable : true
   walletState = { address, isConnected: true, loginMethod: 'passkey', chainId: 80002 }
   rememberCredential({ credentialId: 'cred-1', address, publicKey: { x: '0x1', y: '0x2' }, prfCapable })
 }
@@ -134,6 +137,55 @@ describe('availability matrix (FR-020 / key-derivation contract)', () => {
     const { result } = renderHook(() => useBitcoinWallet(makeDeps(makeGateway())))
     expect(result.current.status).toBe('unavailable')
     expect(result.current.reason).toMatch(/PRF/i)
+  })
+
+  // B-041: sign-in on a second device never learns whether the passkey can derive keys.
+  it('a passkey nobody has asked about is locked, and the gate’s own reason reaches the member', async () => {
+    passkeySession({ prfCapable: undefined })
+    const resolveSeed = vi.fn(async () => { throw new Error('restore it under Recovery') })
+    const { result } = renderHook(() => useBitcoinWallet({ ...makeDeps(makeGateway()), resolveSeed }))
+    expect(result.current.status).toBe('locked')
+    let res
+    await act(async () => { res = await result.current.unlock() })
+    expect(res).toMatchObject({ ok: false, message: 'restore it under Recovery' })
+    expect(result.current.status).toBe('locked')
+  })
+
+  it('an unlocked wallet is dropped when this browser starts using another seed (B-041)', async () => {
+    passkeySession()
+    const { result } = await unlockHook(makeDeps(fundedGateway()))
+    expect(result.current.status).toBe('ready')
+    act(() => announceSeedChange())
+    expect(result.current.status).toBe('locked')
+    expect(result.current.balances.confirmedSats).toBe(0)
+  })
+
+  it('an unreadable ledger stops the unlock, says so, and is left alone', async () => {
+    passkeySession()
+    localStorage.setItem('fairwins.bitcoin.ledger.v1', '{broken')
+    const { result } = renderHook(() => useBitcoinWallet({ ...makeDeps(makeGateway()), store: ledgerStore() }))
+    let res
+    await act(async () => { res = await result.current.unlock() })
+    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/could not be read/i) })
+    act(() => result.current.receive.setPreferredType('taproot'))
+    expect(localStorage.getItem('fairwins.bitcoin.ledger.v1')).toBe('{broken')
+  })
+
+  it('a different seed opens its own wallet, not the addresses the last one issued', async () => {
+    passkeySession()
+    const deps = makeDeps(makeGateway())
+    const first = await unlockHook(deps)
+    let one
+    act(() => { one = first.result.current.receive.nextReceiveAddress('segwit') })
+    first.unmount()
+    __resetBitcoinWalletForTests()
+
+    const other = new Uint8Array(32).fill(8)
+    const second = await unlockHook({ ...deps, resolveSeed: async () => other.slice() })
+    let two
+    act(() => { two = second.result.current.receive.nextReceiveAddress('segwit') })
+    expect(one.address).toBe(SEGWIT_0)
+    expect(two.address).toBe(addressAt(other, { network: NET, type: 'segwit', index: 0 }))
   })
 
   it('is unavailable when the gateway is unconfigured (capability off)', () => {

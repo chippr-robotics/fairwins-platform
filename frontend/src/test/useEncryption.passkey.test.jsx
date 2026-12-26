@@ -72,6 +72,7 @@ vi.mock('../utils/keyRegistryService.js', () => ({
 }))
 
 import { useEncryption } from '../hooks/useEncryption'
+import { announceSeedChange } from '../lib/passkey/seedChange'
 import { getRecipients } from '../utils/crypto/envelopeEncryption.js'
 
 const metadata = { name: 'Private passkey wager', description: 'Heads or tails for 10 USDC' }
@@ -203,5 +204,13 @@ describe('useEncryption — passkey encrypt/decrypt surface', () => {
     expect(getRecipients(finalEnvelope)).toEqual(
       expect.arrayContaining([ACCOUNT.toLowerCase(), OPPONENT.toLowerCase()])
     )
+  })
+
+  it('drops its keys when this browser starts using another seed (B-041)', async () => {
+    const { result } = renderHook(() => useEncryption())
+    await act(async () => { await result.current.initializeKeys() })
+    expect(result.current.isInitialized).toBe(true)
+    act(() => announceSeedChange())
+    expect(result.current.isInitialized).toBe(false)
   })
 })

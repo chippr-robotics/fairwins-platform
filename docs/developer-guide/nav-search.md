@@ -54,8 +54,9 @@ summary.
 - A **destination** can be hidden while its item survives: Trade is always in the menu, its Perps
   and Hashprice tabs are not. `lib/nav/destinationAvailability.js` holds a condition for the
   destinations listed there (those two today), and each is the predicate the tab itself uses, so a shortcut and its tab cannot
-  disagree. A destination with no condition exists whenever its item does. The assistant's
-  `find_in_app` applies the same conditions with no network, so it answers for the build.
+  disagree. A card only passkey sessions have says so on its index entry (`passkeyOnly`), and the
+  same function answers for it. A destination with neither exists whenever its item does. The
+  assistant's `find_in_app` applies the same conditions with no network, so it answers for the build.
 - At most `MATCH_LIMIT` (4) shortcuts per section, and the remainder is **stated** ("+2 more in
   Earn") rather than silently dropped.
 
@@ -111,6 +112,7 @@ resurrect because a model asked for it.
 3. If it is an accordion card, give it `section: true` and `hash: '#<accordion id>'`.
 4. If the surface is a tab that is not always there, add its condition to
    `lib/nav/destinationAvailability.js`, using the same predicate the tab uses.
+   If it is a card that renders for passkey sessions only, set `passkeyOnly: true` on the entry.
 
 ## See also
 

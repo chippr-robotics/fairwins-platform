@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import AppNavDrawer from '../../components/nav/AppNavDrawer'
+import { WalletContext } from '../../contexts/WalletContext.js'
 import { NavDrawerProvider } from '../../contexts/NavDrawerContext.jsx'
 import { useNavDrawer } from '../../contexts/NavDrawerContext.js'
 import { __resetFavoriteAppsForTests } from '../../lib/miniapps/favorites'
@@ -49,14 +50,16 @@ function LocationProbe() {
   return <div data-testid="loc">{location.pathname}{location.search}{location.hash}</div>
 }
 
-function renderDrawer(route = '/app') {
+function renderDrawer(route = '/app', loginMethod = 'injected') {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <NavDrawerProvider>
-        <OpenOnMount />
-        <AppNavDrawer />
-        <LocationProbe />
-      </NavDrawerProvider>
+      <WalletContext.Provider value={{ loginMethod }}>
+        <NavDrawerProvider>
+          <OpenOnMount />
+          <AppNavDrawer />
+          <LocationProbe />
+        </NavDrawerProvider>
+      </WalletContext.Provider>
     </MemoryRouter>
   )
 }
@@ -339,6 +342,14 @@ describe('search follows the tabs that exist', () => {
     expect(destinationAvailable(destinationById('trade-swap'), { chainId: 137 })).toBe(true)
   })
 
+  it('offers a passkey-only card to passkey sessions and to nobody else', () => {
+    const card = NAV_DESTINATIONS.find((d) => d.passkeyOnly)
+    expect(card, 'the index has a passkey-only destination').toBeTruthy()
+    expect(destinationAvailable(card)).toBe(false)
+    expect(destinationAvailable(card, { isPasskey: false })).toBe(false)
+    expect(destinationAvailable(card, { isPasskey: true })).toBe(true)
+  })
+
   it('offers Hashprice in a mainnet build only on the network that has the market', () => {
     vi.stubEnv('VITE_NETWORK_ID', '137')
     const hashprice = destinationById('trade-hashprice')
@@ -376,5 +387,13 @@ describe('search follows the tabs that exist', () => {
     renderDrawer()
     type('hashprice')
     expect(shortcuts()).toContain('Hashprice')
+  })
+})
+
+describe('nav search — a card only passkey sessions have', () => {
+  it.each([['passkey', true], ['injected', false]])('%s sessions are offered the encryption key phrase: %s', (loginMethod, offered) => {
+    renderDrawer('/app', loginMethod)
+    type('28 words')
+    expect(shortcuts().includes('Encryption key phrase')).toBe(offered)
   })
 })

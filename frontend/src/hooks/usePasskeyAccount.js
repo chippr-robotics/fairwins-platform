@@ -92,7 +92,7 @@ export function usePasskeyAccount(injectedDeps = {}) {
     return (deps.encryptionCapability ?? encryptionCapability)({
       account: address,
       credentialId: session?.credentialId,
-      prfCapable: session?.prfCapable ?? false,
+      prfCapable: session?.prfCapable,
       deps,
     })
   }, [isPasskeySession, address, deps])

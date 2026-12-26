@@ -33,6 +33,7 @@ import AddressBookPanel from '../components/account/AddressBookPanel'
 import CallsignPanel from '../components/account/CallsignPanel'
 import BackupPanel from '../components/account/BackupPanel'
 import AccordionGroup from '../components/account/AccordionGroup'
+import EncryptionPhrasePanel from '../components/account/EncryptionPhrasePanel'
 import AccordionSection from '../components/account/AccordionSection'
 import ActionSheet from '../components/account/ActionSheet'
 import NetworkPanel from '../components/account/NetworkPanel'
@@ -634,8 +635,8 @@ function WalletPage() {
                             elsewhere. We cannot see every use, such as a Bitcoin wallet you opened on another device.
                           </p>
                           <p>
-                            If you have used Bitcoin, backup or private wagers with this account before, go back to
-                            that device or browser. A new key opens a different, empty Bitcoin wallet and cannot
+                            If you have used Bitcoin, backup or private wagers with this account before, restore your
+                            key under Encryption key phrase, or go back to that device or browser. A new key opens a different, empty Bitcoin wallet and cannot
                             read your earlier data.
                           </p>
                           <div className="key-actions">
@@ -649,6 +650,8 @@ function WalletPage() {
                         </ActionSheet>
                       </AccordionSection>
 
+                      {/* B-041: the way that key moves to another device. Passkey sessions only. */}
+                      <EncryptionPhrasePanel key={address} />
                       <RecoveryCodesPanel />
                     </AccordionGroup>
                   </div>

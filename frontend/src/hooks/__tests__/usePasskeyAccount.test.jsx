@@ -84,6 +84,15 @@ describe('usePasskeyAccount', () => {
     expect(result.current.accountFlagged).toBe(false)
   })
 
+  // B-041: a second device never learns this at sign-in, so "not asked" must not read as "cannot".
+  it.each([[undefined, 'uninitialized'], [false, 'unavailable']])('prfCapable %s ⇒ encryption %s', async (prfCapable, state) => {
+    rememberCredential({ credentialId: 'cred-1', address: ACCOUNT, publicKey: { x: X, y: Y }, prfCapable })
+    const deps = { readControllers: vi.fn(async () => ({ deployed: false, controllers: [] })) }
+    const { result } = renderHook(() => usePasskeyAccount(deps))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.encryption.state).toBe(state)
+  })
+
   it('flags single-controller risk for one-passkey accounts (FR-021 driver)', async () => {
     const deps = {
       readControllers: vi.fn(async () => ({

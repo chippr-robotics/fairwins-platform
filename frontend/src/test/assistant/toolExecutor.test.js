@@ -132,6 +132,14 @@ describe('find_in_app (local)', () => {
   })
 
   it('finds off-menu items by their synonyms ("rpc" → Network)', () => {
+    // The encryption key phrase exists for passkey sessions only, so only they are sent to it.
+    localStorage.removeItem('fairwins.passkey.session.v1')
+    const ids = () => findInApp('28 words').hits.map((hit) => hit.id)
+    expect(ids()).not.toContain('encryption-phrase')
+    localStorage.setItem('fairwins.passkey.session.v1', '{"address":"0x1"}')
+    expect(ids()).toContain('encryption-phrase')
+    localStorage.removeItem('fairwins.passkey.session.v1')
+
     const { hits } = findInApp('rpc')
     expect(hits.some((h) => h.navId === 'network')).toBe(true)
     const network = hits.find((h) => h.id === 'network')

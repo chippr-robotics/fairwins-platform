@@ -122,7 +122,7 @@ export function WalletProvider({ children }) {
         const out = capability({
           account: address,
           credentialId: cred?.credentialId,
-          prfCapable: cred?.prfCapable ?? false,
+          prfCapable: cred?.prfCapable,
         })
         if (!cancelled) setAccountCapabilities({ encryption: out.state, encryptionReason: out.reason })
       } catch {
