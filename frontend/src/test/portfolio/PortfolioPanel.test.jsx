@@ -113,6 +113,16 @@ beforeEach(() => {
   mockUsePortfolio.mockReset()
 })
 
+describe('Bitcoin of another encryption key (B-042)', () => {
+  it.each([true, false])('locked: %s', (bitcoinLocked) => {
+    mockUsePortfolio.mockReturnValue(makeSnapshot({ aggregates: POPULATED, bitcoinLocked }))
+    renderPanel()
+    const note = screen.queryByText(/your bitcoin is not shown here/i)
+    if (!bitcoinLocked) return expect(note).toBeNull()
+    expect(within(note).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/wallet?tab=settings')
+  })
+})
+
 describe('PortfolioPanel states', () => {
   it('shows a connect prompt when disconnected', () => {
     mockUsePortfolio.mockReturnValue(makeSnapshot({ status: 'disconnected' }))

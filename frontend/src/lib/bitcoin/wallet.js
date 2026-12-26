@@ -53,6 +53,10 @@ export function ledgerStore(storage = globalThis.localStorage) {
     get(account, networkId) {
       return read()[keyOf(account, networkId)] ?? { issued: [], preferredType: 'segwit' }
     },
+    /** The ledger set aside for a seed whose wallet is not the one last opened, or null. */
+    parked(account, networkId, seedId) {
+      return read()[`${keyOf(account, networkId)}:${seedId}`] ?? null
+    },
     /** Was anything derived from any seed for this account here? A lone type preference is not. */
     hasTrace(account, networkId) {
       const own = keyOf(account, networkId)

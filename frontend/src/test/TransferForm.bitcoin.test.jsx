@@ -143,6 +143,17 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
     expect(screen.getByLabelText('To').dataset.bitcoinNetwork).toBe('bitcoin')
   })
 
+  it('a send the network lost sight of is named, without calling it failed or offering a resend', async () => {
+    const sent = { txid: 'aa', amountSats: 50_000_000, counterparty: PLAN.destination }
+    btcState = { ...btcState, activity: [{ ...sent, status: 'unknown' }, { ...sent, txid: 'bb', status: 'pending' }] }
+    const user = userEvent.setup()
+    render(<TransferForm />)
+    await selectBitcoinAsset(user)
+    const note = screen.getByText(/no longer knows your send of 0\.5 BTC/i)
+    expect(note).toHaveTextContent(/can still go through, so do not send it again/i)
+    expect(note).not.toHaveTextContent(/fail/i)
+  })
+
   it('hides Bitcoin entirely when the wallet is not ready (honest capability)', async () => {
     btcState = { ...btcState, status: 'locked' }
     const user = userEvent.setup()

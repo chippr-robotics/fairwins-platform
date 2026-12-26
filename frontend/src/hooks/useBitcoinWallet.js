@@ -40,7 +40,7 @@ import { encodeAddress, formatBip21 } from '../lib/bitcoin/addresses'
 import { createBitcoinWallet, ledgerStore, classifyUtxos, nextIndex } from '../lib/bitcoin/wallet'
 import { balanceComponents } from '../lib/bitcoin/coinSelection'
 import { prepareSend, executeSend, isQuoteFresh } from '../lib/bitcoin/send'
-import { pendingSendStore } from '../lib/bitcoin/pendingSends'
+import { ARRIVAL_GRACE_MS, pendingSendStore } from '../lib/bitcoin/pendingSends'
 import { createBitcoinGatewayClient } from '../lib/bitcoin/gatewayClient'
 
 const DEFAULT_POLL_INTERVAL_MS = 15_000
@@ -258,8 +258,21 @@ async function initializeSession({ account, networkId }) {
   await refreshSession({ discover: true })
 }
 
-/** Poll a broadcast tx until confirmed (or ~30min), then release its locks. */
-function schedulePoll(txid, startedAt = internals.now()) {
+function releaseLocks(txid) {
+  for (const op of internals.txLocks.get(txid) ?? []) internals.locks.delete(op)
+  internals.txLocks.delete(txid)
+}
+
+function setActivityStatus(txid, status) {
+  setView({ activity: getSnapshot().activity.map((e) => (e.txid === txid ? { ...e, status } : e)) })
+}
+
+/**
+ * Poll a broadcast tx until confirmed (or ~30min), then release its locks. One the network has not
+ * known for ARRIVAL_GRACE_MS becomes `unknown`: not pending any more, and not failed either, because
+ * it may still be mined. The polling goes on, so it can come back.
+ */
+function schedulePoll(txid, startedAt = internals.now(), missingSince = null) {
   const epoch = internals.epoch
   const timer = setTimeout(async () => {
     internals.timers.delete(txid)
@@ -272,20 +285,26 @@ function schedulePoll(txid, startedAt = internals.now()) {
     }
     if (epoch !== internals.epoch) return
     if (status?.ok && status.confirmed) {
-      const outpoints = internals.txLocks.get(txid) ?? []
-      for (const op of outpoints) internals.locks.delete(op)
-      internals.txLocks.delete(txid)
+      releaseLocks(txid)
       pendingSendStore().remove(internals.account, txid)
-      setView({
-        activity: getSnapshot().activity.map((e) =>
-          e.txid === txid ? { ...e, status: 'confirmed' } : e
-        ),
-      })
+      setActivityStatus(txid, 'confirmed')
       refreshSession().catch(() => {})
       return
     }
-    if (internals.now() - startedAt >= internals.pollMaxMs) return // stays honestly 'pending'
-    schedulePoll(txid, startedAt)
+    let missing = missingSince
+    if (status?.ok && !status.found) {
+      missing ??= internals.now()
+      if (internals.txLocks.has(txid) && internals.now() - missing >= ARRIVAL_GRACE_MS) {
+        releaseLocks(txid)
+        setActivityStatus(txid, 'unknown')
+        refreshSession().catch(() => {})
+      }
+    } else if (status?.ok) {
+      if (getSnapshot().activity.some((e) => e.txid === txid && e.status === 'unknown')) setActivityStatus(txid, 'pending')
+      missing = null
+    }
+    if (internals.now() - startedAt >= internals.pollMaxMs) return // keeps the last honest answer
+    schedulePoll(txid, startedAt, missing)
   }, internals.pollIntervalMs)
   internals.timers.set(txid, timer)
 }

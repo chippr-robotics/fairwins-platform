@@ -124,8 +124,8 @@ export function blobStore(storage = globalThis.localStorage) {
 
 /**
  * Seeds this passkey holds here beside the one in use: restored from a phrase, or in use before a
- * switch. Append-only, and in its own key: inside the blob map, `listCredentials` would count each
- * entry as another passkey. An entry with `seedId: null` has not been identified.
+ * switch. No entry is ever removed. It has its own storage key: inside the blob map, `listCredentials`
+ * would count each entry as another passkey. An entry with `seedId: null` has not been identified.
  */
 export function heldSeedStore(storage = globalThis.localStorage) {
   const read = () => readMap(storage, HELD_KEY)
@@ -140,17 +140,27 @@ export function heldSeedStore(storage = globalThis.localStorage) {
     any(account) {
       return Object.keys(read()).some((k) => k.startsWith(`${account.toLowerCase()}:`))
     },
-    /** Compares ciphertexts, not seed names: a damaged entry must not keep a good copy out. */
+    /**
+     * Compares ciphertexts, not seed names: a damaged entry must not keep a good copy out. A copy
+     * that is already here takes the newer name and proof, also when the newer answer is "unknown".
+     */
     append(account, credentialId, entry) {
-      const entries = this.list(account, credentialId)
-      if (entries.some((e) => e.ct === entry.ct)) return false
-      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: [...entries, entry] }))
+      if (this.list(account, credentialId).some((e) => e.ct === entry.ct)) {
+        this.note(account, credentialId, { [entry.ct]: { seedId: entry.seedId, openedAt: entry.openedAt } })
+        return false
+      }
+      const entries = [...this.list(account, credentialId), entry]
+      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
       return true
     },
-    /** Name an entry whose seed was unknown when it was added. Drops and reorders nothing. */
-    identify(account, credentialId, ct, id) {
-      const entries = this.list(account, credentialId).map((e) => (e.ct === ct ? { ...e, seedId: id } : e))
+    /** Record what opening entries showed: ciphertext → `{seedId?, openedAt}`. Drops and reorders nothing. */
+    note(account, credentialId, facts) {
+      const entries = this.list(account, credentialId).map((e) => (facts[e.ct] ? { ...e, ...facts[e.ct] } : e))
       storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
+    },
+    /** Every account's saved ciphertexts, to notice another tab adding one. */
+    fingerprint() {
+      return JSON.stringify(Object.entries(read()).map(([key, list]) => [key, Array.isArray(list) && list.map((e) => e?.ct)]))
     },
   }
 }
@@ -215,35 +225,71 @@ async function openBlob(kek, blob, deps) {
   }
 }
 
-/** Open the copy in use, and record which seed it is: copies written before B-041 do not say. */
+/**
+ * Open the copy in use, and record which seed it is (copies written before B-041 do not say) and
+ * that this passkey opened it. `openedAt` is the only proof that a copy is a usable spare, so a copy
+ * that fails to open loses it.
+ */
 async function openActive({ kek, blob, store, account, credentialId, deps }) {
-  const seed = await openBlob(kek, blob, deps)
-  const id = seedId(seed)
-  // Only the copy just opened may be labelled: another tab may have written since.
-  if (blob.seedId !== id && store.get(account, credentialId)?.ct === blob.ct) {
+  const note = (facts) => {
+    // Only the copy just tried may be marked: another tab may have written since.
+    if (store.get(account, credentialId)?.ct !== blob.ct) return
     try {
-      store.set(account, credentialId, { ...blob, seedId: id })
+      store.set(account, credentialId, { ...blob, ...facts })
     } catch {
-      /* Storage is full. The copy stays unlabelled, which only makes a removal more careful. */
+      /* Storage is full. The copy stays unproven, or its removal is decided on an older proof. */
     }
   }
+  let seed
+  try {
+    seed = await openBlob(kek, blob, deps)
+  } catch (err) {
+    if (blob.openedAt) note({ openedAt: undefined })
+    withdrawHeldProofs({ account, credentialId, deps })
+    throw err
+  }
+  const id = seedId(seed)
+  if (blob.seedId !== id || !blob.openedAt) note({ seedId: id, openedAt: nowIso() })
   return seed
 }
 
+/** A passkey that cannot open one copy may not open the rest: none counts until it is opened again. */
+function withdrawHeldProofs({ account, credentialId, deps }) {
+  const held = deps.held ?? heldSeedStore()
+  try {
+    const proven = held.list(account, credentialId).filter((e) => e.openedAt)
+    if (proven.length > 0) held.note(account, credentialId, Object.fromEntries(proven.map((e) => [e.ct, { openedAt: undefined }])))
+  } catch {
+    /* Unreadable or full. An unreadable list refuses every removal by itself. */
+  }
+}
+
+const nowIso = () => new Date().toISOString()
+
 const sameSeed = (a, b) => a.every((byte, i) => byte === b[i])
 
-/** The held entries this key opens, with their seeds. One that does not open is left out, not an error. */
-async function openHeld(kek, entries, deps) {
-  const opened = await Promise.all(
-    entries.map(async (entry) => {
-      try {
-        return { entry, seed: await unwrapSeed(kek, entry, deps.subtle) }
-      } catch {
-        return null
-      }
-    })
+/**
+ * The held entries this key opens, with their seeds. One that does not open is left out, not an error.
+ * What was learned about each is recorded, as `openActive` does.
+ */
+async function openHeld({ kek, entries, held, account, credentialId, deps }) {
+  const tried = await Promise.all(
+    entries.map(async (entry) => ({ entry, seed: await unwrapSeed(kek, entry, deps.subtle).catch(() => null) }))
   )
-  return opened.filter(Boolean)
+  const facts = {}
+  for (const { entry, seed } of tried) {
+    if (!seed && entry.openedAt) facts[entry.ct] = { openedAt: undefined }
+    const id = seed && seedId(seed)
+    if (seed && (entry.seedId !== id || !entry.openedAt)) facts[entry.ct] = { seedId: id, openedAt: nowIso() }
+  }
+  if (Object.keys(facts).length > 0) {
+    try {
+      held.note(account, credentialId, facts)
+    } catch {
+      /* Storage is full. */
+    }
+  }
+  return tried.filter((t) => t.seed)
 }
 
 async function openCurrent({ account, credentialId, deps }) {
@@ -271,14 +317,15 @@ export async function unwrapMasterSeed({ account, credentialId, deps = {} }) {
  */
 export async function unwrapSavedSeeds({ account, credentialId, deps = {} }) {
   const { kek, seed } = await openCurrent({ account, credentialId, deps })
+  const held = deps.held ?? heldSeedStore()
   let entries = []
   try {
-    entries = (deps.held ?? heldSeedStore()).list(account, credentialId)
+    entries = held.list(account, credentialId)
   } catch {
     /* A damaged list of other keys is no reason to refuse the one in use. */
   }
   const others = []
-  for (const { seed: other } of await openHeld(kek, entries, deps)) {
+  for (const { seed: other } of await openHeld({ kek, entries, held, account, credentialId, deps })) {
     if (![seed, ...others].some((known) => sameSeed(known, other))) others.push(other)
   }
   return { seed, others }
@@ -338,9 +385,9 @@ export async function restoreMasterSeed({ account, credentialId, seed, deps = {}
     return { ...done('active'), keptUnopened: true }
   }
   if (sameSeed(active, seed)) return done('already-active')
-  const saved = await openHeld(kek, held.list(account, credentialId), deps)
+  const saved = await openHeld({ kek, entries: held.list(account, credentialId), held, account, credentialId, deps })
   if (saved.some((s) => sameSeed(s.seed, seed))) return done('already-held')
-  held.append(account, credentialId, { ...blob, addedAt: new Date().toISOString(), source: 'phrase' })
+  held.append(account, credentialId, { ...blob, addedAt: nowIso(), source: 'phrase' })
   return done('held')
 }
 
@@ -360,7 +407,8 @@ function keptCopy(blob, seed) {
     ...blob,
     // A copy nobody could open is not known to be any seed, whatever it says about itself.
     seedId: seed ? seedId(seed) : null,
-    addedAt: new Date().toISOString(),
+    openedAt: seed ? nowIso() : undefined,
+    addedAt: nowIso(),
     source: seed ? 'switch' : 'unopened',
   }
 }
@@ -420,12 +468,13 @@ export function listSavedKeys({ account, credentialId, deps = {} }) {
 export async function planSwitch({ account, credentialId, ref, deps = {} }) {
   const store = deps.store ?? blobStore()
   const held = deps.held ?? heldSeedStore()
-  const wanted = () => held.list(account, credentialId).filter((e) => refOf(e) === ref)
+  // By ciphertext too: opening an unnamed entry names it, and the caller still has the old `ref`.
+  const wanted = () => held.list(account, credentialId).filter((e) => refOf(e) === ref || e.ct === ref)
   store.get(account, credentialId)
   if (wanted().length === 0) throw new KeySwitchRefused('That key is no longer in the list. Nothing was changed.', 'gone')
   const kek = await kekForCredential({ credentialId, deps })
   const inUse = store.get(account, credentialId)
-  const [found] = await openHeld(kek, wanted(), deps)
+  const [found] = await openHeld({ kek, entries: wanted(), held, account, credentialId, deps })
   if (!found) {
     throw new KeySwitchRefused(
       'This passkey cannot open that key, so nothing was changed. If you wrote its phrase down, restore it from the phrase.',
@@ -444,7 +493,7 @@ export async function planSwitch({ account, credentialId, ref, deps = {} }) {
     credentialId,
     expected: inUse,
     keep: inUse && keptCopy(inUse, current),
-    next: { v: entry.v, iv: entry.iv, ct: entry.ct, seedId: seedId(chosen) },
+    next: { v: entry.v, iv: entry.iv, ct: entry.ct, seedId: seedId(chosen), openedAt: nowIso() },
   }
   return { chosen, current, plan }
 }
@@ -454,24 +503,24 @@ export function applySwitch(plan, deps = {}) {
   const store = deps.store ?? blobStore()
   const held = deps.held ?? heldSeedStore()
   replaceActive({ ...plan, store, held })
-  try {
-    held.identify(plan.account, plan.credentialId, plan.next.ct, plan.next.seedId)
-  } catch {
-    /* It stays unidentified in the list, which only makes a removal more careful. */
-  }
+}
+
+function copiesOf(account, credentialId, store, held) {
+  const active = store.get(account, credentialId)
+  return [...(active ? [active] : []), ...held.list(account, credentialId)]
 }
 
 /** Which seeds are wrapped for this passkey here. `null` for a copy that does not say which it is. */
-function seedIdsHeldBy(account, credentialId, store, held) {
-  const active = store.get(account, credentialId)
-  return [...(active ? [active] : []), ...held.list(account, credentialId)].map((copy) => copy?.seedId ?? null)
-}
+const seedIdsHeldBy = (...of) => copiesOf(...of).map((copy) => copy?.seedId ?? null)
+
+/** Only those this passkey has opened in this browser, and has not failed to open since. */
+const provenSeedIds = (...of) => copiesOf(...of).filter((copy) => copy?.seedId && copy.openedAt).map((copy) => copy.seedId)
 
 /**
  * Would losing this passkey lose a seed? Counts SEEDS, not copies: two passkeys in one browser can
  * hold different ones (B-038), and then neither is a spare of the other. Only passkeys that will
- * still control the account count as spares, and a copy that does not say which seed it is counts
- * as a different one. A held copy that names its seed is a spare: its passkey can switch to it.
+ * still control the account count, and only copies they have OPENED here: a name says what was put in,
+ * not that this passkey can still get it out. A held copy counts too: its passkey can switch to it.
  * Throws when the store cannot be read.
  *
  * @param {string[]} remaining credential ids of the passkeys that stay controllers
@@ -481,7 +530,7 @@ export function holdsOnlyCopy({ account, credentialId, remaining = [], deps = {}
   const held = deps.held ?? heldSeedStore()
   const mine = seedIdsHeldBy(account, credentialId, store, held)
   const spares = new Set(
-    remaining.filter((id) => id && id !== credentialId).flatMap((id) => seedIdsHeldBy(account, id, store, held))
+    remaining.filter((id) => id && id !== credentialId).flatMap((id) => provenSeedIds(account, id, store, held))
   )
   return mine.some((id) => id === null || !spares.has(id))
 }

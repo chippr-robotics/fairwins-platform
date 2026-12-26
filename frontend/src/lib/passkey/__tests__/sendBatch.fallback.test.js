@@ -19,8 +19,9 @@ const receiptOk = (tx) => ({
   getUserOperationReceipt: vi.fn().mockResolvedValue({ success: true, receipt: { transactionHash: tx } }),
 })
 
-function run({ buildAccount, onState = vi.fn() }) {
+function run({ buildAccount, onState = vi.fn(), beforeSend }) {
   return sendPasskeyBatch({
+    beforeSend,
     chainId: 137,
     address: ADDRESS,
     calls: [{ target: ADDRESS, data: '0x', value: 0n }],
@@ -70,6 +71,26 @@ describe('sendPasskeyBatch never-stranded fallback (spec 050)', () => {
 
     await expect(run({ buildAccount })).rejects.toThrow(/reverted/)
     expect(buildAccount).toHaveBeenCalledTimes(1) // no self-funded retry
+  })
+
+  it('stopped by the caller after the ceremony: its own error, and never sent again self-funded', async () => {
+    const stop = new Error('switched to another key')
+    const buildAccount = vi.fn(async ({ deps }) => ({
+      sponsored: true,
+      bundlerClient: {
+        ...receiptOk('0xtx'),
+        // As viem does with what a signer throws.
+        sendUserOperation: async () => {
+          try {
+            deps.beforeSend()
+          } catch (cause) {
+            throw new Error('An unknown error occurred while signing', { cause })
+          }
+        },
+      },
+    }))
+    await expect(run({ buildAccount, beforeSend: () => { throw stop } })).rejects.toBe(stop)
+    expect(buildAccount).toHaveBeenCalledTimes(1)
   })
 
   it('does not fall back when the op was never sponsored (self-funded already)', async () => {

@@ -148,6 +148,12 @@ export default function BitcoinSendPanel({ btc, usdPerBtc = null, onSent }) {
   if (!plan) {
     return (
       <>
+        {(btc.activity ?? []).filter((e) => e.status === 'unknown').map((e) => (
+          <p key={e.txid} className="pt-hint" role="status">
+            The Bitcoin network no longer knows your send of {satsToBtc(e.amountSats)} BTC to {short(e.counterparty)}. It
+            can still go through, so do not send it again.
+          </p>
+        ))}
         <div className="pt-field">
           <label className="pt-label" htmlFor="pt-btc-to">To</label>
           <div className="pt-input-with-action">

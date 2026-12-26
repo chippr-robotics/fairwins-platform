@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
   initMasterSeed,
   unwrapMasterSeed,
+  unwrapSavedSeeds,
   wrapForController,
   revokeController,
   restoreMasterSeed,
@@ -149,6 +150,7 @@ describe('master seed lifecycle', () => {
       const d = deps()
       const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
       await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+      await unwrapSavedSeeds({ account: ACCOUNT, credentialId: 'cred-2', deps: d }) // opened, so proven
       expect(revoke(d, ['cred-3'])).toBe(false)
       expect(revoke(d, undefined)).toBe(false)
     })
@@ -159,6 +161,7 @@ describe('master seed lifecycle', () => {
       await wrapForController({ account: ACCOUNT, seed: S2, credentialId: 'cred-2', deps: d })
       expect(revoke(d, ['cred-2'])).toBe(false)
       expect((await restoreMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', seed, deps: d })).outcome).toBe('held')
+      await unwrapSavedSeeds({ account: ACCOUNT, credentialId: 'cred-2', deps: d }) // opened, so proven
       expect(revoke(d, ['cred-3'])).toBe(false)
       expect(revoke(d, ['cred-2'])).toBe(true)
     })
@@ -167,6 +170,7 @@ describe('master seed lifecycle', () => {
       const d = deps()
       const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
       await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+      await unwrapSavedSeeds({ account: ACCOUNT, credentialId: 'cred-2', deps: d }) // opened, so proven
       const only = () => holdsOnlyCopy({ account: ACCOUNT, credentialId: 'cred-1', remaining: ['cred-2'], deps: d })
       expect(only()).toBe(false)
       await restoreMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', seed: S2, deps: d })
@@ -205,6 +209,7 @@ describe('master seed lifecycle', () => {
     const d = deps()
     const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
     await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+    await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', deps: d })
     expect(revokeController({ account: ACCOUNT, credentialId: 'cred-1', remaining: ['cred-2'], deps: d })).toBe(true)
     await expect(unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).rejects.toBeInstanceOf(
       EncryptionUnavailable

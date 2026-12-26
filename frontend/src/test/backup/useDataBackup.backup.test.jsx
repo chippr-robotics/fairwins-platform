@@ -19,7 +19,7 @@ vi.mock('../../lib/passkey/encryption', () => ({ resolveSavedSeeds: (...a) => h.
 vi.mock('../../connectors/passkey', () => ({ readSession: () => ({ credentialId: 'cred-passkey-1' }) }))
 
 import { useDataBackup } from '../../hooks/useDataBackup'
-import { announceSeedChange } from '../../lib/passkey/seedChange'
+import { announceSavedKeysChange, announceSeedChange } from '../../lib/passkey/seedChange'
 import { loadAddressBook, saveAddressBook } from '../../lib/addressBook/addressBookStore'
 import { decryptBundle, deriveKeyFromSeed, encryptBundle } from '../../lib/backup/backupCrypto'
 
@@ -102,7 +102,7 @@ describe('useDataBackup.backup', () => {
     expect(h.uploadJson).toHaveBeenCalled()
     expect(h.writePointer).not.toHaveBeenCalled() // never the signer path for a passkey
     expect(h.buildSetPointerCall).toHaveBeenCalledWith('bafytest')
-    expect(sendCalls).toHaveBeenCalledWith([{ target: '0xREGISTRY', data: '0xset:bafytest' }])
+    expect(sendCalls).toHaveBeenCalledWith([{ target: '0xREGISTRY', data: '0xset:bafytest' }], { beforeSend: expect.any(Function) })
     expect(h.showNotification).toHaveBeenCalledWith('Your data is backed up.', 'success')
   })
 
@@ -153,6 +153,26 @@ describe('useDataBackup.backup', () => {
     announceSeedChange()
     await act(async () => { await result.current.backup() })
     expect(h.resolveSavedSeeds).toHaveBeenCalledTimes(2)
+    announceSavedKeysChange() // one saved beside it may open an old backup
+    await act(async () => { await result.current.backup() })
+    expect(h.resolveSavedSeeds).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([[true, false], [false, true]])('passkey: switched while the passkey prompt was open (%s) → backed up: %s', async (switched, done) => {
+    const sent = vi.fn()
+    const sendCalls = vi.fn(async (calls, { beforeSend }) => {
+      if (switched) announceSeedChange()
+      beforeSend()
+      sent()
+      return { state: 'included', txHash: '0xpk' }
+    })
+    h.wallet = { account: ACCT, signer: null, chainId: 137, isConnected: true, switchNetwork: vi.fn(), loginMethod: 'passkey', sendCalls }
+    const { result } = renderHook(() => useDataBackup())
+    let ok
+    await act(async () => { ok = await result.current.backup() })
+    expect(ok).toBe(done)
+    expect(sent).toHaveBeenCalledTimes(done ? 1 : 0)
+    if (switched) expect(h.showNotification).toHaveBeenCalledWith(expect.stringMatching(/was not replaced/), 'error')
   })
 
   it('passkey restore with no key here says that, and does not call the backup unreadable', async () => {

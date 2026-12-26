@@ -23,7 +23,7 @@
 
 import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, unwrapSavedSeeds, EncryptionUnavailable } from './prfKeys'
 import { phraseToSeed, seedToPhrase } from './recoveryPhrase'
-import { announceSeedChange } from './seedChange'
+import { announceSavedKeysChange, announceSeedChange } from './seedChange'
 import { checkSeed } from './seedChecks'
 import { findSeedEvidence, SEED_STATES } from './seedEvidence'
 import { clearNewAccount, isNewAccount } from './newAccount'
@@ -161,6 +161,7 @@ export async function restoreSeedPhrase({ account, credentialId, phrase, deps = 
   try {
     const result = await restoreMasterSeed({ account, credentialId, seed, deps })
     if (result.outcome === 'active') announceSeedChange()
+    else if (result.outcome === 'held') announceSavedKeysChange()
     // The account has a seed now, so "just created here" must not make another.
     ;(deps.clearNewAccount ?? clearNewAccount)()
     return result

@@ -84,7 +84,8 @@ public and names a seed in local storage (held seeds, Bitcoin ledgers).
   `none` or `unreadable`. None blocks; the member decides, and `unreadable` is never shown as a match.
 - Every wrapped copy carries its `seedId`, written with it or when it is next opened. `revokeController`
   deletes a copy only when a remaining controller passkey holds the SAME `seedId`,
-  active or held. A copy with no `seedId` counts as a different seed.
+  active or held, in a copy it has opened in this browser (`openedAt`, removed when an opening
+  fails). A name alone is not proof. A copy with no `seedId` counts as a different seed.
 - The phrase is shown after a fresh ceremony and is never persisted, transmitted, copied to the
   clipboard by the app, or included in an error.
 
@@ -100,10 +101,12 @@ derivation constant, wrapping format or on-chain record changes.
 - The active copy must still be the one that was opened, or the switch is refused.
 - Active copy does not open ⇒ held with `seedId: null`, and the switch goes on. Chosen copy does not
   open ⇒ refused with nothing written.
-- Held entries are told apart by ciphertext. One with `seedId: null` is named when it is opened and
-  chosen, and is never a spare before that.
-- Refused while a Bitcoin send from this browser is pending or cannot be checked.
-- A switch sends no transaction and never registers a key. Registration elsewhere is unchanged: only
-  where the registry answers that the account has none.
+- Held entries are told apart by ciphertext. One with `seedId: null` is named when it is opened,
+  and is never a spare before that.
+- Stops while a Bitcoin send from this browser is pending or cannot be checked, before the ceremony
+  and again before the write. The member can go on; that covers only the sends they were told about.
+- A switch sends no transaction and never registers a key. Registration elsewhere happens unasked only
+  where the registry answers that the account has none and no other chain's registry holds a different
+  key or fails to answer (a new account excepted for the latter).
 - Other held seeds of the session's credential may READ (terms, backups, saved codes), from the same
   ceremony. Only the active seed encrypts.

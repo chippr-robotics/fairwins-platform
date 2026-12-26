@@ -245,6 +245,7 @@ function WalletPage() {
   const [keyError, setKeyError] = useState(null)
   // The ACCOUNT the question is about, so an answer can never apply to another one.
   const [confirmFirstKey, setConfirmFirstKey] = useState(null)
+  const [confirmElsewhere, setConfirmElsewhere] = useState(null) // { account, message }
 
 
   const handleOpenPurchaseModal = () => {
@@ -273,7 +274,7 @@ function WalletPage() {
     }
   }, [address, provider])
 
-  const handleRegisterKey = useCallback(async ({ createSeed = false } = {}) => {
+  const handleRegisterKey = useCallback(async ({ createSeed = false, allowElsewhere = false } = {}) => {
     // registerKeyNow derives the account's encryption keys and AWAITS the on-chain registration,
     // login-method agnostic: a passkey submits through the smart account (sendCalls / one WebAuthn
     // ceremony), a classic wallet signs the register tx. Awaiting it — rather than the old
@@ -286,8 +287,9 @@ function WalletPage() {
     setKeyRegisterLoading(true)
     setKeyError(null)
     setConfirmFirstKey(null)
+    setConfirmElsewhere(null)
     try {
-      await registerKeyNow({ createSeed })
+      await registerKeyNow({ createSeed, allowElsewhere })
       // Confirm against the registry so the flip to "Registered" reflects on-chain truth. A passkey
       // UserOp can take a moment to include, so poll briefly before reporting.
       let registered = await hasRegisteredKey(address, provider)
@@ -303,6 +305,8 @@ function WalletPage() {
       if (err.canCreate && !createSeed) {
         // Nothing we can read says a key exists, which is not proof. Only the member knows.
         setConfirmFirstKey(address)
+      } else if (err.canAllowElsewhere) {
+        setConfirmElsewhere({ account: address, message: err.message })
       } else if (err.name === 'EncryptionUnavailable') {
         setKeyError(err.message)
       } else if (err.message.includes('rejected') || err.message.includes('denied') || err.name === 'CeremonyCancelled') {
@@ -645,6 +649,26 @@ function WalletPage() {
                             </button>
                             <button type="button" className="key-action-btn primary" onClick={() => handleRegisterKey({ createSeed: true })}>
                               First time: create my key
+                            </button>
+                          </div>
+                        </ActionSheet>
+                        <ActionSheet
+                          open={Boolean(address) && confirmElsewhere?.account === address}
+                          onClose={() => setConfirmElsewhere(null)}
+                          title="Register this key here?"
+                        >
+                          <p>{confirmElsewhere?.message}</p>
+                          <p>
+                            If you register it, other members on this network lock private terms with the key in this
+                            browser. Keys on other networks do not change. To open terms from every network, keep all
+                            your keys saved.
+                          </p>
+                          <div className="key-actions">
+                            <button type="button" className="key-action-btn secondary" onClick={() => setConfirmElsewhere(null)}>
+                              Not now
+                            </button>
+                            <button type="button" className="key-action-btn primary" onClick={() => handleRegisterKey({ allowElsewhere: true })}>
+                              Register it here
                             </button>
                           </div>
                         </ActionSheet>

@@ -11,7 +11,7 @@ import {
   hasLockedEntries,
 } from '../lib/openChallenge/codeVault'
 import { resolveSavedSeeds } from '../lib/passkey/encryption'
-import { onSeedChange, withSteadySeed } from '../lib/passkey/seedChange'
+import { onSavedKeysChange, withSteadySeed } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
 
 /**
@@ -32,7 +32,7 @@ export function useOpenChallengeCodeVault() {
   const keyRef = useRef(null)
   const [busy, setBusy] = useState(false)
   const [someLocked, setSomeLocked] = useState(false)
-  useEffect(() => onSeedChange(() => { keyRef.current = null }), [])
+  useEffect(() => onSavedKeysChange(() => { keyRef.current = null }), [])
 
   // Derive (and cache) the vault key with one ceremony the first time, login-method agnostic:
   //  - classic wallet: a signature over the fixed unlock message;

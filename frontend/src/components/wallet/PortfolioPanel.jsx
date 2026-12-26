@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import BitcoinLockedNote from './BitcoinLockedNote'
 import { useNavigate } from 'react-router-dom'
 import usePortfolio from '../../hooks/usePortfolio'
 import { useEffectiveAccount } from '../../hooks/useEffectiveAccount'
@@ -332,6 +333,7 @@ function PortfolioBody({ portfolio }) {
           {`Faster keyed reads are temporarily unavailable for ${issuedAccess.names.join(', ')} — using public networks, which may be slower. Balances shown are still live reads.`}
         </p>
       )}
+      {portfolio.bitcoinLocked && <BitcoinLockedNote className="portfolio-state" />}
       {portfolio.categories.map((group) => (
         <CategorySection
           key={group.category.id}

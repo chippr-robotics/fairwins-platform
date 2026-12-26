@@ -97,8 +97,11 @@ accepts the contract-account authorization.
 - **Copies are compared by `seedId`, never counted** (`holdsOnlyCopy`). Two
   passkeys in one browser can hold different seeds, so a second copy is a spare
   only if it names the same seed and its passkey stays a controller. A held copy
-  counts, because its passkey can switch to it. A copy that names no seed never
-  does: one written before B-041 and not opened since, or one that did not open.
+  counts, because its passkey can switch to it. **A name is not proof**: a copy
+  counts only after its passkey has opened it in this browser (`openedAt`), and
+  stops counting when it fails to open. So a copy that was only wrapped, or that
+  no passkey has opened since this rule, keeps the removed passkey's copy and the
+  warning. That costs little; deleting the only usable copy cannot be undone.
   `revokeController` enforces this itself.
 - **`keySwitch.js`** (B-042) — switch this browser, for one passkey, to a held
   seed. `prepareKeySwitch` asks for the passkey once, opens both, and runs
@@ -113,18 +116,33 @@ accepts the contract-account authorization.
   not open is still never replaced. Codes locked with another key stay in their
   own envelope, in `older`, and are not re-locked. Bitcoin never uses `others`.
   A key held by a *different* passkey needs that passkey, so it is not tried.
-- **`lib/bitcoin/pendingSends.js`**: a switch is refused while a Bitcoin send is
-  pending. The wallet's own record of one is in memory, so the transaction id is
-  also stored, before the broadcast, and looked up when a switch is asked for.
-  Seen and unconfirmed ⇒ pending. Unknown to the network ⇒ pending for 10 minutes,
-  then dropped. No answer ⇒ refused as "could not check", for at most 14 days.
-  Sends made on another device, or before this record existed, are not known here.
+- **First registration.** A key is registered without asking only where the account
+  has none AND no other network with a registry holds a different one
+  (`mayRegisterUnasked` in `seedChecks.js`): after a switch that would give the
+  account a different key per network. "Differs" is told to the member, who decides
+  under Recovery ▸ Encryption key. "Unreadable" registers nothing either, except for
+  an account made in this tab moments ago.
+- **`lib/bitcoin/pendingSends.js`**: a switch stops for a Bitcoin send that has not
+  confirmed, or that cannot be checked, and offers "Switch anyway". No money is at
+  risk: the send goes on by itself. The risk is that the member no longer sees it
+  and pays twice. Consent covers the transactions that were on screen, so a new one
+  asks again, and the record stays. The transaction id is stored before the
+  broadcast. It is dropped only on the network's word: confirmed, or still unknown
+  10 minutes after it was first reported unknown. The record can never stop a send,
+  and damaged entries are skipped. Sends made on another device, or before this
+  record existed, are not known here. Sign-out keeps it, like the wrapped keys.
+- **Bitcoin shown without opening the wallet** (portfolio, Stamps) reads the
+  addresses of the wallet last opened here. `lib/bitcoin/issuedAddresses.js` returns
+  them only when they are the key in use's; otherwise the screen says that Bitcoin
+  needs unlocking and shows no balance.
 - **`seedChange.js`**: anything that keeps a key derived from the seed in memory
-  must subscribe with `onSeedChange` and drop it, and must get the key through
+  must subscribe and drop it: with `onSavedKeysChange` if it also reads with the
+  other saved keys (a restore can add one beside the key in use), with `onSeedChange`
+  if it uses the key in use only, like Bitcoin. It must get the key through
   `withSteadySeed` so a prompt that began before a switch cannot bring the old
   one back. Other tabs are told by the `storage` event, and look again when they
   are shown. In them the Bitcoin wallet closes, a backup stops before it replaces
-  the stored one, and the next use asks for the passkey. A wager already being
+  the stored one (checked again after the passkey prompt: `sendCalls`' `beforeSend`), and the next use asks for the passkey. A wager already being
   sent finishes with the old key and stays readable. Text already shown stays.
 - **`prfCapable`** is recorded only by the browser that created the passkey.
   `undefined` means nobody has asked, so try; only `false` means it cannot.

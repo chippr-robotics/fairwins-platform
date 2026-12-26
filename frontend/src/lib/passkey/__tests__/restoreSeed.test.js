@@ -46,6 +46,7 @@ describe('restoreSeedPhrase', () => {
 
   it('is a no-op when it is the key already in use', async () => {
     await restore()
+    await resolve() // the first opening is noted
     const before = localStorage.getItem(BLOBS)
     expect((await restore()).outcome).toBe('already-active')
     expect(localStorage.getItem(BLOBS)).toBe(before)
@@ -53,6 +54,7 @@ describe('restoreSeedPhrase', () => {
 
   it('keeps a different key in use untouched, and adds this one beside it once', async () => {
     const mine = await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps() })
+    await resolve() // the first opening is noted
     const before = localStorage.getItem(BLOBS)
     expect((await restore()).outcome).toBe('held')
     expect((await restore()).outcome).toBe('already-held')

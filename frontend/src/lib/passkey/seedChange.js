@@ -6,45 +6,78 @@
  * wallet. It is announced where the seed is saved, not by the screen that asked: that screen can be
  * closed.
  *
+ * Those that also READ with the other saved keys listen for any change to the saved keys instead: a
+ * key restored beside the one in use opens things their old list could not. The Bitcoin wallet uses
+ * only the key in use, so that does not close it.
+ *
  * Other tabs hold keys too, and hear about it from the browser's `storage` event. A tab the browser
  * had put to sleep can miss that event, so each tab also looks when it is shown again.
  */
-import { blobStore } from './prfKeys'
+import { blobStore, heldSeedStore } from './prfKeys'
 
-const listeners = new Set()
+const seedListeners = new Set()
+const savedListeners = new Set()
 let changes = 0
 /** The ciphertext last seen in use per `account:credential`. One that vanishes is remembered. */
 const seen = new Map()
+let seenHeld = null
 
-/** Note what is in use now. True when a copy already seen here was replaced by a different one. */
+/** Note what is saved now, and which kind of change that is from what was last seen here. */
 function look() {
-  let now
+  const found = { inUse: false, saved: false }
   try {
-    now = blobStore().fingerprints()
+    for (const [key, ct] of Object.entries(blobStore().fingerprints())) {
+      if (seen.has(key) && seen.get(key) !== ct) found.inUse = true
+      seen.set(key, ct)
+    }
   } catch {
-    return false // Unreadable says nothing about a switch, and every read of it refuses by itself.
+    /* Unreadable says nothing about a switch, and every read of it refuses by itself. */
   }
-  let replaced = false
-  for (const [key, ct] of Object.entries(now)) {
-    if (seen.has(key) && seen.get(key) !== ct) replaced = true
-    seen.set(key, ct)
+  try {
+    const held = heldSeedStore().fingerprint()
+    found.saved = seenHeld !== null && seenHeld !== held
+    seenHeld = held
+  } catch {
+    /* the same */
   }
-  return replaced
+  return found
 }
 
-/** @returns {() => void} unsubscribe */
-export function onSeedChange(listener) {
+function tell(listeners) {
+  for (const listener of [...listeners]) listener()
+}
+
+function listen(listeners, listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
+/** The key IN USE changed. @returns {() => void} unsubscribe */
+export const onSeedChange = (listener) => listen(seedListeners, listener)
+
+/** Any saved key was added, or the one in use changed. @returns {() => void} unsubscribe */
+export const onSavedKeysChange = (listener) => listen(savedListeners, listener)
+
 export function announceSeedChange() {
   look()
   changes += 1
-  for (const listener of [...listeners]) listener()
+  tell(seedListeners)
+  tell(savedListeners)
 }
 
-/** Goes up with every change. Work that spans a prompt or a request compares it before and after. */
+/** A key was saved beside the one in use, which stays in use. */
+export function announceSavedKeysChange() {
+  look()
+  tell(savedListeners)
+}
+
+function check() {
+  const { inUse, saved } = look()
+  if (inUse) announceSeedChange()
+  else if (saved) announceSavedKeysChange()
+}
+
+/** Goes up when the key in use changes. Work that spans a prompt or a request compares it before and after. */
 export const seedChangeCount = () => changes
 
 /**
@@ -54,6 +87,8 @@ export const seedChangeCount = () => changes
 export async function withSteadySeed(read) {
   const before = changes
   const value = await read()
+  // Also notes a key this tab just made, which no storage event reports to the tab that wrote it.
+  check()
   if (changes !== before) {
     throw new Error('This browser switched to another encryption key in the meantime, so this was stopped. Try again.')
   }
@@ -62,9 +97,6 @@ export async function withSteadySeed(read) {
 
 if (typeof window !== 'undefined') {
   look()
-  const check = () => {
-    if (look()) announceSeedChange()
-  }
   window.addEventListener('storage', check)
   window.addEventListener('pageshow', check)
   document.addEventListener('visibilitychange', check)

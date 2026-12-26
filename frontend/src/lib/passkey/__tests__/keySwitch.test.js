@@ -116,7 +116,10 @@ describe('switching', () => {
     const d = deps()
     await expect(prepare(d, 'nope')).rejects.toMatchObject({ code: 'gone' })
     expect(d.getAssertion).not.toHaveBeenCalled()
-    edit(HELD, (list) => list.push({ ...blobStore().get(ACCOUNT, CRED), seedId: null }))
+    await inUse() // opened once, so that nothing is left to note about it
+    edit(HELD, (list) => list.push({ ...blobStore().get(ACCOUNT, CRED) }))
+    edit(HELD, (list) => delete list.at(-1).seedId)
+    await unwrapSavedSeeds({ ...at, deps: deps() })
     const before = snapshot()
     await expect(prepare(deps(), blobStore().get(ACCOUNT, CRED).ct)).rejects.toMatchObject({ code: 'already-in-use' })
     expect(snapshot()).toEqual(before)
@@ -209,6 +212,13 @@ describe('a copy that no longer opens', () => {
     expect(await inUse()).toEqual(S2)
   })
 
+  it('the reference of an unnamed copy still works after a check has named it', async () => {
+    edit(HELD, (list) => (list[0].seedId = null))
+    const ref = listSavedKeys(at).saved[0].ref
+    await prepare(deps(), ref)
+    expect((await prepare(deps(), ref)).chosen.seedId).toBe(seedId(S2))
+  })
+
   it('an unnamed copy that opens after all gets its name when it is chosen', async () => {
     edit(HELD, (list) => (list[0].seedId = null))
     const ref = listSavedKeys(at).saved[0].ref
@@ -231,7 +241,7 @@ describe('a pending Bitcoin send', () => {
     pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: TXID })
     const d = deps({ gateway: gateway(answer) })
     const before = snapshot()
-    await expect(prepare(d)).rejects.toMatchObject({ code })
+    await expect(prepare(d)).rejects.toMatchObject({ code, sends: [TXID] })
     expect(d.getAssertion).not.toHaveBeenCalled()
     expect(snapshot()).toEqual(before)
   })
@@ -254,6 +264,31 @@ describe('a pending Bitcoin send', () => {
     expect(await inUse()).toEqual(S1)
   })
 
+  it.each([
+    ['pending', found],
+    ['unreadable', { ok: false, error: 'timeout' }],
+  ])('"Switch anyway" goes on past the %s send the member read about, and keeps its record', async (_, answer) => {
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: TXID })
+    const d = deps({ gateway: gateway(answer) })
+    const { sends } = await prepare(d).catch((err) => err)
+    const { plan } = await prepareKeySwitch({ ...at, ref: seedId(S2), acceptedSends: sends, deps: d })
+    await expect(applyKeySwitch({ plan, deps: d })).rejects.toMatchObject({ sends }) // both steps ask
+    await applyKeySwitch({ plan, acceptedSends: sends, deps: d })
+    expect(await inUse()).toEqual(S2)
+    expect(pendingSendStore().list(ACCOUNT)).toHaveLength(1)
+  })
+
+  it('consent does not cover a send that appeared later', async () => {
+    const later = 'cd'.repeat(32)
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: TXID })
+    const d = deps({ gateway: gateway(found) })
+    const { plan } = await prepareKeySwitch({ ...at, ref: seedId(S2), acceptedSends: [TXID], deps: d })
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: later })
+    const err = await applyKeySwitch({ plan, acceptedSends: [TXID], deps: d }).catch((e) => e)
+    expect(err.sends).toEqual([TXID, later])
+    expect(await inUse()).toEqual(S1)
+  })
+
   it('one that confirmed does not', async () => {
     pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: TXID })
     await switchTo(S2, deps({ gateway: gateway({ ok: true, found: true, confirmed: true }) }))
@@ -270,6 +305,8 @@ describe('a saved copy as a spare', () => {
     expect(removeB()).toBe(false)
     await restoreMasterSeed({ ...at, seed, deps: deps() })
     expect(await inUse()).toEqual(S1)
+    expect(removeB()).toBe(false) // saved, but not opened yet
+    await everySeed()
     expect(removeB()).toBe(true)
     expect(blobStore().get(ACCOUNT, 'cred-B')).toBe(null)
     await switchTo(seed)
@@ -279,9 +316,44 @@ describe('a saved copy as a spare', () => {
   it('one that names no seed is never a spare', async () => {
     await wrapForController({ account: ACCOUNT, credentialId: 'cred-B', seed: S2, deps: deps() })
     const only = () => holdsOnlyCopy({ account: ACCOUNT, credentialId: 'cred-B', remaining: [CRED] })
+    await everySeed()
     expect(only()).toBe(false)
     edit(HELD, (list) => (list[0].seedId = null))
     expect(only()).toBe(true)
+  })
+
+  // A name says what was put in. Only opening it shows that the passkey can still get it out.
+  it.each([
+    ['in use', S1, () => edit(BLOBS, (blob) => (blob.ct = btoa('damaged')))],
+    ['saved', S2, () => edit(HELD, (list) => (list[0].ct = btoa('damaged')))],
+  ])('a named copy (%s) that fails to open stops counting, and the only usable one is kept', async (_, seed, damage) => {
+    await wrapForController({ account: ACCOUNT, credentialId: 'cred-B', seed, deps: deps() })
+    await everySeed()
+    damage()
+    await unwrapSavedSeeds({ ...at, deps: deps() }).catch(() => {})
+    expect(removeB()).toBe(false)
+    expect(blobStore().get(ACCOUNT, 'cred-B')).not.toBe(null)
+  })
+
+  it('a passkey that now answers differently has no spares, in use or saved', async () => {
+    await wrapForController({ account: ACCOUNT, credentialId: 'cred-B', seed: S2, deps: deps() })
+    await everySeed()
+    await expect(unwrapSavedSeeds({ ...at, deps: deps({ getAssertion: assertion(6) }) })).rejects.toThrow()
+    expect(removeB()).toBe(false)
+    await everySeed() // it opens them again
+    expect(removeB()).toBe(true)
+  })
+
+  it('the passkey being removed is never its own spare', async () => {
+    await everySeed()
+    expect(holdsOnlyCopy({ account: ACCOUNT, credentialId: CRED, remaining: [CRED] })).toBe(true)
+  })
+
+  it('a saved copy loses its name when the same ciphertext is put back unopened', async () => {
+    await switchTo(S2) // S2 is now in use AND in the list, with a name
+    await restoreMasterSeed({ ...at, seed: new Uint8Array(32).fill(3), deps: deps({ getAssertion: assertion(6) }) })
+    const entries = heldSeedStore().list(ACCOUNT, CRED)
+    expect(entries.map((e) => [e.seedId, Boolean(e.openedAt)])).toEqual([[null, false], [seedId(S1), false]])
   })
 
   it('a copy that did not open is no spare after it was moved to the list', async () => {
@@ -295,6 +367,7 @@ describe('a saved copy as a spare', () => {
 describe('reading with the other keys', () => {
   it('opens every saved key with one prompt, and leaves out what does not open', async () => {
     heldSeedStore().append(ACCOUNT, CRED, { v: 1, iv: btoa('0'.repeat(12)), ct: btoa('junk'), seedId: null })
+    await everySeed() // the first opening is noted; later ones write nothing
     const before = snapshot()
     const d = deps()
     expect(await unwrapSavedSeeds({ ...at, deps: d })).toEqual({ seed: S1, others: [S2] })

@@ -11,30 +11,39 @@ import { checkSeed } from './seedChecks'
 import { checkPendingSends, pendingSendStore } from '../bitcoin/pendingSends'
 import { createBitcoinGatewayClient } from '../bitcoin/gatewayClient'
 
-const PENDING = {
-  pending:
-    'A Bitcoin send from this browser has not confirmed yet. Switching closes that wallet, so wait until the send ' +
-    'confirms, then try again. Nothing was changed.',
-  unreadable:
-    'We could not check whether your last Bitcoin send has confirmed, so nothing was changed. Try again in a moment.',
-}
-
-async function requireNoPendingSend(account, deps) {
-  const store = deps.pendingSends ?? pendingSendStore()
-  const gateway = deps.gateway ?? createBitcoinGatewayClient()
-  const state = await checkPendingSends({ account, gateway, store })
-  // Read once more after the answers: another tab may have started a send while we waited.
-  const refuse = state === 'none' && store.list(account).length > 0 ? 'pending' : state
-  if (refuse !== 'none') throw new KeySwitchRefused(PENDING[refuse], `bitcoin-${refuse}`)
+const STILL_ON_ITS_WAY =
+  'It can still go through. You will not see it while the other key is in use; do not send it again.'
+const UNSETTLED = {
+  pending: `A Bitcoin send has not confirmed. ${STILL_ON_ITS_WAY}`,
+  unreadable: `We could not check whether your last Bitcoin send has confirmed. ${STILL_ON_ITS_WAY}`,
 }
 
 /**
- * @param {object} p `ref` comes from `listSavedKeys`
+ * Stop for a send that is not settled, unless the member was told about it and went on. No money is
+ * at risk: each key has its own wallet records, and the network carries the send without us. The risk
+ * is a member who cannot see the send, takes it for lost and pays twice. `accepted` lists the sends
+ * they were told about, so one that appears later stops the switch again.
+ */
+async function requireSendsAccepted(account, accepted, deps) {
+  const { state, txids } = await checkPendingSends({
+    account,
+    gateway: deps.gateway ?? createBitcoinGatewayClient(),
+    store: deps.pendingSends ?? pendingSendStore(),
+  })
+  if (txids.every((id) => accepted.includes(id))) return
+  const refusal = new KeySwitchRefused(UNSETTLED[state], `bitcoin-${state}`)
+  refusal.sends = txids
+  throw refusal
+}
+
+/**
+ * @param {object} p `ref` comes from `listSavedKeys`; `acceptedSends` is the `sends` of a refusal the
+ *   member read and went on from
  * @returns {Promise<{plan: object, chosen: {seedId: string, checks: object[]},
  *   current: {seedId: string, checks: object[]}|null, currentUnopened: boolean}>}
  */
-export async function prepareKeySwitch({ account, credentialId, ref, deps = {} }) {
-  await requireNoPendingSend(account, deps)
+export async function prepareKeySwitch({ account, credentialId, ref, acceptedSends = [], deps = {} }) {
+  await requireSendsAccepted(account, acceptedSends, deps)
   const { chosen, current, plan } = await planSwitch({ account, credentialId, ref, deps })
   const check = deps.checkSeed ?? checkSeed
   try {
@@ -54,8 +63,8 @@ export async function prepareKeySwitch({ account, credentialId, ref, deps = {} }
   }
 }
 
-export async function applyKeySwitch({ plan, deps = {} }) {
-  await requireNoPendingSend(plan.account, deps)
+export async function applyKeySwitch({ plan, acceptedSends = [], deps = {} }) {
+  await requireSendsAccepted(plan.account, acceptedSends, deps)
   try {
     applySwitch(plan, deps)
   } catch (err) {

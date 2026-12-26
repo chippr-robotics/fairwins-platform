@@ -1,16 +1,17 @@
 /** B-042: what is known about a Bitcoin send once the page that made it is gone. */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ARRIVAL_GRACE_MS, checkPendingSends, FORGET_AFTER_MS, pendingSendStore } from '../pendingSends'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ARRIVAL_GRACE_MS, checkPendingSends, pendingSendStore } from '../pendingSends'
 
 const KEY = 'fairwins.bitcoin.pendingSends.v1'
 const ACCOUNT = '0x00000000000000000000000000000000000000AA'
-const send = { networkId: 'bitcoin', txid: 'ab'.repeat(32) }
-const START = 1_000_000
+const TXID = 'ab'.repeat(32)
+const send = { networkId: 'bitcoin', txid: TXID }
+const YEAR = 365 * 24 * 60 * 60_000
 
 let clock
-const store = () => pendingSendStore(localStorage, () => clock)
+const store = () => pendingSendStore()
 const check = (answer) =>
-  checkPendingSends({ account: ACCOUNT, store: store(), now: () => clock, gateway: { getTxStatus: async () => answer() } })
+  checkPendingSends({ account: ACCOUNT, now: () => clock, gateway: { getTxStatus: async () => answer() } })
 
 const waiting = () => ({ ok: true, found: true, confirmed: false })
 const confirmed = () => ({ ok: true, found: true, confirmed: true })
@@ -20,50 +21,103 @@ const throws = () => { throw new Error('down') }
 
 beforeEach(() => {
   localStorage.clear()
-  clock = START
+  clock = 1_000_000
 })
+afterEach(() => vi.unstubAllGlobals())
 
 describe('checkPendingSends', () => {
   it.each([
-    ['waiting in the network', waiting, 0, 'pending'],
-    ['waiting, however long', waiting, FORGET_AFTER_MS * 2, 'pending'],
-    ['confirmed', confirmed, 0, 'none'],
-    ['not known yet, just sent', unknown, ARRIVAL_GRACE_MS - 1, 'pending'],
-    ['not known, long after', unknown, ARRIVAL_GRACE_MS, 'none'],
-    ['no answer', failed, FORGET_AFTER_MS - 1, 'unreadable'],
-    ['a client that throws', throws, 0, 'unreadable'],
-    ['no answer for longer than nodes keep it', failed, FORGET_AFTER_MS, 'none'],
-  ])('%s', async (_, answer, age, state) => {
+    ['waiting in the network', waiting, 'pending'],
+    ['confirmed', confirmed, 'none'],
+    ['not known, for the first time we asked', unknown, 'pending'],
+    ['no answer', failed, 'unreadable'],
+    ['a client that throws', throws, 'unreadable'],
+  ])('%s, whatever the clock says', async (_, answer, state) => {
     store().add(ACCOUNT, send)
-    clock += age
-    expect(await check(answer)).toBe(state)
-    expect(store().list(ACCOUNT)).toHaveLength(state === 'none' ? 0 : 1)
+    clock += YEAR
+    const txids = state === 'none' ? [] : [TXID]
+    expect(await check(answer)).toEqual({ state, txids })
+    expect(store().list(ACCOUNT)).toHaveLength(txids.length)
+  })
+
+  it('is no longer waited for once it has been missing for ten minutes, and not before', async () => {
+    store().add(ACCOUNT, send)
+    await check(unknown)
+    clock += ARRIVAL_GRACE_MS - 1
+    expect((await check(unknown)).state).toBe('pending')
+    clock += 1
+    expect((await check(failed)).state).toBe('unreadable') // time alone drops nothing
+    expect((await check(unknown)).state).toBe('none')
+  })
+
+  it.each([
+    ['it was seen again in between', async () => { await check(waiting) }],
+    ['the clock was set back', async () => { clock -= YEAR; await check(unknown) }],
+  ])('the ten minutes start over when %s', async (_, between) => {
+    store().add(ACCOUNT, send)
+    await check(unknown)
+    await between()
+    clock += ARRIVAL_GRACE_MS
+    const first = await check(unknown)
+    expect(first.state).toBe(_.startsWith('it was') ? 'pending' : 'none')
+  })
+
+  it('one that is waiting and one that cannot be checked: both are named, as pending', async () => {
+    const other = 'cd'.repeat(32)
+    store().add(ACCOUNT, send)
+    store().add(ACCOUNT, { networkId: 'bitcoin', txid: other })
+    const gateway = { getTxStatus: async (_, txid) => (txid === other ? failed() : waiting()) }
+    expect(await checkPendingSends({ account: ACCOUNT, gateway })).toEqual({ state: 'pending', txids: [TXID, other] })
   })
 
   it('no record asks nobody, and another account’s send is not this one’s', async () => {
     const getTxStatus = vi.fn()
     store().add('0x00000000000000000000000000000000000000bb', send)
-    expect(await checkPendingSends({ account: ACCOUNT, store: store(), gateway: { getTxStatus } })).toBe('none')
+    expect((await checkPendingSends({ account: ACCOUNT, gateway: { getTxStatus } })).state).toBe('none')
     expect(getTxStatus).not.toHaveBeenCalled()
-  })
-
-  it('a damaged record is not "none", and does not block for ever', async () => {
-    localStorage.setItem(KEY, '{broken')
-    expect(await check(confirmed)).toBe('unreadable')
-    clock += FORGET_AFTER_MS
-    expect(await check(confirmed)).toBe('none')
-    expect(store().list(ACCOUNT)).toEqual([])
   })
 })
 
-describe('pendingSendStore', () => {
+describe('a damaged record', () => {
+  it.each([
+    '{broken', 'null', '{}', '7', '[null]',
+    JSON.stringify([{ account: ACCOUNT.toLowerCase(), networkId: 'bitcoin', txid: null }]),
+    JSON.stringify([{ networkId: 'bitcoin', txid: TXID }]),
+  ])('%s: blocks no switch and no send', async (value) => {
+    localStorage.setItem(KEY, value)
+    expect((await check(failed)).state).toBe('none')
+    expect(store().add(ACCOUNT, send)).toBe(true)
+    expect(store().list(ACCOUNT)).toEqual([expect.objectContaining(send)])
+  })
+
+  it('a good entry beside a bad one still counts', async () => {
+    store().add(ACCOUNT, send)
+    localStorage.setItem(KEY, JSON.stringify([null, ...JSON.parse(localStorage.getItem(KEY))]))
+    expect((await check(waiting)).txids).toEqual([TXID])
+  })
+})
+
+describe('storage that does not work', () => {
   it('a full store keeps the send for as long as the page lasts', () => {
-    const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError') } }
-    const s = pendingSendStore(full)
+    const s = pendingSendStore({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError') } })
     expect(s.add(ACCOUNT, send)).toBe(true)
     expect(s.list(ACCOUNT)).toHaveLength(1)
     expect(s.add(ACCOUNT, send)).toBe(false)
-    s.remove(ACCOUNT, send.txid)
+    s.setMissingSince(ACCOUNT, TXID, 5)
+    expect(s.list(ACCOUNT)[0].missingSince).toBe(5)
+    s.remove(ACCOUNT, TXID)
     expect(s.list(ACCOUNT)).toEqual([])
+  })
+
+  it('a browser that refuses storage altogether stops nothing', () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new Error('SecurityError') } })
+    try {
+      expect(store().add(ACCOUNT, send)).toBe(true)
+      expect(() => store().remove(ACCOUNT, TXID)).not.toThrow()
+      expect(store().list(ACCOUNT)).toEqual([])
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', own)
+    }
   })
 })

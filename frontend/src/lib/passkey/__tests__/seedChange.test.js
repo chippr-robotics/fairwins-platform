@@ -1,6 +1,6 @@
 /** B-042: other tabs drop their keys when this browser switches, and only then. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { announceSeedChange, onSeedChange, withSteadySeed } from '../seedChange'
+import { announceSavedKeysChange, announceSeedChange, onSavedKeysChange, onSeedChange, withSteadySeed } from '../seedChange'
 
 const BLOBS = 'fairwins.passkey.wrappedSeeds.v1'
 const put = (map) => localStorage.setItem(BLOBS, JSON.stringify(map))
@@ -10,14 +10,18 @@ const fromOtherTab = (map) => {
   window.dispatchEvent(new StorageEvent('storage', { key: BLOBS }))
 }
 
+const HELD = 'fairwins.passkey.heldSeeds.v1'
 let changed
+let saved
 let stop
 beforeEach(() => {
   localStorage.clear()
   put({ 'a:1': { ct: 'one' } })
   announceSeedChange() // this tab has seen `one`
   changed = vi.fn()
-  stop = onSeedChange(changed)
+  saved = vi.fn()
+  const stops = [onSeedChange(changed), onSavedKeysChange(saved)]
+  stop = () => stops.forEach((s) => s())
 })
 afterEach(() => stop())
 
@@ -56,7 +60,38 @@ describe('another tab', () => {
   })
 })
 
+describe('a key saved beside the one in use', () => {
+  const heldBy = (list) => {
+    localStorage.setItem(HELD, JSON.stringify({ 'a:1': list }))
+    window.dispatchEvent(new StorageEvent('storage', { key: HELD }))
+  }
+
+  it('in another tab: those that read with it are told, the Bitcoin wallet is not', () => {
+    heldBy([{ ct: 'h' }])
+    expect(saved).toHaveBeenCalledTimes(1)
+    heldBy([{ ct: 'h', seedId: 'x', openedAt: 'now' }]) // only named
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it('in this tab, and a change of the key in use tells both', () => {
+    announceSavedKeysChange()
+    expect([changed.mock.calls.length, saved.mock.calls.length]).toEqual([0, 1])
+    announceSeedChange()
+    expect([changed.mock.calls.length, saved.mock.calls.length]).toEqual([1, 2])
+  })
+})
+
 describe('withSteadySeed', () => {
+  it('notes a key this tab made itself, so another tab replacing it is noticed', async () => {
+    const make = (ct) => put({ 'a:1': { ct: 'one' }, 'a:new': { ct } })
+    await withSteadySeed(async () => make('mine'))
+    expect(changed).not.toHaveBeenCalled()
+    make('theirs')
+    window.dispatchEvent(new StorageEvent('storage', { key: BLOBS }))
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
   it('refuses a key that was asked for before the change', async () => {
     expect(await withSteadySeed(async () => 'key')).toBe('key')
     await expect(

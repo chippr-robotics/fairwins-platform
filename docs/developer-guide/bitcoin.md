@@ -52,8 +52,13 @@ Normative contracts live in `specs/061-bitcoin-transactions/contracts/`:
   seed that owns it, so nothing is dropped and no address is issued twice. A
   ledger that cannot be read is refused and left alone, and the wallet does not open.
 - **A send is on record before it is broadcast (B-042).** `pendingSends.js` keeps the
-  transaction id on this device until it confirms or proves never to have arrived. It
-  outlives a reload, and stops an encryption key switch while a send is on its way.
+  transaction id on this device until it confirms or the network has not known it for
+  10 minutes. It outlives a reload, and warns before an encryption key switch while a
+  send is on its way. It is only a warning: writing it can never stop a send.
+- **"Not known" is not "failed".** `tx_not_found` can mean not arrived yet, replaced or
+  evicted, and the transaction may still be mined. After 10 minutes the wallet releases
+  the coins and stops calling the send pending. It never invites the member to resend.
+  Any other 404 says nothing about the transaction.
 - **Stamps fail-safe.** A coin is spendable only when positively verified
   stamp-free. Degraded/unavailable Stamps recognition ⇒ coins classify
   `unverified` and are protected (excluded from sends and spendable balance,

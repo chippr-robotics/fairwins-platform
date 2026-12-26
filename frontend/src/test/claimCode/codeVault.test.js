@@ -118,5 +118,11 @@ describe('open-challenge code vault', () => {
       expect(removeEntry(ADDR, otherKey, 'old', [key]).map((e) => e.code)).toEqual(['new'])
       expect(codes(key)).toEqual([])
     })
+
+    it('forgetting a code keeps the part no key here opens', () => {
+      expect(removeEntry(ADDR, otherKey, 'new')).toEqual([]) // `key` is not passed
+      expect(codes(key)).toEqual(['old'])
+      expect(hasLockedEntries(ADDR, otherKey)).toBe(true)
+    })
   })
 })

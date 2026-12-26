@@ -152,7 +152,13 @@ export async function executeSend({ plan, keyFor, gateway, pendingSends, account
   }
 
   // On record BEFORE it leaves: a reply that never comes does not mean it did not arrive.
-  const isNew = pendingSends?.add(account, { networkId: plan.networkId, txid: signed.txid })
+  // The record only feeds a warning, so failing to write it never stops the send.
+  let isNew = false
+  try {
+    isNew = Boolean(pendingSends?.add(account, { networkId: plan.networkId, txid: signed.txid }))
+  } catch {
+    /* no record of this one */
+  }
   const res = await gateway.broadcast(plan.networkId, signed.rawTxHex)
   if (!res.ok) {
     if (isNew && neverSent(res)) pendingSends.remove(account, signed.txid)

@@ -108,6 +108,58 @@ describe('switching keys from Recovery', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it.each([
+    [{ ok: true, found: true, confirmed: false }, /^A Bitcoin send has not confirmed\. It can still go through\. You will not see it while the other key is in use; do not send it again\.$/],
+    [{ ok: false, error: 'timeout' }, /^We could not check whether.*do not send it again\.$/],
+  ])('an unsettled Bitcoin send (%o) stops both steps until the member goes on', async (answer, text) => {
+    await restoreMasterSeed({ ...at, seed: NEW })
+    render(<EncryptionPhrasePanel />)
+    await openReview()
+    // First seen between the two steps.
+    const txid = 'ab'.repeat(32)
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid })
+    h.getTxStatus.mockResolvedValue(answer)
+    fireEvent.click(button('Switch to this key'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(text)
+    expect(alert).toHaveFocus()
+    expect(await inUse()).toEqual(Array.from(OLD))
+    // Another one turns up while they read: consent to the first does not cover it.
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: 'cd'.repeat(32) })
+    fireEvent.click(button('Switch anyway'))
+    await waitFor(() => expect(button('Switch anyway')).toBeEnabled())
+    expect(await inUse()).toEqual(Array.from(OLD))
+    fireEvent.click(button('Switch anyway'))
+    expect(await screen.findByText(/this browser now uses/i)).toHaveTextContent(/do not send it again/i)
+    expect(await inUse()).toEqual(Array.from(NEW))
+    expect(pendingSendStore().list(ACCOUNT)).toHaveLength(2)
+  })
+
+  it.each([
+    ['one is registered', () => bytesToHex(deriveKeyPairFromSeed(OLD).publicKey), /the key registered on .+ stays registered/i, /no key is registered/i],
+    ['none is registered', () => '0x', /no key is registered for your account yet/i, /stays registered/i],
+    ['nobody could tell', () => { throw new Error('rpc down') }, /we could not check .+ if a key is registered there, it stays/i, /no key is registered/i],
+  ])('the review says what the checks found: %s', async (_, answer, says, not) => {
+    await restoreMasterSeed({ ...at, seed: NEW })
+    h.readContract.mockImplementation(async () => answer())
+    render(<EncryptionPhrasePanel />)
+    await openReview()
+    const line = screen.getByText(/^what does not change/i)
+    expect(line).toHaveTextContent(says)
+    expect(line).not.toHaveTextContent(not)
+  })
+
+  it('saved keys without a name can be told apart, in the list and in the sheet', () => {
+    for (const ct of ['a', 'b']) heldSeedStore().append(ACCOUNT, 'c', { v: 1, iv: 'x', ct, seedId: null })
+    render(<EncryptionPhrasePanel />)
+    expect(screen.getAllByRole('button', { name: /^switch to/i }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Switch to Unnamed key 1',
+      'Switch to Unnamed key 2',
+    ])
+    fireEvent.click(button('Switch to Unnamed key 2'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Unnamed key 2')
+  })
+
   it('a pending Bitcoin send is the reason given, and there is no prompt', async () => {
     await restoreMasterSeed({ ...at, seed: NEW })
     pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: 'ab'.repeat(32) })
@@ -116,7 +168,7 @@ describe('switching keys from Recovery', () => {
     render(<EncryptionPhrasePanel />)
     fireEvent.click(button(`Switch to ${name(NEW)}`))
     fireEvent.click(button(/check both with my passkey/i))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/send from this browser has not confirmed yet/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/a bitcoin send has not confirmed/i)
     expect(h.getAssertion).not.toHaveBeenCalled()
   })
 

@@ -68,7 +68,8 @@ key locked.
   use and the restored one is saved beside it. You can switch between them (next
   section).
 - Before you remove a passkey, read the warning. Two passkeys in one browser can
-  hold different encryption keys, and removing one can lose the only copy.
+  hold different encryption keys, and removing one can lose the only copy. The
+  warning also appears when the other passkey has not opened its key here yet.
 - Some passkeys cannot hold an encryption key. The app says so.
 
 ## Switch between saved encryption keys
@@ -85,21 +86,24 @@ a short name, such as *Key 3f2a 91bc*.
 
 After a switch:
 
-- **Bitcoin:** you see the other key's wallet. Bitcoin in the first wallet stays
-  there. Switch back to use it.
+- **Bitcoin:** your wallet closes. Unlock it again to open the other key's wallet.
+  Until then your portfolio says that Bitcoin is not shown. Bitcoin in the first
+  wallet stays there. Switch back to use it.
 - **Private terms and saved codes:** new ones you lock use the key now in use.
   Older ones still open while both keys are saved in this browser.
 - **Backup:** new backups use the key now in use. It cannot replace a backup it
   does not open. If you restore a backup locked with the other key, FairWins
   tells you first and asks whether to go on.
-- **Your registered key does not change**, and nothing is sent to a network.
-  Other members keep locking terms with the registered key.
+- **A switch does not change your registered key**, and it sends nothing to a
+  network. Other members keep locking terms with the registered key. If another
+  network has no key for you yet, FairWins asks before it registers a different one.
 - **Other open FairWins tabs** in this browser close their Bitcoin wallet and ask
   for your passkey again.
 
-You cannot switch while a Bitcoin send from this browser has not confirmed, or
-while FairWins cannot check it. FairWins only knows about sends made in this
-browser. If a send is waiting on another device, let it confirm first.
+If a Bitcoin send from this browser has not confirmed, or FairWins cannot check
+it, FairWins warns you first. The send can still go through. You will not see it
+while the other key is in use, so do not send it again. You can wait, or choose
+**Switch anyway**. FairWins only knows about sends made in this browser.
 
 A switch affects only this browser and the passkey you are signed in with. If
 your passkey can no longer open a saved key, FairWins keeps it but cannot switch

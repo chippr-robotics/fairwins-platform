@@ -17,7 +17,7 @@ import { useBitcoinWallet, __resetBitcoinWalletForTests } from '../useBitcoinWal
 import { rememberCredential } from '../../lib/passkey/credentials'
 import { addressAt } from '../../lib/bitcoin/derivation'
 import { ledgerStore } from '../../lib/bitcoin/wallet'
-import { pendingSendStore } from '../../lib/bitcoin/pendingSends'
+import { ARRIVAL_GRACE_MS, pendingSendStore } from '../../lib/bitcoin/pendingSends'
 import { announceSeedChange } from '../../lib/passkey/seedChange'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
@@ -314,6 +314,46 @@ describe('send pipeline (FR-011…FR-014)', () => {
     gateway.state.confirmed = true
     await waitFor(() => expect(result.current.activity[0].status).toBe('confirmed'))
     await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+  })
+
+  it('a send the network has lost sight of for ten minutes is not called pending, nor failed, and can come back', async () => {
+    let clock = Date.now()
+    const deps = { ...makeDeps(fundedGateway()), now: () => clock, pollMaxMs: Number.MAX_SAFE_INTEGER }
+    const { gateway } = deps
+    const answer = { found: true }
+    gateway.getTxStatus.mockImplementation(async (_, txid) => ({ ok: true, txid, confirmed: false, ...answer }))
+    const { result } = await unlockHook(deps)
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    await act(async () => { await result.current.send.confirmAndSend(plan) })
+    const asked = async () => {
+      const n = gateway.getTxStatus.mock.calls.length
+      await waitFor(() => expect(gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 2))
+    }
+    const status = () => result.current.activity[0].status
+
+    answer.found = false
+    await asked()
+    clock += ARRIVAL_GRACE_MS - 1
+    await asked()
+    expect(status()).toBe('pending')
+    expect(result.current.balances.spendableSats).toBe(0)
+    clock += 1
+    await waitFor(() => expect(status()).toBe('unknown'))
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+    answer.found = true
+    await waitFor(() => expect(status()).toBe('pending'))
+  })
+
+  it('a record that cannot be written stops no send', async () => {
+    const { result, gateway } = await readySend()
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    localStorage.setItem('fairwins.bitcoin.pendingSends.v1', '[null]')
+    let res
+    await act(async () => { res = await result.current.send.confirmAndSend(plan) })
+    expect(res.ok).toBe(true)
+    expect(gateway.broadcast).toHaveBeenCalledTimes(1)
   })
 
   // B-042: the record that outlives the page, and stops a key switch while a send is on its way.

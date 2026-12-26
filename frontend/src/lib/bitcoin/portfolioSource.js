@@ -20,6 +20,7 @@
 
 import { getBitcoinPortfolioAsset } from '../../config/assetTaxonomy'
 import { ledgerStore, classifyUtxos } from './wallet'
+import { issuedByKeyInUse } from './issuedAddresses'
 import { balanceComponents } from './coinSelection'
 
 /**
@@ -28,19 +29,26 @@ import { balanceComponents } from './coinSelection'
  * @param {string[]} p.networkIds       bitcoin network ids in scope
  * @param {object} p.gateway            bitcoin gateway client
  * @param {object} [p.store]            ledgerStore-compatible (injectable)
- * @returns {Promise<{holdings: Array, failed: string[]}>}
+ * @param {object|null} [p.key]         `keyInUse(account)`; without it the ledger last opened is read
+ * @returns {Promise<{holdings: Array, failed: string[], locked: boolean}>}
  *   holdings: [{ asset, confirmedSats, pendingSats, protectedSats,
  *                spendableSats, stampsDegraded }]
+ *   locked: what is saved here is another key's wallet, so nothing is shown until this one is unlocked
  */
-export async function loadBitcoinHoldings({ account, networkIds, gateway, store = ledgerStore() }) {
+export async function loadBitcoinHoldings({ account, networkIds, gateway, store = ledgerStore(), key = null }) {
   const holdings = []
   const failed = []
+  let locked = false
 
   for (const networkId of networkIds) {
     const asset = getBitcoinPortfolioAsset(networkId)
     if (!asset || !account) continue
 
-    const issued = store.get(account, networkId).issued
+    const issued = issuedByKeyInUse({ store, account, networkId, key })
+    if (!issued) {
+      locked = true
+      continue
+    }
     if (issued.length === 0) continue // never used ⇒ no row (not a zero claim)
 
     const addresses = issued.map((a) => a.address)
@@ -80,7 +88,7 @@ export async function loadBitcoinHoldings({ account, networkIds, gateway, store 
     })
   }
 
-  return { holdings, failed }
+  return { holdings, failed, locked }
 }
 
 /** Sats → holding shape consumed by aggregateHoldings (BTC has 8 decimals). */

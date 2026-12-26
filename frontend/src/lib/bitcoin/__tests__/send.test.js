@@ -177,6 +177,12 @@ describe('executeSend (FR-012/014)', () => {
     expect(pendingSends.list('0xAA')).toHaveLength(1)
   })
 
+  it('a record that cannot be written never stops the send', async () => {
+    const pendingSends = { add: () => { throw new Error('storage') } }
+    const gateway = { broadcast: async () => ({ ok: true, txid: 'x' }) }
+    expect(await executeSend({ plan: plan([coin(100_000)]), keyFor, gateway, account: '0xAA', pendingSends })).toMatchObject({ ok: true })
+  })
+
   it('missing key material fails as signing_failed (never a partial broadcast)', async () => {
     const gateway = { broadcast: async () => ({ ok: true, txid: 'x' }) }
     const res = await executeSend({

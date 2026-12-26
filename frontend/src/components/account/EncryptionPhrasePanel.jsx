@@ -3,7 +3,7 @@ import { useWallet } from '../../hooks/useWalletManagement'
 import { checkSeedPhrase, readSeedPhrase, restoreSeedPhrase } from '../../lib/passkey/encryption'
 import { applyKeySwitch, prepareKeySwitch } from '../../lib/passkey/keySwitch'
 import { listSavedKeys } from '../../lib/passkey/prfKeys'
-import { onSeedChange } from '../../lib/passkey/seedChange'
+import { onSavedKeysChange } from '../../lib/passkey/seedChange'
 import { sessionCredential } from '../../lib/passkey/sessionCredential'
 import AccordionSection from './AccordionSection'
 import ActionSheet from './ActionSheet'
@@ -80,11 +80,41 @@ function Checks({ checks }) {
 /** A seed's public name, short enough to compare by eye. */
 const keyName = (id) => (id ? `Key ${id.slice(0, 4)} ${id.slice(4, 8)}` : 'Key without a name')
 
+/**
+ * How the list, its button and the sheet call a saved key. Those without a name are numbered in the
+ * order they are listed, so no two buttons say the same.
+ */
+function labelOf(key, saved) {
+  if (key.seedId) return keyName(key.seedId)
+  return `Unnamed key ${saved.filter((k) => !k.seedId).findIndex((k) => k.ref === key.ref) + 1}`
+}
+
+/** "It is registered" is a claim about the account. Say only what the checks found. */
+function registeredKeyLine({ chosen, current }) {
+  const checks = [...chosen.checks, ...(current?.checks ?? [])].filter((c) => c.kind === 'registered-key')
+  const on = (...states) => [...new Set(checks.filter((c) => states.includes(c.state)).map((c) => c.network))]
+  const registered = on('match', 'differs')
+  const unread = on('unreadable').filter((n) => !registered.includes(n))
+  const lines = []
+  if (registered.length > 0) {
+    lines.push(
+      `The key registered on ${registered.join(' and ')} stays registered. Other members keep locking terms with that one.`
+    )
+  }
+  if (unread.length > 0) lines.push(`We could not check ${unread.join(' and ')}. If a key is registered there, it stays registered.`)
+  if (lines.length === 0) {
+    lines.push(
+      'No key is registered for your account yet. A switch does not register one, but the key in use may be registered when you next use private terms.'
+    )
+  }
+  return lines.join(' ')
+}
+
 function savedNote(key, inUse) {
-  if (!key.seedId) return 'Not identified yet. It may not open.'
-  if (key.seedId === inUse?.seedId) return 'A second copy of the key in use.'
+  if (key.seedId && key.seedId === inUse?.seedId) return 'A second copy of the key in use.'
   const date = key.addedAt && new Date(key.addedAt)
-  return date && !Number.isNaN(date.getTime()) ? `Saved ${date.toLocaleDateString()}` : 'Saved'
+  const saved = date && !Number.isNaN(date.getTime()) ? `Saved ${date.toLocaleDateString()}` : 'Saved'
+  return key.seedId ? saved : `${saved}. Not identified yet. It may not open.`
 }
 
 /** Reads names only, and opens nothing. `null` when the list cannot be read. */
@@ -125,15 +155,15 @@ function SavedKeys({ keys, onSwitch }) {
         {keys.saved.map((key) => (
           <li key={key.ref}>
             <span className="encryption-phrase__key">
-              <strong>{keyName(key.seedId)}</strong>
+              <strong>{labelOf(key, keys.saved)}</strong>
               <span>{savedNote(key, keys.inUse)}</span>
             </span>
             <button
               type="button"
               className="key-action-btn secondary"
               aria-haspopup="dialog"
-              aria-label={`Switch to ${keyName(key.seedId)}`}
-              onClick={() => onSwitch(key)}
+              aria-label={`Switch to ${labelOf(key, keys.saved)}`}
+              onClick={() => onSwitch({ ...key, label: labelOf(key, keys.saved) })}
             >
               Switch
             </button>
@@ -179,7 +209,8 @@ function SwitchReview({ prepared }) {
       <p className="action-sheet__text">What changes in this browser:</p>
       <ul className="action-sheet__list">
         <li>
-          Bitcoin: you see the other key’s wallet. Any bitcoin in the current wallet stays there. Switch back to use it.{' '}
+          Bitcoin: your wallet closes. Unlock it again to open the other key’s wallet. Any bitcoin in the current
+          wallet stays there. Switch back to use it.{' '}
           {NO_BITCOIN_CHECK}
         </li>
         <li>
@@ -192,8 +223,7 @@ function SwitchReview({ prepared }) {
         <li>FairWins tabs already open in this browser close their Bitcoin wallet and ask for your passkey again.</li>
       </ul>
       <p className="action-sheet__text">
-        What does not change: no key is deleted, nothing is sent to a network, and the key registered for your account
-        stays registered. Other members keep locking terms with that one.
+        What does not change: no key is deleted, and a switch sends nothing to a network. {registeredKeyLine(prepared)}
       </p>
     </>
   )
@@ -211,9 +241,11 @@ export default function EncryptionPhrasePanel() {
   const [target, setTarget] = useState(null) // the saved key a switch is about
   const [prepared, setPrepared] = useState(null)
   const [switched, setSwitched] = useState(false)
+  const [unsettled, setUnsettled] = useState(null) // the refusal about Bitcoin sends, while it is on screen
+  const [acceptedSends, setAcceptedSends] = useState([]) // the ones the member read about and went on from
   // The list is read while rendering. Another tab can change it.
   const [, redraw] = useState(0)
-  useEffect(() => onSeedChange(() => redraw((n) => n + 1)), [])
+  useEffect(() => onSavedKeysChange(() => redraw((n) => n + 1)), [])
 
   if (loginMethod !== 'passkey' || !address) return null
 
@@ -230,15 +262,19 @@ export default function EncryptionPhrasePanel() {
     setTarget(null)
     setPrepared(null)
     setSwitched(false)
+    setUnsettled(null)
+    setAcceptedSends([])
   }
 
   const run = async (work, done) => {
     setBusy(true)
     setError(null)
+    setUnsettled(null)
     try {
       done(await work())
     } catch (err) {
-      setError(messageFor(err))
+      if (err?.sends) setUnsettled({ message: messageFor(err), sends: err.sends })
+      else setError(messageFor(err))
     } finally {
       setBusy(false)
     }
@@ -246,8 +282,15 @@ export default function EncryptionPhrasePanel() {
   const show = () => run(() => readSeedPhrase({ account: address, credentialId }), setWords)
   const check = () => run(() => checkSeedPhrase({ account: address, phrase: typed }), setChecks)
   const restore = () => run(() => restoreSeedPhrase({ account: address, credentialId, phrase: typed }), setResult)
-  const prepare = () => run(() => prepareKeySwitch({ account: address, credentialId, ref: target.ref }), setPrepared)
-  const applySwitch = () => run(() => applyKeySwitch({ plan: prepared.plan }), () => setSwitched(true))
+  // The same step again, now with what the member has read. Asked again if another send turns up.
+  const goOn = (accepted = acceptedSends) =>
+    prepared
+      ? run(() => applyKeySwitch({ plan: prepared.plan, acceptedSends: accepted }), () => setSwitched(true))
+      : run(() => prepareKeySwitch({ account: address, credentialId, ref: target.ref, acceptedSends: accepted }), setPrepared)
+  const switchAnyway = () => {
+    setAcceptedSends(unsettled.sends)
+    goOn(unsettled.sends)
+  }
 
   const problem = error && (
     <p className="action-sheet__notice action-sheet__notice--error" role="alert">
@@ -436,6 +479,7 @@ export default function EncryptionPhrasePanel() {
             <p key="switched" className="action-sheet__text" role="status" tabIndex={-1} ref={takeFocus}>
               This browser now uses {keyName(prepared.chosen.seedId)} for this account.
               {prepared.plan.keep ? ' The key you used before is still saved here.' : ''}
+              {acceptedSends.length > 0 ? ' Your last Bitcoin send can still go through. Do not send it again.' : ''}
             </p>
             <div className="action-sheet__actions">
               <button type="button" className="btn btn-primary" onClick={close}>
@@ -451,7 +495,7 @@ export default function EncryptionPhrasePanel() {
             ) : (
               <>
                 <p className="action-sheet__text">
-                  You are about to use {keyName(target?.seedId)} in this browser instead of the key in use. We open both
+                  You are about to use {target?.label} in this browser instead of the key in use. We open both
                   keys with your passkey and compare them with what your account has published. You decide after that.
                 </p>
                 <p className="action-sheet__warn">
@@ -460,19 +504,31 @@ export default function EncryptionPhrasePanel() {
               </>
             )}
             {problem}
+            {unsettled && (
+              <p className="action-sheet__warn" role="alert" tabIndex={-1} ref={takeFocus}>
+                {unsettled.message}
+              </p>
+            )}
             <div className="action-sheet__actions">
               <button type="button" className="btn" onClick={close} disabled={busy}>
                 Cancel
               </button>
-              <button type="button" className="btn btn-primary" onClick={prepared ? applySwitch : prepare} disabled={busy}>
-                {busy
-                  ? prepared
-                    ? 'Switching…'
-                    : 'Checking both keys…'
-                  : prepared
-                    ? 'Switch to this key'
-                    : 'Check both with my passkey'}
-              </button>
+              {/* Two buttons, so a second tap on the first cannot also be the answer to the warning. */}
+              {unsettled ? (
+                <button key="anyway" type="button" className="btn btn-primary" onClick={switchAnyway}>
+                  Switch anyway
+                </button>
+              ) : (
+                <button key="go" type="button" className="btn btn-primary" onClick={() => goOn()} disabled={busy}>
+                  {busy
+                    ? prepared
+                      ? 'Switching…'
+                      : 'Checking both keys…'
+                    : prepared
+                      ? 'Switch to this key'
+                      : 'Check both with my passkey'}
+                </button>
+              )}
             </div>
           </>
         )}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useBitcoinStamps } from '../../hooks/useBitcoinStamps'
+import BitcoinLockedNote from '../wallet/BitcoinLockedNote'
 import './CollectiblesPanel.css'
 
 function StampCard({ stamp }) {
@@ -57,7 +58,9 @@ export default function BitcoinStampsSection() {
         </div>
       </div>
 
-      {status === 'degraded' ? (
+      {status === 'locked' ? (
+        <BitcoinLockedNote className="collectibles-panel-subtitle" />
+      ) : status === 'degraded' ? (
         <div className="collectibles-degraded" role="status">
           <p>
             Stamps recognition is temporarily degraded. Your Stamps are safe on-chain — until

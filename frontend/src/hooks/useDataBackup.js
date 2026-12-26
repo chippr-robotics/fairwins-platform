@@ -20,7 +20,7 @@ import { deriveKey, deriveKeyFromSeed, encryptBundle, decryptBundle } from '../l
 import { buildBundle, parseBundle, applyBundle } from '../lib/backup/backupBundle'
 import { readPointer, writePointer, buildSetPointerCall, isBackupAvailable, CANONICAL_CHAIN_ID } from '../lib/backup/backupRegistry'
 import { resolveSavedSeeds } from '../lib/passkey/encryption'
-import { onSeedChange, seedChangeCount, withSteadySeed } from '../lib/passkey/seedChange'
+import { onSavedKeysChange, seedChangeCount, withSteadySeed } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
 
 const SIZE_WARN_BYTES = 1024 * 1024 // ~1 MB soft cap (FR-021)
@@ -34,7 +34,7 @@ const OP_STATE = Object.freeze({ INCLUDED: 'included', FAILED: 'failed' })
 // doesn't double-prompt for the signature/ceremony. Never persisted to disk.
 const NO_KEYS = { account: null, keys: null }
 let keyCache = NO_KEYS
-onSeedChange(() => {
+onSavedKeysChange(() => {
   keyCache = NO_KEYS
 })
 function cachedKeys(account) {
@@ -130,9 +130,9 @@ export function useDataBackup() {
    *
    * A result carrying no `state` is left alone — that is a non-passkey rail, not a stalled op.
    */
-  const persistPointer = useCallback(async (cid) => {
+  const persistPointer = useCallback(async (cid, { beforeSend } = {}) => {
     if (isPasskey) {
-      const res = await sendCalls([buildSetPointerCall(cid)])
+      const res = await sendCalls([buildSetPointerCall(cid)], { beforeSend })
       if (res?.state === OP_STATE.FAILED) {
         throw new Error(res.reason || 'Recording your backup pointer reverted on chain — nothing was recorded.')
       }
@@ -226,11 +226,14 @@ export function useDataBackup() {
         showNotification('Your backup is over 1 MB — it may take longer to store, but will still proceed.', 'warning')
       }
       showNotification('Storing your encrypted backup, then recording the pointer — confirm the prompts on your device…', 'info', 0)
-      const { cid } = await uploadJson(envelope, { namePrefix: 'data-backup' }) // pin (await)
-      if (isPasskey && seedChangeCount() !== before) {
+      const requireSameKey = () => {
+        if (!isPasskey || seedChangeCount() === before) return
         throw new Error('This browser switched to another encryption key during the backup, so your stored backup was not replaced. Back up again.')
       }
-      await persistPointer(cid) // pointer tx (await confirm)
+      const { cid } = await uploadJson(envelope, { namePrefix: 'data-backup' }) // pin (await)
+      requireSameKey()
+      // Again once the member has confirmed: the prompt can stay open while another tab switches.
+      await persistPointer(cid, { beforeSend: requireSameKey }) // pointer tx (await confirm)
       const now = Date.now()
       saveUserPreference(account, LAST_BACKUP_KEY, now, true)
       setLastBackupAt(now)
