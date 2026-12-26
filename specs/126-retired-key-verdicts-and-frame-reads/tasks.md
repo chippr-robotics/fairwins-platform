@@ -32,7 +32,7 @@
   only contract accounts can answer.
 - [x] T016 Cypress `retired-key.verify-wording` and `retired-key.verify-onchain`, both widths, with
   `cy.a11yScan`; matrix rows to `covered`; `message-signing.md`.
-- [ ] T017 `witness`.
+- [x] T017 `witness`.
 
 ## Slice 3: type-6 reads (US3) — B-031
 

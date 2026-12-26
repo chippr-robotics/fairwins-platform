@@ -36,9 +36,9 @@ export function verdictTitle(verdict) {
   return TITLE_BY_STATUS[verdict.status]
 }
 
-/** The one-line state on the entry row. A retired key names its network: nothing else on the row does. */
+/** The one-line state on the entry row. An on-chain answer is for one network, so it names it. */
 export function verdictSummary(verdict) {
   const title = TITLE_BY_CODE[verdict.code] ?? TITLE_BY_STATUS[verdict.status]
-  const where = verdict.code === VERDICT_CODE.KEY_RETIRED && verdict.network ? ` on ${verdict.network}` : ''
+  const where = verdict.network ? ` on ${verdict.network}` : ''
   return `Last check: ${title[0].toLowerCase()}${title.slice(1)}${where}`
 }

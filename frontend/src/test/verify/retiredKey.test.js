@@ -160,7 +160,7 @@ describe('verifyOnChain: a key that does not match is unchanged', () => {
     expect(out.status).toBe('invalid')
     expect(out.code).toBeUndefined()
     expect(verdictTitle(out)).toBe('Signature does not match')
-    expect(verdictSummary(out)).toBe('Last check: signature does not match')
+    expect(verdictSummary(out)).toBe('Last check: signature does not match on Polygon')
     expect(out.reason).toContain('holds no contract on Polygon')
   })
 

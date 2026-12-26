@@ -109,6 +109,16 @@ describe.each(CHAINS)('over HTTP, chain %s', (chainId) => {
     }
   })
 
+  it('asks about the latest block, and reads the magic value in either case', async () => {
+    const blocks = []
+    primary.reply = (method, params) => {
+      blocks.push([method, params.at(-1)])
+      return { result: method === 'eth_getCode' ? CONTRACT : `0x1626BA7E${'0'.repeat(56)}` }
+    }
+    expect(await check(chainId, OTHER_ADDRESS)).toMatchObject({ status: 'valid', method: 'erc1271' })
+    expect(blocks).toEqual([['eth_getCode', 'latest'], ['eth_call', 'latest']])
+  })
+
   it('a real 0x is "no code"', async () => {
     primary.reply = codeIs('0x')
     expect(await check(chainId)).toMatchObject({ status: 'valid' })

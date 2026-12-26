@@ -383,6 +383,7 @@ describe('VerifySection — does the account still accept the key?', () => {
 
     expect(result).toHaveAttribute('data-status', 'valid')
     expect(result).toHaveTextContent(/checking it is optional/i)
+    expect(result).toHaveTextContent('No network was used.')
     expect(result).toHaveTextContent(/for that network only/i)
     expect(result).not.toHaveTextContent(/contract account|not a failed check|signature is bad/i)
     expect(request).not.toHaveBeenCalled()
@@ -399,6 +400,9 @@ describe('VerifySection — does the account still accept the key?', () => {
     const result = screen.getByTestId('verify-result')
     expect(result).toHaveAttribute('data-status', 'valid')
     expect(result).toHaveTextContent(`the account accepts this key on ${NETWORK}`)
+    expect(result).toHaveTextContent(`Checked by reading the account on ${NETWORK}.`)
+    expect(result).not.toHaveTextContent(/no network was used/i)
+    expect(screen.getByText(`Last check: signature is valid on ${NETWORK}`)).toBeInTheDocument()
     // The button that asked is gone, so focus must not fall out of the dialog.
     expect(result).toHaveFocus()
     expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Signature is valid')
@@ -436,6 +440,7 @@ describe('VerifySection — does the account still accept the key?', () => {
     expect(result).not.toHaveTextContent(/different address/i)
     // The step is still there, still asking about the key.
     expect(screen.getByLabelText(/check the account on a network/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /check on-chain/i })).toHaveFocus()
   })
 
   // The verdict says "signed this message". Landing beside a message edited meanwhile, it would be

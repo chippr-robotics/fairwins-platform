@@ -81,6 +81,7 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
   const messageRef = useRef(null)
   const signatureRef = useRef(null)
   const resultRef = useRef(null)
+  const askRef = useRef(null)
 
   // The form is taller than the sheet, so a verdict arrives BELOW the fold — the member presses
   // Check and, as far as they can see, nothing happens. Bring the answer into view when it lands.
@@ -90,9 +91,9 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
     if (verdict && typeof resultRef.current?.scrollIntoView === 'function') {
       resultRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
-    // A settled on-chain answer removes the button that asked for it, which would drop keyboard
-    // focus out of the dialog. Move it to the answer.
-    if (verdict?.network) resultRef.current?.focus?.({ preventScroll: true })
+    // The button that asked is disabled while it waits, which can drop keyboard focus out of the
+    // dialog. Give it back if the member can try again; a settled answer removed it, so focus that.
+    if (verdict?.network) (askRef.current ?? resultRef.current)?.focus({ preventScroll: true })
   }, [verdict])
 
   /**
@@ -314,6 +315,7 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
                   ))}
                 </select>
                 <button
+                  ref={askRef}
                   type="button"
                   className="verify-secondary"
                   disabled={chainId === '' || verifying}
