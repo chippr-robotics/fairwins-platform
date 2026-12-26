@@ -138,46 +138,82 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
 ## No answer is not a refusal (B-054)
 
 A self-submit is a **second, separately built transaction**. It uses neither the intent's nonce nor
-the EIP-3009 nonce, so if the relayed copy also lands, both can take effect: a new wager, a new pool
-or a membership extension happens twice. So the app self-submits by itself only when the intent was
-certainly not taken.
+the EIP-3009 nonce, so if the relayed copy also lands, both can take effect. So the app self-submits
+by itself only when the intent was certainly not taken.
+
+### What a second submission does, by action
+
+From the contract code.
+
+| Action | A second submission |
+|---|---|
+| `createWager` | **takes effect**: a second wager, the stake escrowed twice, both acceptable |
+| `extendMembership` | **takes effect**: charged twice |
+| `poolCreate` | **takes effect**: a second pool (no funds, but gas and confusion) |
+| `acceptWager`, `acceptOpenWager` | reverts `NotOpen`; the self-submit path leaves a token approval behind (unlimited for an open accept) |
+| `claimPayout`, `claimRefund`, `cancelOpen`, `declineWager`, `declareWinner`, `revokeDraw` | reverts |
+| `declareDraw` | no-op or revert; a late relayed declare after a revoke adds consent again |
+| `purchaseTier`, `upgradeTier`, `redeemVoucher`, `invalidateNonce` | reverts |
+| `poolJoin`, `poolCloseJoining`, `poolCancel`, `poolApprove`, `poolClaim`, `poolRefund` | reverts |
+| `poolProposeOutcome` | no-op for the same entries; a late relayed older proposal can replace a newer self-sent one |
+| callsign actions (no app call sites) | revert, or only restart the repoint timelock |
+
+### What a post's answer means
 
 | What came back from `POST /v1/intents` | Read as |
 |---|---|
 | `429` | not taken: self-submit |
 | `503` with a gateway error body and no `submission: "unknown"` | not taken: self-submit |
-| other `4xx` | refused (`RelayRejected`), as before |
-| timeout, dropped connection, any `5xx` or `408` otherwise (including a proxy's `502`/`503`), `409 duplicate_in_flight`, `2xx` without an `intentId` | **unknown** (`RelayOutcomeUnknown`) |
+| other `4xx` | refused (`RelayRejected`) |
+| timeout, dropped connection, any other `5xx` or `408`, `409 duplicate_in_flight`, `2xx` without an `intentId` | **unknown** (`RelayOutcomeUnknown`) |
 | an older gateway's `503 … submission engine unavailable` (no `submission` field) | **unknown** |
 
-**What the gateway says.** `error.submission` is `"none"` only when the engine provably never took the
-transaction (every attempt failed to connect, or it answered 4xx first time) and `"unknown"`
-otherwise. When unknown, an action that could then happen twice (`REPEATABLE_ACTIONS`: `createWager`,
-`extendMembership`, `poolCreate`) is answered `500 submission_unknown`, so an app from before this
-change does not self-submit it; the rest keep `503`, where a second copy only reverts.
+`error.submission` is `"none"` only when the engine provably never took the transaction. When it is
+`"unknown"`, the three actions that could happen twice (`REPEATABLE_ACTIONS`) are answered
+`500 submission_unknown`, so an app from before this change does not self-submit them.
 
-**Finding out.** `GET /v1/intents/lookup/{chainId}/{uniquenessMarker}` answers
-`in_progress | accepted | not_submitted | unknown`, or `404` for no record. Only `not_submitted` means
-not submitted. The marker is 32 random bytes the client chose, so knowing it is the permission to ask;
-no signer is in the URL or the answer. The record is **in memory, per instance, 24 h**: after a
-restart, or on another instance, the answer is `404`. The durable record is the chain:
-`authorizationState(signer, nonce)` on the verifying contract (the token, for a pool join). Used means
-it took effect or was cancelled; unused at a block past `validBefore` means it never can; a failed
-read means nothing.
+### Finding out
 
-**What the member is offered** when neither settles it (`components/intents/RelayDecisionHost.jsx`):
-check again; send **the same signed request** from their wallet (the `…WithSig` call accepts any
-sender, so only one copy can take effect); cancel it with `invalidateNonce` (not for a pool join,
-whose nonce is the token's); or close. After closing, the request is remembered on the device
-(`fw_relay_unsettled_v1`, not backed up) and the next run of the same action settles it before
-anything new is signed. A session with no transaction signer can only check or wait for
-`validBefore`.
+The chain first, then the gateway.
 
-**What still does not hold.** A record on one device says nothing on another. Clearing site data
-forgets it. A gateway that answers "not taken" and then submits anyway is trusted here, as before.
+- `authorizationState(signer, nonce)` on the verifying contract (the token, for a pool join), read at
+  one block. **A used nonce is not "done": cancelling uses it too.** The events say which
+  (`IntentNonceUsed` / `NonceInvalidated`; `AuthorizationUsed` / `AuthorizationCanceled`), searched by
+  signer and nonce over a bounded range. If they cannot be read the answer is "done or cancelled, we
+  cannot tell", never a success. Unused at a block at least 120 s past `validBefore` means it never can
+  take effect. A failed read means nothing.
+- `GET /v1/intents/lookup/{chainId}/{uniquenessMarker}` answers
+  `in_progress | accepted | not_submitted | unknown`, or `404` for no record. Only `not_submitted`
+  means not submitted. No signer is in the URL or the answer. The record is in memory, per instance,
+  24 h: after a restart, or on another instance, the answer is `404`.
 
-Passkey UserOps have the same shape: the self-funded retry after a failed sponsored send now carries
-the **same nonce**, so the EntryPoint executes at most one.
+### What the member is offered
+
+When neither settles it (`components/intents/RelayDecisionHost.jsx`): check again; send **the same
+signed request** from their wallet (only one copy can take effect); cancel it with `invalidateNonce`
+(not for a pool join); or close. The account, signer and network are checked at the moment of sending,
+because a cancel from another account burns that account's nonce and changes nothing.
+
+### Earlier requests
+
+An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
+settled, including one the relayer accepted and has not confirmed. The next run of the same action on
+the same thing, by the same signer, settles it before anything new is signed. It stands in for the new
+request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
+told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they
+start it again. Signatures are dropped an hour after expiry. One send at a time per action and subject
+is held with a Web Lock where the browser has one.
+
+### What still does not hold
+
+A record on one device says nothing on another, and clearing site data forgets it. A browser without
+Web Locks can sign twice from two tabs. A gateway that answers "not taken" and then submits anyway is
+trusted. A session with no transaction signer can only check or wait for `validBefore`. Apps released
+before this change still self-submit after their own 15 s timeout.
+
+Passkey UserOps have the same shape. The self-funded retry after a failed sponsored send carries the
+same nonce, is not attempted when no nonce could be pinned and the first may have landed, and any
+failure of it after a signed first send is reported as unresolved unless the paymaster refused.
 
 ## Frontend
 
