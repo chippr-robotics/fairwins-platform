@@ -35,6 +35,7 @@ import {
   OFF_MENU_ITEMS,
   pathForDestination,
 } from '../../../config/navSearchIndex'
+import { destinationAvailable } from '../../nav/destinationAvailability'
 import { readSession } from '../../../connectors/passkey'
 import { HOME_ITEM, NAV_GROUPS, PORTFOLIO_ITEM, pathForNavItem } from '../../../config/appNav'
 
@@ -155,8 +156,14 @@ function navEntries() {
     summary: null,
     keywords: NAV_ITEM_TERMS[item.id] || [],
   }))
-  const isPasskey = Boolean(readSession())
-  const destinationEntries = NAV_DESTINATIONS.filter((d) => isPasskey || !d.passkeyOnly).map((d) => ({ kind: 'destination', ...d }))
+  // A destination whose surface this session does not have is left out, by the same predicate the
+  // drawer uses. No network is passed: the assistant is told what the build has, never where the
+  // wallet is.
+  const session = { isPasskey: Boolean(readSession()) }
+  const destinationEntries = NAV_DESTINATIONS.filter((d) => destinationAvailable(d, session)).map((d) => ({
+    kind: 'destination',
+    ...d,
+  }))
   return [...itemEntries, ...destinationEntries]
 }
 

@@ -25,8 +25,10 @@ vi.mock('../../config/perps', async (importOriginal) => {
   return { ...actual, perpsGatewayUrl: () => mockPerpsGateway.current }
 })
 
-const mockHashprice = vi.hoisted(() => ({ available: false, enabled: true }))
-vi.mock('../../config/hashPerp', () => ({ hashPerpAvailable: () => mockHashprice.available }))
+const mockHashprice = vi.hoisted(() => ({ available: false, enabled: true, chain: 63, mounts: 0 }))
+vi.mock('../../hooks/useHashPerpChainId', () => ({
+  useHashPerpChainId: () => (mockHashprice.available ? mockHashprice.chain : null),
+}))
 vi.mock('../../config/tenant', async (importOriginal) => {
   const actual = await importOriginal()
   return {
@@ -34,9 +36,16 @@ vi.mock('../../config/tenant', async (importOriginal) => {
     isFeatureEnabled: (id) => (id === 'hashperp' ? mockHashprice.enabled : actual.isFeatureEnabled(id)),
   }
 })
-vi.mock('../../components/hashperp/HashPerpView', () => ({
-  default: () => <div data-testid="hashprice-view">hashprice</div>,
-}))
+vi.mock('../../components/hashperp/HashPerpView', async () => {
+  const { useState } = await import('react')
+  return {
+    default: function HashPerpViewStub() {
+      // Counts mounts, not renders: the state initializer runs once per mounted instance.
+      useState(() => (mockHashprice.mounts += 1))
+      return <div data-testid="hashprice-view">hashprice</div>
+    },
+  }
+})
 
 vi.mock('../../components/fairwins/TradePanel', () => ({
   default: () => <div data-testid="trade-panel">swap form</div>,
@@ -82,6 +91,8 @@ function renderTrade(path = '/wallet?tab=trade') {
 beforeEach(() => {
   mockPerpsGateway.current = 'https://perps.example'
   mockHashprice.available = false
+  mockHashprice.chain = 63
+  mockHashprice.mounts = 0
   mockHashprice.enabled = true
   mockWallet.current = { address: '0x4444444444444444444444444444444444444444', chainId: 137, isConnected: true }
 })
@@ -142,6 +153,20 @@ describe('the Hashprice view of the Trade section (spec 124)', () => {
     renderTrade('/wallet?tab=trade&view=hashprice')
     expect(names()).toEqual(['Swap', 'Wrap', 'Perps'])
     expect(screen.getByTestId('trade-panel')).toBeInTheDocument()
+  })
+
+  it('starts the view again when the market network changes, so a typed ticket does not carry over', async () => {
+    mockHashprice.available = true
+    renderTrade('/wallet?tab=trade&view=hashprice')
+    const mountedOnce = mockHashprice.mounts
+    expect(mountedOnce).toBeGreaterThan(0)
+    // Any re-render on the same network keeps the instance.
+    await userEvent.click(screen.getByRole('tab', { name: 'Hashprice' }))
+    expect(mockHashprice.mounts).toBe(mountedOnce)
+    // The wallet moves to another network that has a market.
+    mockHashprice.chain = 61
+    await userEvent.click(screen.getByRole('tab', { name: 'Hashprice' }))
+    expect(mockHashprice.mounts).toBeGreaterThan(mountedOnce)
   })
 
   it('is absent when the tenant has not enabled the feature', () => {

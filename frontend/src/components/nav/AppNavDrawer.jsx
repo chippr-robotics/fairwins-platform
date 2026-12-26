@@ -23,6 +23,7 @@ import { loadFavoriteApps, subscribeFavoriteApps } from '../../lib/miniapps/favo
 import { adminAppIdFromFavoriteId, adminToolGlyph } from '../admin/adminToolCatalog'
 import { WalletContext } from '../../contexts/WalletContext.js'
 import { filterNavGroups, filterNavItems } from '../../lib/nav/filterNav'
+import { destinationAvailable } from '../../lib/nav/destinationAvailability'
 import {
   NAV_ITEM_TERMS,
   OFF_MENU_ITEMS,
@@ -201,7 +202,7 @@ export default function AppNavDrawer() {
   const { isOpen, close, toggle } = useNavDrawer()
   const navigate = useNavigate()
   const location = useLocation()
-  const { capabilities } = useChainTokens()
+  const { capabilities, chainId } = useChainTokens()
   const isPasskey = useContext(WalletContext)?.loginMethod === 'passkey'
   const isMobile = useIsMobile()
   const drawerRef = useRef(null)
@@ -264,12 +265,17 @@ export default function AppNavDrawer() {
   // Cross-surface indexing: an item answers to its own synonyms, and to everything inside it. The
   // index is looked up per item rather than searched globally, so a section hidden by the tenant
   // or the active chain can never contribute a shortcut — it was already filtered out above.
+  // A destination can also be hidden while its item survives (a tab inside Trade that this build
+  // or this network does not have), so each one is asked whether its surface exists.
   const searchOptions = useMemo(
     () => ({
       termsFor: (item) => NAV_ITEM_TERMS[item.id],
-      destinationsFor: (item) => destinationsForNavItem(item.id).filter((d) => isPasskey || !d.passkeyOnly),
+      destinationsFor: (item) =>
+        destinationsForNavItem(item.id).filter((destination) =>
+          destinationAvailable(destination, { chainId, isPasskey }),
+        ),
     }),
-    [isPasskey],
+    [chainId, isPasskey],
   )
 
   const drawerGroups = useMemo(

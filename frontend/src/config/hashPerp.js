@@ -49,3 +49,24 @@ export function hashPerpChainId() {
 export function hashPerpAvailable() {
   return hashPerpChainId() != null
 }
+
+/**
+ * The chain the Hashprice view shows for a session whose wallet is on `activeChainId`.
+ *
+ * The member's own network comes first: where the market is recorded on a network the app lets
+ * them select (Network tab) and they are on it, that is the market they see, in any build. This
+ * is one chain's data on that chain's own screen, named as that chain, so it is not a read across
+ * the testnet/mainnet boundary: nothing here is added to a total, and no mainnet figure and
+ * testnet figure share a surface. The build's own cohort is the answer everywhere else, so a
+ * member on a network without the market is never shown another cohort's market unasked.
+ */
+export function hashPerpChainIdFor(activeChainId) {
+  const active = Number(activeChainId)
+  const network = Number.isInteger(active) ? NETWORKS[active] : null
+  if (network?.selectable && getContractAddressForChain('hashPerp', active)) return active
+  return hashPerpChainId()
+}
+
+export function hashPerpAvailableFor(activeChainId) {
+  return hashPerpChainIdFor(activeChainId) != null
+}

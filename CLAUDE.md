@@ -342,7 +342,12 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   deployed; Ethereum Classic 61 is a PREDICTION from a draft parameter set (`0xebcD…2c68`), its
   `hashPerp` key stays EMPTY until code exists there, and a changed parameter is a changed address.
   (5) **Availability is two facts**: market recorded ⇒ the Trade ▸ Hashprice tab and a read-only
-  market; factory recorded ⇒ trading. The factory is recorded on NO network yet. HashPerp itself is
+  market; factory recorded ⇒ trading. The factory is recorded on NO network yet. **The tab follows
+  the WALLET's network first, then the build's cohort** (`hashPerpChainIdFor`, one hook
+  `useHashPerpChainId` for the tab, the view and the drawer's search): a mainnet build shows it to
+  a wallet on Mordor and to nobody else, named and marked as a test network. That is one network's
+  market on its own screen, so it is not a cross-cohort read; do not extend it to totals,
+  membership, the mini-app registry or screening, which stay cohort-bound. HashPerp itself is
   not compiled by this repo (0.8.28/`shanghai` vs 0.8.24/`paris`): tests deploy the recorded
   `test/hashperp/fixtures/HashPerpHarness.json`, and `IHashPerp.sol` is the only Solidity held about
   it. ETC and Mordor have no bundler, so a session with no signer is told so in place of the button
