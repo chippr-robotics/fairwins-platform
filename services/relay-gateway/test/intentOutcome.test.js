@@ -162,6 +162,18 @@ describe('GET /v1/intents/lookup/:chainId/:marker', () => {
     expect((await request(app).get(`/v1/intents/lookup/137/${intent.uniquenessMarker}`)).status).toBe(403)
   })
 
+  it('answers only a well-formed chain id and marker', async () => {
+    const { app, config } = build()
+    const intent = await signedIntent(config)
+    await post(app, intent)
+    const marker = intent.uniquenessMarker
+    expect((await lookup(app, 137, marker)).status).toBe(200)
+    // Each of these would reach the same record if the value were only converted, not checked.
+    for (const [chain, asked] of [['0x89', marker], ['137.0', marker], ['1.37e2', marker], [137, `0X${marker.slice(2)}`]]) {
+      expect((await lookup(app, chain, asked)).status).toBe(404)
+    }
+  })
+
   it('a refusal before the signature is proven writes nothing', async () => {
     const { app, config } = build()
     const intent = await signedIntent(config)

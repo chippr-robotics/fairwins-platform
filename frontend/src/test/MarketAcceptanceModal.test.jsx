@@ -10,6 +10,12 @@ vi.mock('../lib/chains/readContract', async (importOriginal) => {
   return { ...actual, readContract: (...args) => (chainReads.answer ?? actual.readContract)(...args) }
 })
 
+const relay = vi.hoisted(() => ({ write: null }))
+vi.mock('../lib/relay/useGaslessWrite', () => ({
+  useGaslessWrite: (action, cfg) =>
+    relay.write ? relay.write(action) : { run: async (...args) => { await cfg.selfSubmit(...args); return { via: 'self-submit' } }, check: vi.fn() },
+}))
+
 // Mock hooks
 vi.mock('../hooks', () => ({
   useWallet: vi.fn(() => ({
@@ -550,5 +556,50 @@ describe('MarketAcceptanceModal and an incomplete outcome (spec 126)', () => {
     expect(await screen.findByText('the node refused it')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /try again/i }))
     expect(screen.getByText('Accept Offer')).toBeInTheDocument()
+  })
+})
+
+/** B-054: the button named "Check this request" may only check. */
+describe('MarketAcceptanceModal — an unconfirmed decline', () => {
+  const unconfirmed = () => Object.assign(new Error('We could not confirm your request.'), { code: 'OUTCOME_UNRESOLVED', resumable: true })
+
+  async function declined(check) {
+    const run = vi.fn(async () => ({ via: 'relay', error: unconfirmed() }))
+    relay.write = () => ({ run, check })
+    render(
+      <MarketAcceptanceModal
+        isOpen
+        onClose={vi.fn()}
+        onAccepted={vi.fn()}
+        marketId="1"
+        marketData={createMockMarketData()}
+        contractAddress="0xContract000000000000000000000000000000001"
+        contractABI={[{ type: 'function', name: 'declineWager', inputs: [{ name: 'id', type: 'uint256' }], outputs: [], stateMutability: 'nonpayable' }]}
+      />
+    )
+    await userEvent.click(screen.getByRole('button', { name: /decline/i }))
+    await userEvent.click(screen.getByRole('button', { name: /decline offer|yes|confirm/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Check this request' }))
+    return run
+  }
+  beforeEach(() => {
+    useWallet.mockReturnValue({ isConnected: true, account: USER_ADDRESS })
+    useWeb3.mockReturnValue({ signer: {}, isCorrectNetwork: true, switchNetwork: vi.fn() })
+    useEncryption.mockReturnValue({ canUserDecrypt: vi.fn(() => false), isInitialized: false })
+  })
+  afterEach(() => { relay.write = null })
+
+  it('checks, and never runs the write again', async () => {
+    const check = vi.fn(async () => ({ via: 'relay', txHash: '0xdone' }))
+    const run = await declined(check)
+    expect(check).toHaveBeenCalledWith('1')
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('with the record gone, says so and offers an ordinary button', async () => {
+    const run = await declined(vi.fn(async () => ({ via: 'relay', status: 'no-record' })))
+    expect(await screen.findByText(/nothing left to check/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy()
+    expect(run).toHaveBeenCalledTimes(1)
   })
 })

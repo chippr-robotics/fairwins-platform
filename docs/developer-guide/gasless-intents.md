@@ -179,8 +179,10 @@ The chain first, then the gateway.
 - `authorizationState(signer, nonce)` on the verifying contract (the token, for a pool join), read at
   one block. **A used nonce is not "done": cancelling uses it too.** The events say which
   (`IntentNonceUsed` / `NonceInvalidated`; `AuthorizationUsed` / `AuthorizationCanceled`), searched by
-  signer and nonce over a bounded range. If they cannot be read the answer is "done or cancelled, we
-  cannot tell", never a success. Unused at a block at least 120 s past `validBefore` means it never can
+  signer and nonce over a bounded range, from the chain's log endpoint
+  (`config/logScanEndpoints.js`, `getLogScanClient`). If they cannot be read the answer is "done or
+  cancelled, we cannot tell yet", never a success, and the record is **kept**: it can be checked again,
+  or dismissed from the notice. Unused at a block at least 120 s past `validBefore` means it never can
   take effect. A failed read means nothing.
 - `GET /v1/intents/lookup/{chainId}/{uniquenessMarker}` answers
   `in_progress | accepted | not_submitted | unknown`, or `404` for no record. Only `not_submitted`
@@ -191,7 +193,12 @@ The chain first, then the gateway.
 
 When neither settles it (`components/intents/RelayDecisionHost.jsx`): check again; send **the same
 signed request** from their wallet (only one copy can take effect); cancel it with `invalidateNonce`
-(not for a pool join); or close. The account, signer and network are checked at the moment of sending,
+(not for a pool join); or close.
+
+A relayer `failed` answer is not the end of a signature. While the nonce is unused and in time the
+record is kept, nothing new is signed, and the same choices are offered. A button named "Check this
+request" (membership purchase, wager acceptance) calls `check()`, which asks about that one request and
+never signs or sends; when nothing is left to check it says so and offers a plainly named start. The account, signer and network are checked at the moment of sending,
 because a cancel from another account burns that account's nonce and changes nothing.
 
 **Check again never signs or sends.** If it finds the request definitely not taken (the gateway says
@@ -208,12 +215,16 @@ not wired.
 
 An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
 settled, including one the relayer accepted and has not confirmed. While nothing is working on it, a
-standing notice under the header (`UnsettledRequestNotice`) offers it for review: the button that made
+standing notice under the header (`UnsettledRequestNotice`) lists each one of this account for review
+(remounted when the account changes), with **Dismiss** for one that is used but unexplained or past its
+time limit: the button that made
 it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new. The next run of the same action on the same thing, by the same
 signer, also settles it before anything new is signed. It stands in for the new
 request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
 told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they
-start it again. Signatures are dropped an hour after expiry. One send at a time per action and subject
+start it again. Signatures are dropped an hour after expiry, the claim-code proof inside `params` included. Amounts are
+shown only for the chain's stablecoin, in its own decimals; a pool payout proposal does not carry its
+token, so it names winners and no amounts. One send at a time per action and subject
 is held with a Web Lock where the browser has one.
 
 ### What still does not hold

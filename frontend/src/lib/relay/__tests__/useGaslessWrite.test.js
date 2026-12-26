@@ -14,6 +14,10 @@ const h = vi.hoisted(() => ({
   getContractAddressForChain: vi.fn((name, cid) => `0xADDR_${name}_${cid}`),
   useWeb3: vi.fn(() => ({ signer: { getAddress: async () => '0xSIGNER' }, chainId: 63 })),
 }))
+vi.mock('../../chains/publicClient', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getPublicClient: () => ({ getTransaction: async () => null, getTransactionReceipt: async () => null }),
+}))
 vi.mock('../useIntentAction', () => ({ useIntentAction: h.useIntentAction }))
 vi.mock('../intentClient', () => ({ signIntent: h.signIntent }))
 vi.mock('../../../config/contracts', () => ({ getContractAddressForChain: h.getContractAddressForChain }))
@@ -240,8 +244,8 @@ describe('useGaslessWrite — the chain is named, not inherited (spec 110 T027)'
   const OTHER = '0x' + 'c3'.repeat(20)
   const request = { chainId: 137, action: 'claimPayout', params: { claimant: ME } }
 
-  function wallet({ address = ME, account = address, network = 137n, status = 1, getNetwork } = {}) {
-    const sendTransaction = vi.fn(async () => ({ wait: async () => ({ hash: '0xmine', status }) }))
+  function wallet({ address = ME, account = address, network = 137n, status = 1, type, getNetwork } = {}) {
+    const sendTransaction = vi.fn(async () => ({ wait: async () => ({ hash: '0xmine', status, type }) }))
     const signer = {
       sendTransaction,
       getAddress: async () => address,
@@ -274,6 +278,12 @@ describe('useGaslessWrite — the chain is named, not inherited (spec 110 T027)'
     // The settle step is satisfied by the reported chain; the checks under test come after it.
     await expect(cfg.sendTransaction({}, request)).rejects.toThrow(message)
     expect(sendTransaction).not.toHaveBeenCalled()
+  })
+
+  it('a receipt that cannot say the call took effect is not a send either', async () => {
+    const { cfg, sendTransaction } = wallet({ status: 0, type: '0x6' }) // a frame transaction: some steps may stand
+    await expect(cfg.sendTransaction({}, request)).rejects.toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
   })
 
   it('a reverted receipt is not a send', async () => {

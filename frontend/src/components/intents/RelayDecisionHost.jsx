@@ -134,7 +134,7 @@ function RelayDecisionHost() {
 }
 
 function Question({ dialogRef, item, answer }) {
-  const { action, chainId, validBefore, canSend, canCancel, problem, accepted, standalone, earlier, sentAt, details } = item.request
+  const { action, chainId, validBefore, canSend, canCancel, problem, accepted, failed, standalone, earlier, sentAt, details } = item.request
   const what = REQUESTS[action] ?? 'request'
   const network = networkOf(chainId)
   const coin = coinOf(chainId)
@@ -184,7 +184,9 @@ function Question({ dialogRef, item, answer }) {
         </h2>
         <p id="relay-decision-body">
           {earlier && !standalone ? 'This is about a request you made before, not the one you just started. ' : ''}
-          {accepted
+          {failed
+            ? `The relayer says your ${what} failed on ${network}, but what you signed is still valid.`
+            : accepted
             ? `The relayer accepted your ${what} on ${network}, and it is not confirmed yet.`
             : `The relayer did not answer, so we do not know whether your ${what} was sent on ${network}.`}{' '}
           {over

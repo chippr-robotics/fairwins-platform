@@ -915,6 +915,8 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                   onRetry={flow.retry}
                   incompleteOutcome={flow.incompleteOutcome}
                   resumable={flow.resumable}
+                  retryLabel={flow.retryLabel}
+                  notice={flow.notice}
                   onContinueAnyway={flow.continueAnyway}
                 />
               </section>

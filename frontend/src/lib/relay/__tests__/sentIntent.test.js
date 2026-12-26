@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const h = vi.hoisted(() => ({ chain: {}, logs: [], reads: [], queries: [] }))
 vi.mock('../../chains/publicClient', () => ({
+  getLogScanClient: (chainId) => h.scan ?? { client: null, maxRange: 5000, chainId },
   getPublicClient: () => ({
     getBlock: async () => {
       if (h.chain.fail) throw new Error('rpc down')
@@ -40,6 +41,8 @@ import {
   rememberUnsettled,
   sameRequest,
   EXPIRY_MARGIN_S,
+  canDismiss,
+  markUsed,
 } from '../sentIntent'
 
 const ME = '0x' + 'a1'.repeat(20)
@@ -62,6 +65,7 @@ const own = { chainId: 137, action: 'declareWinner', subject: '5', signer: ME }
 
 beforeEach(() => {
   window.localStorage.clear()
+  h.scan = null
   h.chain = { used: false, number: 100_000n, timestamp: BigInt(nowS()) }
   h.logs = []
   h.reads = []
@@ -113,6 +117,15 @@ describe('readState', () => {
     await expect(readState(join)).resolves.toEqual({ state, txHash: '0xfeed' })
     expect(h.queries[0].args).toEqual({ authorizer: ME, nonce: marker('aa') })
     expect(h.queries[0].address).not.toBe(REGISTRY)
+  })
+
+  it('reads history from the chain’s log endpoint, in the width it takes', async () => {
+    const getLogs = vi.fn(async (q) => (q.event.name === 'IntentNonceUsed' ? [{ transactionHash: '0xhist' }] : []))
+    h.scan = { client: { getLogs }, maxRange: 1000 }
+    h.chain.used = true
+    await expect(readState(intent())).resolves.toEqual({ state: 'executed', txHash: '0xhist' })
+    expect(getLogs.mock.calls[0][0].toBlock - getLogs.mock.calls[0][0].fromBlock).toBe(999n)
+    expect(h.queries).toHaveLength(0)
   })
 
   it('is dead only past validBefore by the reorg margin', async () => {
@@ -234,7 +247,9 @@ describe('describeRequest', () => {
   it('says what it was: winner, amount, recipient', () => {
     expect(describeRequest(intent())).toBe('declare 0xc3c3…c3c3 the winner of wager 5')
     const pool = { pool: REGISTRY, entries: [{ winner: OTHER, amount: '2500000' }] }
-    expect(describeRequest(intent({ action: 'poolProposeOutcome', params: pool }))).toContain('2.5 to 0xc3c3…c3c3')
+    expect(describeRequest(intent({ action: 'poolProposeOutcome', params: pool }))).toBe(
+      'propose a payout to 0xc3c3…c3c3 from pool 0xaaaa…aaaa'
+    )
     expect(describeRequest(intent({ action: 'acceptWager', params: { wagerId: 9 }, authorization: { value: '3000000' } }))).toBe(
       'accept wager 9, paying 3 USDC'
     )
@@ -249,7 +264,19 @@ describe('detailsOf', () => {
       opponent: OTHER,
     })
     const pool = { entries: [{ winner: OTHER, amount: '2500000' }, { winner: ME, amount: '1000000' }] }
-    expect(detailsOf(intent({ params: pool }))).toMatchObject({ winner: `${OTHER}, ${ME}`, amount: '2.5, 1' })
+    // The pool's token is not in the request: no amount rather than one with guessed decimals.
+    expect(detailsOf(intent({ params: pool }))).toMatchObject({ winner: `${OTHER}, ${ME}`, amount: null })
+  })
+
+  it('shows an amount only in a token it knows, in that token’s decimals', async () => {
+    const { NETWORKS } = await import('../../../config/networks')
+    const create = (token) => intent({ action: 'poolCreate', params: { token, buyIn: '2500000' } })
+    expect(describeRequest(create(NETWORKS[137].stablecoin.address))).toBe('create a pool with a buy-in of 2.5 USDC')
+    expect(describeRequest(create(OTHER))).toBe('create a pool')
+    const decimals = NETWORKS[137].stablecoin.decimals
+    NETWORKS[137].stablecoin.decimals = 18
+    expect(describeRequest(create(NETWORKS[137].stablecoin.address))).toContain('0.0000000000025 USDC')
+    NETWORKS[137].stablecoin.decimals = decimals
   })
 })
 
@@ -266,5 +293,49 @@ describe('claimSend', () => {
     await expect(claimSend('other-tab')).resolves.toBeNull()
     vi.unstubAllGlobals()
     ;(await claimSend('other-tab'))()
+  })
+})
+
+describe('an expired record keeps no signature, wherever it was', () => {
+  it('drops the claim-code proof carried in the parameters', () => {
+    const open = intent({
+      action: 'acceptOpenWager',
+      params: { wagerId: '5', taker: ME, claimCodeSig: '0xbeef' },
+      validBefore: nowS() - 4000,
+    })
+    rememberUnsettled(open)
+    const [held] = listUnsettled({ chainId: 137, action: 'acceptOpenWager', subject: '5', signer: ME })
+    expect(held.params).toEqual({ wagerId: '5', taker: ME })
+    expect(JSON.stringify(held)).not.toContain('beef')
+    // Saved again by any other write: gone from storage too.
+    rememberUnsettled(intent({ uniquenessMarker: marker('bb') }))
+    expect(window.localStorage.getItem('fw_relay_unsettled_v1')).not.toContain('beef')
+    forgetUnsettled(open)
+  })
+
+  it('and the proof is not part of what is being asked', () => {
+    const open = intent({ action: 'acceptOpenWager', params: { wagerId: '5', taker: ME, claimCodeSig: '0xbeef' } })
+    expect(sameRequest(open, { params: { wagerId: '5', claimCodeSig: '0xcafe' } })).toBe(true)
+  })
+})
+
+describe('a record the chain shows used but cannot explain', () => {
+  it('is kept, and may be dismissed; so may one past its time limit', () => {
+    const live = intent()
+    rememberUnsettled(live)
+    expect(canDismiss(live)).toBe(false)
+    markUsed(live)
+    expect(canDismiss(live)).toBe(true)
+    expect(listUnsettled(own)).toHaveLength(1)
+    const late = intent({ uniquenessMarker: marker('bb'), validBefore: nowS() - EXPIRY_MARGIN_S - 1 })
+    rememberUnsettled(late)
+    expect(canDismiss(late)).toBe(true)
+  })
+})
+
+describe('a request the relayer gave up on', () => {
+  it.each(['failed', 'rejected'])('(%s) is not "accepted": it can still be sent or cancelled', async (status) => {
+    const relayer = { lookupIntent: async () => ({ state: 'accepted', intentId: 'in_1', status }) }
+    await expect(findOut(intent(), relayer)).resolves.toEqual({ kind: 'pending', failed: true })
   })
 })

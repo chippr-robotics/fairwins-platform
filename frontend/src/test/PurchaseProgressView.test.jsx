@@ -157,3 +157,16 @@ describe('PurchaseProgressView — an unconfirmed step is not "failed" (B-054)',
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
+
+describe('PurchaseProgressView — after a check (B-054)', () => {
+  it('shows what is known and the named button when the payment went through', () => {
+    render(<PurchaseProgressView {...runningProps({ status: 'paid', retryLabel: 'Continue setup', notice: 'Your payment went through.' })} />)
+    expect(screen.getByText('Your payment went through.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue setup' })).toBeInTheDocument()
+  })
+
+  it('uses the given name on a failed step', () => {
+    render(<PurchaseProgressView {...runningProps({ status: 'failed', retryLabel: 'Start the payment again' })} />)
+    expect(screen.getByRole('button', { name: 'Start the payment again' })).toBeInTheDocument()
+  })
+})

@@ -39,6 +39,7 @@ import {
   forgetUnsettled,
   listUnsettled,
   markInFlight,
+  markUsed,
   readState,
   recordedAt,
   rememberUnsettled,
@@ -75,8 +76,8 @@ export const NOT_SENT_MESSAGE =
   'Your request did not go through, and it can no longer go through. You can start it again.'
 
 export const DONE_OR_CANCELLED_MESSAGE =
-  'Your earlier request was either done or cancelled, and we cannot tell which. Nothing new was sent. ' +
-  'Check your history and your wallet activity on this network before you do this again.'
+  'Your earlier request was either done or cancelled, and we cannot tell which yet. Nothing new was sent. ' +
+  'Check your history and your wallet activity on this network, then check it again from the notice or dismiss it there.'
 
 const CANCELLED_MESSAGE = 'The request is cancelled and can no longer go through. You can start again.'
 
@@ -90,6 +91,16 @@ function unsettledError(message) {
   error.shortMessage = message
   error.userMessage = message
   return error
+}
+
+const clock = (seconds) => new Date(Number(seconds) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+/** The relayer gave up, but what was signed can still be carried out. */
+function failedButLiveMessage(intent) {
+  return (
+    `The relayer says your request failed, but what you signed stays valid until ${clock(intent.validBefore)}, ` +
+    'and it could still go through. Nothing new is signed until it is settled. Use the notice about it to send it yourself or cancel it.'
+  )
 }
 
 function unansweredMessage(intent) {
@@ -324,11 +335,15 @@ export function useIntentAction({
     [emit]
   )
 
-  /** The chain shows the nonce used and will not say how. Never reported as done. */
+  /**
+   * The chain shows the nonce used and will not say how (yet). Never reported as done, and not
+   * forgotten: the events may be readable later, or the member dismisses it from the notice.
+   */
   const finishUsed = useCallback((signed) => {
-    forgetUnsettled(signed)
+    markUsed(signed)
     unsubmittedRef.current = null
     const e = unsettledError(DONE_OR_CANCELLED_MESSAGE)
+    e.resumable = true
     setStatus(INTENT_STATUS.PENDING)
     setError(e)
     return { via: 'relay', error: e }
@@ -368,7 +383,9 @@ export function useIntentAction({
           const chain = await read()
           const stated = finishFromChain(signed, chain, intentId)
           if (stated) return stated
-          if (chain.state !== null) {
+          // Still unused and in time: the signature is good, so a next press must not sign another.
+          if (chain.state === 'unused') return finishUnsettled(signed, failedButLiveMessage(signed))
+          if (chain.state === 'dead') {
             forgetUnsettled(signed)
             const e = new Error(last.reason || `Relayed ${action} ${last.status}`)
             setStatus(INTENT_STATUS.FAILED)
@@ -393,7 +410,7 @@ export function useIntentAction({
       }
       return { via: 'relay', intentId, status: 'pending' }
     },
-    [maxPollMs, pollIntervalMs, finishDone, finishFromChain, emit, action]
+    [maxPollMs, pollIntervalMs, finishDone, finishFromChain, finishUnsettled, emit, action]
   )
 
   /**
@@ -418,7 +435,8 @@ export function useIntentAction({
           `Your earlier request (${what}) did not go through. Your new request was not sent. You can start it again.`
         )
       }
-      if (found.kind !== 'left') forgetUnsettled(earlier)
+      if (found.kind === 'used') markUsed(earlier)
+      else if (found.kind !== 'left') forgetUnsettled(earlier)
       if (found.kind === 'cancelled') {
         const error = new Error(
           `Your earlier request (${what}) is cancelled and can no longer go through. Your new request was not sent. You can start it again.`
@@ -478,9 +496,10 @@ export function useIntentAction({
   /**
    * Execute the action: probe → sign → relay → poll, self-submitting on any availability gap.
    * Arguments are forwarded verbatim to buildIntent and (on fallback) selfSubmit.
+   * With `checkOnly`, it asks about an unsettled request for these arguments and does nothing else.
    */
-  const run = useCallback(
-    async (...runArgs) => {
+  const execute = useCallback(
+    async (runArgs, checkOnly) => {
       setError(null)
       setResult(null)
       setIntent(null)
@@ -508,12 +527,16 @@ export function useIntentAction({
           wanted = null // buildIntent meets the same error and reports it
         }
         for (const earlier of unsettled) {
-          const answered =
-            wanted && sameRequest(earlier, wanted)
-              ? await resume(earlier, relayer, subject)
-              : await settleEarlier(earlier, relayer)
+          const same = Boolean(wanted && sameRequest(earlier, wanted))
+          if (checkOnly && !same) continue
+          // A check is about this very request, so done is done even where nothing names its subject.
+          const answered = same
+            ? await resume(earlier, relayer, subject || checkOnly)
+            : await settleEarlier(earlier, relayer)
           if (answered) return answered
+          if (checkOnly) return finishNotSent(earlier)
         }
+        if (checkOnly) return { via: 'relay', status: 'no-record' }
 
         // Relayer unset → gasless disabled → self-submit (the dormant-safe default).
         if (!relayer) return await runSelfSubmit('relayer-unset', runArgs)
@@ -602,6 +625,10 @@ export function useIntentAction({
     [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent]
   )
 
+  const run = useCallback((...runArgs) => execute(runArgs, false), [execute])
+  /** What a button that says it checks may do: never sign, never send by itself. */
+  const check = useCallback((...runArgs) => execute(runArgs, true), [execute])
+
   /**
    * Invalidate the signed-but-unsubmitted intent (FR-006): sends `invalidateNonce(nonce)` (or the
    * token's `cancelAuthorization` — supply it as `write`) so the intent can never execute.
@@ -635,7 +662,7 @@ export function useIntentAction({
     setError(null)
   }, [])
 
-  return { status, intent, result, error, run, invalidate, selfSubmitNow, reset }
+  return { status, intent, result, error, run, check, invalidate, selfSubmitNow, reset }
 }
 
 export default useIntentAction

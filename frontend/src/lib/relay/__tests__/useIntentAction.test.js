@@ -11,9 +11,11 @@ import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from '..
 
 const h = vi.hoisted(() => ({
   makeRelayer: vi.fn(),
+  blockTime: 1n,
 }))
 vi.mock('../../chains/publicClient', () => ({
-  getPublicClient: () => ({ getBlock: async () => ({ number: 1n, timestamp: 1n }), getLogs: async () => [] }),
+  getLogScanClient: () => ({ client: null, maxRange: 5000 }),
+  getPublicClient: () => ({ getBlock: async () => ({ number: 1n, timestamp: h.blockTime }), getLogs: async () => [] }),
 }))
 vi.mock('../../chains/readContract', () => ({ readContract: async () => false }))
 vi.mock('../intentClient', () => ({
@@ -191,6 +193,8 @@ describe('useIntentAction', () => {
   })
 
   it('marks the intent failed (keeping self-submit available) when the gateway reports failure', async () => {
+    // Failed, and past its time: the signature can no longer be carried out.
+    h.blockTime = BigInt(SAMPLE_INTENT.validBefore + 121)
     const relayer = makeRelayerHandle({
       relayIntent: vi.fn().mockResolvedValue({ intentId: 'in_2', status: 'submitted' }),
       pollStatus: vi.fn().mockResolvedValue({ intentId: 'in_2', status: 'failed', reason: 'reverted' }),

@@ -16,7 +16,8 @@
 import { encodeFunctionData, formatUnits, parseAbi } from 'viem'
 import { ENTRYPOINT_ABI, entrypointCall } from '@fairwins/intent-types/entrypoints'
 import { readContract } from '../chains/readContract'
-import { getPublicClient } from '../chains/publicClient'
+import { getLogScanClient, getPublicClient } from '../chains/publicClient'
+import { NETWORKS } from '../../config/networks'
 import { INTENT_ACTIONS, stablecoinDomain } from './intentTypes'
 
 const STORE_KEY = 'fw_relay_unsettled_v1'
@@ -27,8 +28,7 @@ const CHAIN_READ_DEADLINE_MS = 8000
 export const EXPIRY_MARGIN_S = 120
 /** Signatures are dropped this long after expiry, by the device clock (which may be wrong). */
 const STRIP_AFTER_S = 3600
-/** Event search: windows a public RPC accepts, over at most this many blocks, at one block a second. */
-const LOG_WINDOW = 5000n
+/** Event search reaches back at most this many blocks, assuming one block a second. */
 const LOG_MAX_BLOCKS = 40_000
 
 const NONCE_ABI = parseAbi([
@@ -107,15 +107,22 @@ export function cancelTransaction(intent) {
   }
 }
 
-/** Which of the two ways the nonce was used, from the events; `used` when that cannot be read. */
-async function howUsed(client, intent, latest, recordedAt) {
+/**
+ * Which of the two ways the nonce was used, from the events; `used` when that cannot be read.
+ * History comes from the chain's log endpoint (config/logScanEndpoints.js), in the width it takes:
+ * the default read endpoint of most public providers refuses or caps it.
+ */
+async function howUsed(reads, intent, latest, recordedAt) {
+  const scan = getLogScanClient(intent.chainId)
+  const client = scan.client ?? reads
+  const window = BigInt(scan.maxRange)
   const events = INTENT_ACTIONS[intent.action].authOnly ? OUTCOME_EVENTS.token : OUTCOME_EVENTS.intent
   const [who, what] = events.args
   const age = recordedAt ? Math.ceil((Date.now() - recordedAt) / 1000) + 600 : LOG_MAX_BLOCKS
   const span = BigInt(Math.min(Math.max(age, 0), LOG_MAX_BLOCKS))
   const floor = latest > span ? latest - span : 0n
-  for (let toBlock = latest; toBlock >= floor; toBlock -= LOG_WINDOW) {
-    const fromBlock = toBlock - LOG_WINDOW + 1n > floor ? toBlock - LOG_WINDOW + 1n : floor
+  for (let toBlock = latest; toBlock >= floor; toBlock -= window) {
+    const fromBlock = toBlock - window + 1n > floor ? toBlock - window + 1n : floor
     for (const [index, name] of events.names.entries()) {
       const logs = await client.getLogs({
         address: nonceContract(intent),
@@ -173,7 +180,7 @@ export async function readState(intent, { recordedAt } = {}) {
  * One pass at settling an intent with no answer.
  *
  * @returns {Promise<{kind: 'executed'|'cancelled'|'used'|'not-sent'|'accepted'|'pending',
- *   txHash?: string, intentId?: string}>} `not-sent` means it never will take effect from the relayer:
+ *   txHash?: string, intentId?: string, failed?: boolean}>} `not-sent` means it never will take effect from the relayer:
  *   the gateway says it never submitted it, or it has expired.
  */
 export async function findOut(intent, relayer) {
@@ -183,6 +190,10 @@ export async function findOut(intent, relayer) {
   }
   if (chain.state === 'dead') return { kind: 'not-sent' }
   const held = (await relayer?.lookupIntent?.(intent.chainId, intent.uniquenessMarker)) ?? null
+  // The relayer gave up on it, but the signature is still valid: it is not "accepted" any more.
+  if (held?.state === 'accepted' && (held.status === 'failed' || held.status === 'rejected')) {
+    return { kind: 'pending', failed: true }
+  }
   if (held?.state === 'accepted' && held.intentId) return { kind: 'accepted', intentId: held.intentId }
   if (held?.state === 'not_submitted') return { kind: 'not-sent' }
   return { kind: 'pending' }
@@ -205,8 +216,11 @@ function canonical(value) {
   return /^0x[0-9a-fA-F]*$/.test(text) ? text.toLowerCase() : text
 }
 
-/** Fields signIntent adds to every message; fresh each time and not part of what is being asked. */
-const ADDED_BY_SIGNING = ['nonce', 'validAfter', 'validBefore', 'paymentNonce']
+/**
+ * Fields signing adds: fresh each time, or a proof derived from what is asked (and dropped from the
+ * record once it expires). Not part of what is being asked.
+ */
+const ADDED_BY_SIGNING = ['nonce', 'validAfter', 'validBefore', 'paymentNonce', 'claimCodeSig']
 
 /**
  * Whether the earlier signed intent asks for exactly what is being asked for now: every parameter,
@@ -242,8 +256,16 @@ export function onRequestSettled(listener) {
 }
 
 const short = (address) => `${String(address).slice(0, 6)}…${String(address).slice(-4)}`
-/** Relayed payments are the chain's stablecoin, which has six decimals. */
-const amount = (units) => formatUnits(BigInt(units), 6)
+/**
+ * "3 USDC" in the token's own decimals, or null when the token is not known here. Relayed payments are
+ * in the chain's stablecoin; another token's decimals are not in the request, so no amount is shown.
+ */
+function money(intent, units, token) {
+  const stablecoin = NETWORKS[intent.chainId]?.stablecoin
+  if (!stablecoin || stablecoin.decimals == null) return null
+  if (token && String(token).toLowerCase() !== String(stablecoin.address).toLowerCase()) return null
+  return `${formatUnits(BigInt(units), stablecoin.decimals)} ${stablecoin.symbol}`
+}
 
 const DESCRIPTIONS = {
   createWager: (p) => `create a wager against ${short(p.opponent)}`,
@@ -260,12 +282,15 @@ const DESCRIPTIONS = {
   upgradeTier: () => 'upgrade your membership',
   extendMembership: () => 'extend your membership',
   redeemVoucher: (p) => `redeem voucher ${p.voucherId}`,
-  poolCreate: (p) => `create a pool with a buy-in of ${amount(p.buyIn)}`,
+  poolCreate: (p, intent) => {
+    const buyIn = money(intent, p.buyIn, p.token)
+    return buyIn ? `create a pool with a buy-in of ${buyIn}` : 'create a pool'
+  },
   poolJoin: (p) => `join pool ${short(p.pool)}`,
   poolCloseJoining: (p) => `close joining on pool ${short(p.pool)}`,
   poolCancel: (p) => `cancel pool ${short(p.pool)}`,
-  poolProposeOutcome: (p) =>
-    `propose paying ${p.entries.map((e) => `${amount(e.amount)} to ${short(e.winner)}`).join(', ')} from pool ${short(p.pool)}`,
+  // The pool's token is not in the request, so no amounts.
+  poolProposeOutcome: (p) => `propose a payout to ${p.entries.map((e) => short(e.winner)).join(', ')} from pool ${short(p.pool)}`,
   poolApprove: (p) => `approve payout proposal ${short(p.proposalId)} in pool ${short(p.pool)}`,
   poolClaim: (p) => `claim from pool ${short(p.pool)} to ${short(p.recipient)}`,
   poolRefund: (p) => `take the refund from pool ${short(p.pool)}`,
@@ -274,9 +299,10 @@ const DESCRIPTIONS = {
 /** "declare 0x12…ab the winner of wager 5, paying 3 USDC" */
 export function describeRequest(intent) {
   try {
-    const what = DESCRIPTIONS[intent.action]?.(intent.params) ?? intent.action
-    const paid = intent.authorization?.value
-    return paid ? `${what}, paying ${amount(paid)} USDC` : what
+    const what = DESCRIPTIONS[intent.action]?.(intent.params, intent) ?? intent.action
+    const value = intent.authorization?.value
+    const paid = value ? money(intent, value) : null
+    return paid ? `${what}, paying ${paid}` : what
   } catch {
     return intent.action
   }
@@ -287,9 +313,9 @@ export function detailsOf(intent) {
   try {
     const p = intent.params
     const entries = Array.isArray(p.entries) ? p.entries : null
-    const paid = intent.authorization?.value
+    const value = intent.authorization?.value
     return {
-      amount: paid ? `${amount(paid)} USDC` : entries ? entries.map((e) => amount(e.amount)).join(', ') : null,
+      amount: value ? money(intent, value) : null,
       winner: entries ? entries.map((e) => e.winner).join(', ') : (p.winner ?? null),
       opponent: p.opponent ?? null,
       recipient: p.recipient ?? null,
@@ -325,7 +351,10 @@ function isRecord(record) {
 /** An expired request can no longer be sent, so its signatures are not kept. */
 function stripExpired(record) {
   if (Number(record.intent.validBefore) + STRIP_AFTER_S > Date.now() / 1000) return record
-  const { signature: _signature, authorization, ...intent } = record.intent
+  const { signature: _signature, authorization, params, ...intent } = record.intent
+  // Signatures ride inside the parameters too (an open challenge's claim-code proof).
+  const { claimCodeSig: _claimCodeSig, ...kept } = params
+  intent.params = kept
   if (authorization) {
     const { v: _v, r: _r, s: _s, ...rest } = authorization
     intent.authorization = rest
@@ -405,6 +434,18 @@ export function rememberUnsettled(intent) {
 
 export function forgetUnsettled(intent) {
   save(others(intent))
+}
+
+/** The chain shows the nonce used but not how: kept until it can be read or the member dismisses it. */
+export function markUsed(intent) {
+  const mine = load().find((r) => r.intent.uniquenessMarker === intent.uniquenessMarker)
+  if (mine) save([...others(intent), { ...mine, used: true }])
+}
+
+/** The member may drop one that is used-but-unexplained, or past its time limit and unconfirmed. */
+export function canDismiss(intent) {
+  const record = load().find((r) => r.intent.uniquenessMarker === intent.uniquenessMarker)
+  return Boolean(record?.used) || Date.now() / 1000 > Number(intent.validBefore) + EXPIRY_MARGIN_S
 }
 
 export function recordedAt(intent) {

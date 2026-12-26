@@ -7,6 +7,7 @@ import { askRelayDecision, showRelayProgress } from './relayDecision'
 import { canSendSigned, cancelTransaction, detailsOf, findOut, intentTransaction } from './sentIntent'
 
 /** Nothing more will happen to an intent that reads as one of these. */
+// `used` ends the questions too: sending or cancelling a used nonce can do nothing.
 const FINAL = new Set(['executed', 'cancelled', 'used', 'not-sent'])
 
 /** What the wallet said, short enough to read on a phone. */
@@ -67,6 +68,7 @@ export async function settleIntent(
         canCancel: usable && !!cancel,
         problem,
         accepted: found.kind === 'accepted',
+        ...(found.failed ? { failed: true } : {}),
         ...(standalone ? { standalone } : {}),
         ...(earlier ? { earlier, sentAt, details: detailsOf(signed) } : {}),
       })

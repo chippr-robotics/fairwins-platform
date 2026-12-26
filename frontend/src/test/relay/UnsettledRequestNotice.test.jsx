@@ -9,6 +9,7 @@ vi.mock('../../hooks/useActiveAccount', () => ({ useActiveAccount: () => ({ iden
 vi.mock('../../lib/relay/intentClient', () => ({ makeRelayer: () => null }))
 vi.mock('../../lib/relay/useIntentSender', () => ({ useIntentSender: () => h.send }))
 vi.mock('../../lib/chains/publicClient', () => ({
+  getLogScanClient: () => ({ client: null, maxRange: 5000 }),
   getPublicClient: () => ({
     getBlock: async () => ({ number: 5n, timestamp: BigInt(Math.floor(Date.now() / 1000)) }),
     getLogs: async ({ event }) => (event.name === h.how ? [{ transactionHash: '0xc' }] : []),
@@ -60,7 +61,7 @@ describe('UnsettledRequestNotice', () => {
     expect(container).toBeEmptyDOMElement()
     act(() => rememberUnsettled(intent))
     expect(screen.getByTestId('unsettled-notice').textContent).toMatch(
-      /A request is not confirmed yet\. Declare 0xc3c3…c3c3 the winner of wager 5 on Polygon\./
+      /A request is not confirmed yet\.\s*Declare 0xc3c3…c3c3 the winner of wager 5 on Polygon\./
     )
     h.account = '0x' + 'b2'.repeat(20)
     expect(view().container.querySelectorAll('[data-testid="unsettled-notice"]')).toHaveLength(0)
@@ -76,15 +77,14 @@ describe('UnsettledRequestNotice', () => {
     expect(dialog.textContent).not.toMatch(/your action then carries on/)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })))
     expect(listOpen([ME])).toHaveLength(1)
-    expect(screen.getByTestId('unsettled-review')).toBeEnabled()
+    expect(screen.getByTestId('unsettled-review')).toHaveAttribute('aria-disabled', 'false')
     expect(h.send).not.toHaveBeenCalled()
   })
 
   it.each([
     ['IntentNonceUsed', /went through/],
     ['NonceInvalidated', /is cancelled/],
-    [null, /either done or cancelled/],
-  ])('settles from the chain (%s), says how, and dismisses', async (how, said) => {
+  ])('settles from the chain (%s), says how, and is acknowledged', async (how, said) => {
     rememberUnsettled(intent)
     h.chain.used = true
     h.how = how
@@ -93,7 +93,66 @@ describe('UnsettledRequestNotice', () => {
     expect((await screen.findByText(said)).textContent).toMatch(/It was: declare 0xc3c3/)
     expect(listOpen([ME])).toHaveLength(0)
     expect(screen.queryByTestId('unsettled-review')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByTestId('unsettled-notice')).toBeNull()
+  })
+
+  it('keeps one it cannot explain yet, to check again or dismiss', async () => {
+    rememberUnsettled(intent)
+    h.chain.used = true
+    h.how = null
+    view()
+    expect(screen.queryByTestId('unsettled-dismiss')).toBeNull()
+    await review()
+    expect(await screen.findByText(/cannot tell which yet/)).toBeTruthy()
+    expect(listOpen([ME])).toHaveLength(1)
+    h.how = 'IntentNonceUsed'
+    await review()
+    expect(await screen.findByText(/went through/)).toBeTruthy()
+    expect(listOpen([ME])).toHaveLength(0)
+  })
+
+  it('lets the member dismiss what is past its time limit and unconfirmed, and nothing earlier', () => {
+    rememberUnsettled(intent)
+    view()
+    expect(screen.queryByTestId('unsettled-dismiss')).toBeNull()
+    act(() => rememberUnsettled({ ...intent, validBefore: Math.floor(Date.now() / 1000) - 121 }))
+    expect(screen.getByTestId('unsettled-notice').textContent).toMatch(/time limit has passed/)
+    fireEvent.click(screen.getByTestId('unsettled-dismiss'))
+    expect(listOpen([ME])).toHaveLength(0)
+    expect(screen.queryByTestId('unsettled-notice')).toBeNull()
+  })
+
+  it('makes every unsettled request reachable', async () => {
+    const second = { ...intent, params: { ...intent.params, wagerId: '6' }, uniquenessMarker: '0x' + 'bb'.repeat(32) }
+    rememberUnsettled(intent)
+    rememberUnsettled(second)
+    view()
+    expect(screen.getByTestId('unsettled-notice').textContent).toMatch(/2 requests are not confirmed yet/)
+    const buttons = screen.getAllByTestId('unsettled-review')
+    expect(buttons).toHaveLength(2)
+    await act(async () => fireEvent.click(buttons[1]))
+    expect(screen.getByRole('alertdialog').textContent).toContain(WINNER)
+    expect(await claimSend('137:declareWinner:6')).toBeNull() // the row that was pressed
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })))
+    forgetUnsettled(second)
+  })
+
+  it('says nothing about one account’s request to another', async () => {
+    rememberUnsettled(intent)
+    h.chain.used = true
+    const ui = () => (
+      <>
+        <UnsettledRequestNotice />
+        <RelayDecisionHost />
+      </>
+    )
+    const { rerender } = render(ui())
+    await review()
+    expect(await screen.findByText(/went through/)).toBeTruthy()
+    h.account = '0x' + 'b2'.repeat(20)
+    rerender(ui())
+    expect(screen.queryByText(/went through/)).toBeNull()
     expect(screen.queryByTestId('unsettled-notice')).toBeNull()
   })
 

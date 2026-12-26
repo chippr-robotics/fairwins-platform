@@ -42,6 +42,8 @@ function PurchaseProgressView({
   onRetry,
   incompleteOutcome = false,
   resumable = false,
+  retryLabel = null,
+  notice = null,
   onContinueAnyway,
 }) {
   // A step whose outcome is unknown is "not confirmed", never "failed" (spec 126, B-054).
@@ -114,11 +116,13 @@ function PurchaseProgressView({
         })}
       </ol>
 
-      {status === 'failed' && (!incompleteOutcome || canContinueAnyway) && (
+      {notice && <p className="ppm-progress-notice" role="status">{notice}</p>}
+
+      {(status === 'failed' || status === 'paid') && (!incompleteOutcome || canContinueAnyway) && (
         <div className="ppm-progress-actions">
           {!incompleteOutcome && (
             <button type="button" className="ppm-btn-primary" onClick={onRetry}>
-              {resumable ? 'Check this request' : 'Retry'}
+              {retryLabel ?? (resumable ? 'Check this request' : 'Retry')}
             </button>
           )}
           {canContinueAnyway && (

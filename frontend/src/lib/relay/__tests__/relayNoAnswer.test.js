@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('../intentClient', () => ({ makeRelayer: h.makeRelayer }))
 vi.mock('../../chains/publicClient', () => ({
+  getLogScanClient: () => ({ client: null, maxRange: 5000 }),
   getPublicClient: () => ({
     getBlock: async () => {
       if (h.chain.fail) throw new Error('rpc down')
@@ -26,7 +27,7 @@ vi.mock('../../chains/readContract', () => ({ readContract: vi.fn(async () => h.
 
 import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE, DONE_OR_CANCELLED_MESSAGE, NOT_SENT_MESSAGE } from '../useIntentAction'
 import { setRelayDecisionHost } from '../relayDecision'
-import { listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
+import { forgetUnsettled, listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
 import { OUTCOME_UNRESOLVED } from '../../chains/receiptOutcome'
 
 const ME = '0x00000000000000000000000000000000000000bb'
@@ -507,7 +508,6 @@ describe('a different request after an unanswered one (B is never A)', () => {
 
   it.each([
     ['NonceInvalidated', /cancelled.*new request was not sent/],
-    [null, /either done or cancelled.*declare 0xa0a0/],
     ['IntentNonceUsed', /went through.*declare 0xa0a0/],
   ])('the chain says %s: told so, B not sent in this run, and sent on the next', async (how, message) => {
     const t = await declaredAThenB()
@@ -516,6 +516,19 @@ describe('a different request after an unanswered one (B is never A)', () => {
     const out = await t.run('7', B)
     expect(out.error.message).toMatch(message)
     expect(t.buildIntent).not.toHaveBeenCalled()
+    relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
+    await t.run('7', B)
+    expect(t.buildIntent).toHaveBeenCalledWith('7', B)
+  })
+
+  it('used and unexplained: told so, and B waits until it is read or dismissed', async () => {
+    const t = await declaredAThenB()
+    Object.assign(h.chain, { used: true, how: null })
+    expect((await t.run('7', B)).error.message).toMatch(/either done or cancelled.*declare 0xa0a0/)
+    expect((await t.run('7', B)).error.resumable).toBe(true)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    const [held] = listUnsettled({ chainId: 137, action: 'declareWinner', subject: '7', signer: ME })
+    forgetUnsettled(held)
     relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
     await t.run('7', B)
     expect(t.buildIntent).toHaveBeenCalledWith('7', B)
@@ -652,3 +665,150 @@ describe('definite answers keep the old behaviour', () => {
     expect(t.view.result.current.status).toBe(INTENT_STATUS.CONFIRMED)
   })
 })
+
+describe('a nonce that reads used with no readable event', () => {
+  const unsettled = () => listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })
+  const usedUnknown = () => Object.assign(h.chain, { used: true, how: null })
+
+  it.each([
+    ['as the answer to the post', false],
+    ['on a later press', true],
+  ])('%s: kept, told it cannot be told yet, and settled once the events can be read', async (_name, later) => {
+    relayer()
+    const t = setup({ wantedFor: () => ({ params: { wagerId: '7' }, targetContract: claim().targetContract }) })
+    if (later) await t.run('7')
+    usedUnknown()
+    const out = await t.run('7')
+    expect(out.error.message).toContain(DONE_OR_CANCELLED_MESSAGE)
+    expect(out.error.resumable).toBe(true)
+    expect(unsettled()).toHaveLength(1)
+    h.chain.how = 'IntentNonceUsed'
+    t.buildIntent.mockClear()
+    expect((await t.run('7')).txHash).toBe('0xchain')
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(unsettled()).toEqual([])
+  })
+
+  it('a different request about it is kept too', async () => {
+    relayer()
+    const t = setup()
+    await t.run('7')
+    usedUnknown()
+    const out = await t.run('7')
+    expect(out.error.message).toContain(DONE_OR_CANCELLED_MESSAGE)
+    expect(unsettled()).toHaveLength(1)
+  })
+})
+
+describe('the relayer says it failed while the signature is still good', () => {
+  const unsettled = () => listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })
+  const failing = () =>
+    relayer({
+      relayIntent: vi.fn(async () => ({ intentId: 'in_1', status: 'queued' })),
+      pollStatus: vi.fn(async () => ({ status: 'failed', reason: 'reverted' })),
+      lookupIntent: vi.fn(async () => ({ state: 'accepted', intentId: 'in_1', status: 'failed' })),
+    })
+
+  it('is kept, and the next press offers it for sending or cancelling instead of signing a second', async () => {
+    failing()
+    const t = setup()
+    const first = await t.run('7')
+    expect(first.error.message).toMatch(/relayer says your request failed.*still go through/)
+    expect(first.error.resumable).toBe(true)
+    expect(unsettled()).toHaveLength(1)
+    t.buildIntent.mockClear()
+    const asked = member()
+    await t.run('7')
+    expect(asked[0]).toMatchObject({ failed: true, canSend: true, canCancel: true })
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it('is dropped once it can no longer execute', async () => {
+    failing()
+    h.chain.timestamp = LATER
+    const t = setup()
+    const out = await t.run('7')
+    expect(out.error.message).toBe('reverted')
+    expect(unsettled()).toEqual([])
+  })
+
+  it('and is no verdict when the chain cannot be read', async () => {
+    failing()
+    h.chain.fail = true
+    const t = setup()
+    const out = await t.run('7')
+    expect(out.status).toBe('pending')
+    expect(out.error).toBeUndefined()
+    expect(unsettled()).toHaveLength(1)
+  })
+})
+
+/** What a button named "Check this request" does: it may only check. */
+describe('check()', () => {
+  const same = () => ({ params: { wagerId: '7' }, targetContract: claim().targetContract })
+  const check = async (t) => {
+    let out
+    await act(async () => {
+      out = await t.view.result.current.check('7')
+    })
+    return out
+  }
+  const open = async (over = {}) => {
+    relayer()
+    const t = setup({ wantedFor: same, ...over })
+    await t.run('7')
+    t.buildIntent.mockClear()
+    return t
+  }
+  const nothingSent = (t) => {
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+  }
+
+  it('with the record gone, says so and signs nothing', async () => {
+    relayer()
+    const t = setup({ wantedFor: same })
+    expect(await check(t)).toEqual({ via: 'relay', status: 'no-record' })
+    nothingSent(t)
+  })
+
+  it('leaves a different request alone and signs nothing', async () => {
+    const t = await open({ wantedFor: () => ({ params: { wagerId: '7', other: 1 } }) })
+    expect((await check(t)).status).toBe('no-record')
+    nothingSent(t)
+  })
+
+  it('never goes on to sign or send when the request turns out never taken', async () => {
+    const t = await open()
+    relayer({ lookupIntent: vi.fn(async () => ({ state: 'not_submitted' })) })
+    expect((await check(t)).error.message).toBe(NOT_SENT_MESSAGE)
+    nothingSent(t)
+  })
+
+  it('reports done as done, also where nothing names what it was about', async () => {
+    const t = await open({ subjectFor: () => subjectOf({ wagerId: '7' }) })
+    h.chain.used = true
+    expect((await check(t)).txHash).toBe('0xchain')
+    nothingSent(t)
+  })
+
+  it('reports a done membership-style request (no subject) as done', async () => {
+    const extend = { action: 'extendMembership', params: { role: '0x01', member: ME } }
+    relayer()
+    const t = setup({
+      action: 'extendMembership',
+      buildIntent: vi.fn(async () => claim(extend)),
+      subjectFor: () => '',
+      wantedFor: () => ({ params: { role: '0x01' }, targetContract: claim().targetContract }),
+    })
+    await t.run()
+    h.chain.used = true
+    let out
+    await act(async () => {
+      out = await t.view.result.current.check()
+    })
+    expect(out).toMatchObject({ txHash: '0xchain' })
+    expect(out.error).toBeUndefined()
+  })
+})
+
