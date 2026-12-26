@@ -26,12 +26,12 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 
 | Metric | Count |
 |---|---|
-| Spec directories | 129 |
-| With a member-facing flow | 103 |
-| Member-facing flows | 258 |
+| Spec directories | 130 |
+| With a member-facing flow | 104 |
+| Member-facing flows | 262 |
 | 🟢 covered | 207 |
 | 🟡 partial | 5 |
-| 🔴 absent | 37 |
+| 🔴 absent | 41 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-100 flows — 🟢 75 · 🟡 5 · 🔴 12 · ⚪ 8 · covered-but-not-proven 0
+101 flows — 🟢 75 · 🟡 5 · 🔴 13 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -387,9 +387,15 @@ establish the outcome. They are listed in full at the end of this document.
 | `hashperp.request-open` | A member requests a position through their own trading account; the fee reaches the treasury and the position is listed as waiting out its notice | 🔴 absent | none | — (proposed: on-chain) | #1781 |  |
 | `hashperp.manage-close-withdraw` | A member adds margin, requests a close and withdraws their account balance to their wallet, with new positions paused | 🔴 absent | none | — (proposed: on-chain) | #1781 |  |
 
+### `127-one-money-screen` — One money screen
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `money.bridge-in-trade` | Bridge is a Trade tab, its in-progress list always shows, and it remains when a tenant has no swap | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+
 ## Disclosure — a member consents to a cost
 
-26 flows — 🟢 21 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
+27 flows — 🟢 21 · 🟡 0 · 🔴 5 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -507,9 +513,15 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-04) |  |
 
+### `127-one-money-screen` — One money screen
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `money.send-any-account` | A member picks the account to send from on Payments, and the balances, assets and button wording follow it | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+
 ## Access — gating, identity and permission
 
-67 flows — 🟢 50 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
+69 flows — 🟢 50 · 🟡 0 · 🔴 19 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -752,6 +764,13 @@ establish the outcome. They are listed in full at the end of this document.
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
 | `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-05) |  |
+
+### `127-one-money-screen` — One money screen
+
+| Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
+|---|---|---|---|---|---|---|
+| `money.transfer-redirects` | Old Transfer, Bridge, Wrap and Wagers links open the new locations and keep their query and router state | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+| `money.wager-entry` | Every wager type, join, accept and My Wagers is reachable from Payments ▸ Wager | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
 
 ## Information — read-only surfaces
 

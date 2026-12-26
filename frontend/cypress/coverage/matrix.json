@@ -4092,6 +4092,57 @@
           "issue": "#1786"
         }
       ]
+    },
+    {
+      "id": "127-one-money-screen",
+      "title": "One money screen",
+      "memberFacing": true,
+      "flows": [
+        {
+          "id": "money.send-any-account",
+          "name": "A member picks the account to send from on Payments, and the balances, assets and button wording follow it",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "disclosure",
+          "tests": [],
+          "issue": "#1806"
+        },
+        {
+          "id": "money.transfer-redirects",
+          "name": "Old Transfer, Bridge, Wrap and Wagers links open the new locations and keep their query and router state",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1806"
+        },
+        {
+          "id": "money.wager-entry",
+          "name": "Every wager type, join, accept and My Wagers is reachable from Payments ▸ Wager",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "access",
+          "tests": [],
+          "issue": "#1806"
+        },
+        {
+          "id": "money.bridge-in-trade",
+          "name": "Bridge is a Trade tab, its in-progress list always shows, and it remains when a tenant has no swap",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "no-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1806"
+        }
+      ]
     }
   ]
 }
