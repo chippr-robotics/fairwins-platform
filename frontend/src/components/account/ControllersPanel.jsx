@@ -20,6 +20,7 @@ import { useState, useCallback } from 'react'
 import PropTypes from 'prop-types'
 import { usePasskeyAccount } from '../../hooks/usePasskeyAccount'
 import { useWallet } from '../../hooks/useWalletManagement'
+import { readSession } from '../../connectors/passkey'
 import { createCredential, rememberCredential } from '../../lib/passkey/credentials'
 import {
   encodeAddPasskeyOwner,
@@ -27,7 +28,7 @@ import {
   encodeRemoveOwner,
   LastControllerError,
 } from '../../lib/passkey/smartAccount'
-import { unwrapMasterSeed, wrapForController, revokeController } from '../../lib/passkey/prfKeys'
+import { blobStore, unwrapMasterSeed, wrapForController, revokeController } from '../../lib/passkey/prfKeys'
 import { screenController } from '../../utils/sanctionsScreen'
 import AddressInput from '../ui/AddressInput'
 import AddressBookButton from '../ui/AddressBookButton'
@@ -40,6 +41,31 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 
 // User-facing guide for how losing/replacing passkeys and recovery via a linked wallet work.
 const RECOVERY_DOCS_URL = 'https://docs.FairWins.app/user-guide/account-recovery/'
+
+/**
+ * Is this passkey the last one that can USE a copy of the encryption key? A copy held by a passkey
+ * that is not a controller (an addition that never landed) opens nothing, so it does not count.
+ */
+function holdsOnlyKeyCopy(account, credentialId, controllers, deps) {
+  if (!account || !credentialId) return false
+  try {
+    const holders = (deps.store ?? blobStore()).listCredentials(account)
+    const usable = (id) => id !== credentialId && controllers.some((c) => c.credentialId === id)
+    return holders.includes(credentialId) && !holders.some(usable)
+  } catch {
+    return false
+  }
+}
+
+/** `sendCalls` resolves on failure too. A result with no `state` is not a UserOp: leave it alone. */
+function requireIncluded(res) {
+  if (!res?.state || res.state === 'included') return
+  throw new Error(
+    res.state === 'failed'
+      ? res.reason || 'The change failed on chain. Nothing was changed.'
+      : 'The change was sent but has not confirmed yet. Check the list again shortly before retrying.'
+  )
+}
 
 function ControllersPanel({ deps = {}, defaultOpen = false }) {
   const { address, sendCalls, provider, chainId } = useWallet()
@@ -91,22 +117,28 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
     () =>
       run(async () => {
         const cred = await (deps.createCredential ?? createCredential)({ label: 'New device', deps })
-        await sendCalls([
-          { target: address, data: encodeAddPasskeyOwner(cred.publicKey) },
-        ])
-        rememberCredential({ ...cred, address }, deps.storage)
+        const res = await sendCalls([{ target: address, data: encodeAddPasskeyOwner(cred.publicKey) }])
+        // Remember it even when unconfirmed: the change may still land, and this browser is the
+        // only place that knows the new passkey's public key.
+        if (res?.state !== 'failed') rememberCredential({ ...cred, address }, deps.storage)
         // Grant the new credential the SAME encryption seed where possible
-        // (FR-012). Failure here never blocks the controller addition.
-        try {
-          const session = account.controllers.find((c) => c.isThisDevice && c.credentialId)
-          if (session?.credentialId) {
-            const seed = await unwrapMasterSeed({ account: address, credentialId: session.credentialId, deps })
-            await wrapForController({ account: address, seed, credentialId: cred.credentialId, deps })
-          }
+        // (FR-012). Failure here never blocks the controller addition. Done before the
+        // confirmation check: an addition that lands late must still find its copy here.
+        let granted = false
+        if (res?.state !== 'failed') try {
+          // The passkey this session signed in with, not merely the first one this browser knows.
+          const credentialId = readSession(deps.storage)?.credentialId
+          const seed = await unwrapMasterSeed({ account: address, credentialId, deps })
+          await wrapForController({ account: address, seed, credentialId: cred.credentialId, deps })
+          granted = true
         } catch {
+          /* reported below, once we know the passkey was added */
+        }
+        requireIncluded(res)
+        if (!granted) {
           setNotice({
             kind: 'info',
-            text: 'Passkey added. Encrypted features for the new device can be enabled later from a device that has them.',
+            text: 'Passkey added. It does not hold your encryption key, so it cannot open your Bitcoin wallet, backup or private terms. Keep the device that can.',
           })
         }
       }),
@@ -148,12 +180,19 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
           ownerBytes: controller.ownerBytes,
           ownerCount: BigInt(account.controllerCount),
         })
-        await sendCalls([{ target: address, data }])
-        if (controller.credentialId) {
-          revokeController({ account: address, credentialId: controller.credentialId, deps })
+        const keepCopy = holdsOnlyKeyCopy(address, controller.credentialId, account.controllers, deps)
+        // Only a removal that is ON CHAIN may drop a wrapped key; `sendCalls` also resolves for
+        // one that reverted or has not landed.
+        requireIncluded(await sendCalls([{ target: address, data }]))
+        if (controller.credentialId && !keepCopy) {
+          try {
+            revokeController({ account: address, credentialId: controller.credentialId, deps })
+          } catch {
+            /* The removal IS on chain. An unreadable key store must not be reported as "nothing changed". */
+          }
         }
       }),
-    [run, account.controllerCount, sendCalls, address, deps]
+    [run, account.controllerCount, account.controllers, sendCalls, address, deps]
   )
 
   // Confirm handlers for the informed-consent sheets: run the action, and close
@@ -411,6 +450,12 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
             ? 'This is the key on the device you are using now — after removing it you will need another passkey or linked wallet to sign in.'
             : 'This cannot be undone from here; you would have to add the key back as a new controller.'}
         </p>
+        {holdsOnlyKeyCopy(address, pendingRemoval?.credentialId, account.controllers, deps) && (
+          <p className="action-sheet__warn">
+            This passkey holds the only copy of your encryption key we can find in this browser. Without it you may
+            lose access to your Bitcoin wallet, backup and private terms for good. Move your bitcoin out first.
+          </p>
+        )}
         {busy && <p className="action-sheet__progress">Removing… confirm any prompts.</p>}
         {notice && (
           <p role="alert" className={`action-sheet__notice action-sheet__notice--${notice.kind}`}>

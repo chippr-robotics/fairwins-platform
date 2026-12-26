@@ -42,12 +42,49 @@ describe('master seed lifecycle', () => {
     expect(Array.from(recovered)).toEqual(Array.from(seed))
   })
 
-  it('init is idempotent-guarded: refuses when the account already has key material', async () => {
+  it('init refuses when this passkey already has key material', async () => {
     const d = deps()
     await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
-    await expect(initMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', deps: d })).rejects.toThrow(
-      /already initialized/
+    await expect(initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).rejects.toThrow(
+      /already has key material/
     )
+  })
+
+  it('two tabs starting together end with ONE seed', async () => {
+    const d = deps()
+    const [a, b] = await Promise.all([
+      initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d }),
+      initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d }),
+    ])
+    expect(Array.from(a)).toEqual(Array.from(b))
+    expect(Array.from(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d }))).toEqual(Array.from(a))
+  })
+
+  it.each(['{"0xaaaa', '[]', 'null'])('an unreadable store (%s) is refused and left exactly as it was', async (raw) => {
+    localStorage.setItem('fairwins.passkey.wrappedSeeds.v1', raw)
+    const d = deps()
+    await expect(initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).rejects.toMatchObject({
+      code: 'store-unreadable',
+    })
+    expect(localStorage.getItem('fairwins.passkey.wrappedSeeds.v1')).toBe(raw)
+    expect(capability({ account: ACCOUNT, credentialId: 'cred-1', prfCapable: true, deps: d }).state).toBe('unavailable')
+  })
+
+  it('wrapForController never replaces a different seed', async () => {
+    const d = deps()
+    const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+    await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-1', deps: d }) // same seed: no-op
+    await expect(
+      wrapForController({ account: ACCOUNT, seed: new Uint8Array(32).fill(1), credentialId: 'cred-1', deps: d })
+    ).rejects.toMatchObject({ code: 'different-seed' })
+    expect(Array.from(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d }))).toEqual(Array.from(seed))
+  })
+
+  it('revokeController keeps the last wrapped copy', async () => {
+    const d = deps()
+    await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+    expect(revokeController({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).toBe(false)
+    expect(d.store.listCredentials(ACCOUNT)).toEqual(['cred-1'])
   })
 
   it('wrapForController grants a SECOND credential the SAME seed (FR-012)', async () => {
