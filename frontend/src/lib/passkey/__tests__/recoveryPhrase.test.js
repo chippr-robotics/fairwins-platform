@@ -57,7 +57,7 @@ describe('encryption key phrase', () => {
     expect(phraseToSeed({ account, phrase: typed })).toEqual(seed)
   })
 
-  it('is refused by a BIP-39 wallet and by our own private-key and word-list import', () => {
+  it('a BIP-39 wallet refuses it, and so does our own recovery of old accounts', () => {
     expect(validateMnemonic(phrase, wordlist)).toBe(false)
     expect(classifySecret(phrase).kind).toBe('invalid')
   })
