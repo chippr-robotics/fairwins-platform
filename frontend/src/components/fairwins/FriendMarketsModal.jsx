@@ -43,6 +43,8 @@ import AmountKeypad from '../ui/AmountKeypad'
 import { getTransactionUrl } from '../../config/blockExplorer'
 import TransactionProgress from './TransactionProgress'
 import './FriendMarketsModal.css'
+import { NATIVE_CAPABILITIES, passkeyKeyGap } from '../../lib/native/runtime'
+import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 // Stake token options derived from the active chain's tokens. The token
@@ -149,7 +151,9 @@ function FriendMarketsModal({
   resolutionCategory = 'all',
   initialPolymarketMarket = null
 }) {
-  const { isConnected, account } = useWallet()
+  const { isConnected, account, loginMethod } = useWallet()
+  // Every wager made here is encrypted, so in an app that cannot ask the passkey it could only fail at the end.
+  const passkeyGap = passkeyKeyGap(loginMethod)
   const { signer, isCorrectNetwork, switchNetwork, chainId } = useWeb3()
 
   // Declared up here (ahead of the resolution-option memos) because those memos
@@ -1138,7 +1142,16 @@ function FriendMarketsModal({
         <div className="fm-content">
           <div className="fm-panel">
               {/* Form Step */}
-              {creationStep === 'form' && (
+              {creationStep === 'form' && passkeyGap && (
+                <div className="fm-form fm-passkey-gap">
+                  <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />
+                  <p className="fm-hint">
+                    An open challenge does not need this. Its terms are locked with a four-word code, not with your
+                    passkey.
+                  </p>
+                </div>
+              )}
+              {creationStep === 'form' && !passkeyGap && (
                 <form className="fm-form" onSubmit={handleSubmit}>
                   <div className="fm-form-grid">
                     {/* Settlement source + market selection — surfaced at the very

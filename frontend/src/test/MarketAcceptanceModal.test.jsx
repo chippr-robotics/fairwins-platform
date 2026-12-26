@@ -56,6 +56,7 @@ vi.mock('../hooks/useWeb3', () => ({
 
 import { useWallet, useWeb3 } from '../hooks'
 import { useEncryption } from '../hooks/useEncryption'
+import { inIosApp } from './native/support/iosApp'
 import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 // Test data
@@ -240,6 +241,14 @@ describe('MarketAcceptanceModal', () => {
 
       expect(screen.getByText('Decrypt Wager Details')).toBeInTheDocument()
     })
+
+    it.each([['passkey', false], ['injected', true]])('in the iOS app, a %s session is offered to decrypt: %s', (loginMethod, offered) =>
+      inIosApp(() => {
+        useWeb3.mockReturnValue({ signer: {}, isCorrectNetwork: true, switchNetwork: vi.fn(), loginMethod })
+        render(<MarketAcceptanceModal {...defaultProps} marketData={createMockMarketData({ isEncrypted: true })} />)
+        expect(screen.queryByRole('button', { name: 'Decrypt Wager Details' }) !== null).toBe(offered)
+        expect(screen.queryByText(/a passkey cannot unlock Bitcoin, private wagers/) === null).toBe(offered)
+      }))
 
     it('should display stake with non-stablecoin symbol', () => {
       const marketData = createMockMarketData({

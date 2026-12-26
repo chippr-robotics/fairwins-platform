@@ -47,7 +47,7 @@ import { getPortfolioRegistry } from '../../config/assetTaxonomy'
 import { TRANSFER_ABI } from '../transfer/eip3009Transfer'
 import { loadLegacyRecoveredKeys, saveLegacyRecoveredKeys } from './legacyRecoveredKeysStore'
 import { getAssertion } from '../passkey/credentials'
-import { prfSalt, EncryptionUnavailable } from '../passkey/prfKeys'
+import { prfSalt, EncryptionUnavailable, requirePrfHere } from '../passkey/prfKeys'
 import { incompleteOutcomeMessage } from '../chains/receiptOutcome'
 
 // PBKDF2 work factor. OWASP's 2023 floor for PBKDF2-HMAC-SHA256 is 600k; we sit
@@ -229,6 +229,7 @@ async function kekFromPrfOutput(prfOutput, subtle) {
 }
 
 async function runPrfAssertion(credentialId, deps) {
+  requirePrfHere()
   const assertion = await (deps.getAssertion ?? getAssertion)({
     challenge: randomBytes(32),
     credentialId,

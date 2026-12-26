@@ -21,7 +21,7 @@
  * fully valid and only gates encrypted features off.
  */
 
-import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, unwrapSavedSeeds, EncryptionUnavailable } from './prfKeys'
+import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, unwrapSavedSeeds, EncryptionUnavailable, requirePrfHere } from './prfKeys'
 import { phraseToSeed, seedToPhrase } from './recoveryPhrase'
 import { announceSavedKeysChange, announceSeedChange } from './seedChange'
 import { checkSeed } from './seedChecks'
@@ -67,6 +67,7 @@ async function firstSeed({ account, credentialId, deps }) {
 
 function requireCredential(account, credentialId) {
   if (!account) throw new Error('resolveMasterSeed: account is required')
+  requirePrfHere()
   if (!credentialId) {
     throw new EncryptionUnavailable('no passkey credential is bound to this session — sign in again')
   }

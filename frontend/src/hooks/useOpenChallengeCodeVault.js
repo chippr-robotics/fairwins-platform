@@ -13,6 +13,7 @@ import {
 import { resolveSavedSeeds } from '../lib/passkey/encryption'
 import { onSavedKeysChange, withSteadySeed } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
+import { passkeyKeyGap } from '../lib/native/runtime'
 
 /**
  * Recover-an-open-challenge-code vault (feature 024 follow-up).
@@ -93,6 +94,8 @@ export function useOpenChallengeCodeVault() {
 
   return {
     canUse: Boolean(account),
+    /** The vault's key would come from a passkey, and this app build cannot ask one (spec 102). */
+    passkeyGap: passkeyKeyGap(loginMethod),
     hasBackup: account ? hasVault(account) : false,
     busy,
     /** After `recoverCodes`: some codes here are locked with a key this browser cannot open. */

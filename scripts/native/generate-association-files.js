@@ -16,9 +16,10 @@
  * App ids come from the tenant manifest. The OPERATOR-HELD halves — the Apple
  * Team ID and the Android signing-cert SHA-256 fingerprints — are passed as
  * flags (they are identity of real store credentials and never live in the
- * repo); without them the output carries loud REPLACE-ME placeholders that
- * both platforms will reject, so a template can never accidentally serve as
- * a live grant. Deployment is the operator ceremony in
+ * repo). List the Play APP SIGNING certificate, not only the upload key: Play
+ * re-signs what members install. Without the flags the output carries loud
+ * REPLACE-ME placeholders that both platforms will reject, so a template can
+ * never accidentally serve as a live grant. Deployment is the operator ceremony in
  * docs/runbooks/native-release-operations.md.
  *
  * Usage:
@@ -57,7 +58,7 @@ function parseArgs(argv) {
 
 function buildAssociationFiles({ native, teamId, certs }) {
   const appleAppId = `${teamId || "REPLACE-ME-TEAM-ID"}.${native.ios.appId}`;
-  const fingerprints = certs.length > 0 ? certs : ["REPLACE-ME-UPLOAD-KEY-SHA256"];
+  const fingerprints = certs.length > 0 ? certs : ["REPLACE-ME-APP-SIGNING-CERT-SHA256"];
   return {
     "apple-app-site-association": {
       applinks: {

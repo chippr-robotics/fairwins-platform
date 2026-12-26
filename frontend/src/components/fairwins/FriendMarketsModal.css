@@ -1014,6 +1014,11 @@
     padding: 1rem;
   }
 
+  /* Clear of the bottom icon bar, which sits above this sheet. */
+  .fm-passkey-gap {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
   .fm-form-grid {
     grid-template-columns: 1fr;
   }
