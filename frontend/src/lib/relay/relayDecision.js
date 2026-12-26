@@ -34,7 +34,7 @@ export function showRelayProgress(progress) {
 
 /**
  * @param {{action: string, chainId: number, validBefore: number, canSend: boolean, canCancel: boolean, problem: string|null}} request
- *   Optional: `accepted` (the relayer has it, unconfirmed), `standalone` (nothing carries on after).
+ *   Optional: `accepted` (the relayer has it, unconfirmed), `standalone` (asked from the standing notice).
  *   For a question about a request from before this press: `earlier: true`, `sentAt` (ms)
  *   and `details: {amount, winner, opponent, recipient}` as strings ready to show.
  * @returns {Promise<'check'|'send'|'cancel'|'stop'>}

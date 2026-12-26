@@ -9,6 +9,7 @@ import PoolParticipants from '../components/pools/PoolParticipants'
 import PoolResolutionActions from '../components/pools/PoolResolutionActions'
 import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 import './pools.css'
+import { useOnRequestSettled } from '../hooks/useOnRequestSettled'
 
 // Creator's device-local rank arrangement (until a cross-member sync channel ships, so other members
 // keep the alphabetical view). Keyed by member wallet address.
@@ -89,6 +90,8 @@ export default function PoolPage() {
       active = false
     }
   }, [address, getPoolSummary])
+
+  useOnRequestSettled(reload)
 
   const loaded = summary && summary.address === address
 
@@ -176,7 +179,7 @@ export default function PoolPage() {
       await reload()
     } catch (e) {
       // Unconfirmed and cancelled are not errors; they are not coloured as one.
-      setUnsettled(Boolean(isIncompleteOutcome(e) || e?.cancelled))
+      setUnsettled(Boolean(isIncompleteOutcome(e) || e?.cancelled || e?.notSent))
       setNotice(e?.shortMessage || e?.message || String(e))
     }
   }

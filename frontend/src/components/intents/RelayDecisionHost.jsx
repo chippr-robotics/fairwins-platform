@@ -207,13 +207,7 @@ function Question({ dialogRef, item, answer }) {
           </p>
         ) : null}
         <ul className="relay-decision__options">
-          {option(
-            'check',
-            'Check again',
-            earlier || standalone
-              ? `Asks the relayer and ${network}, at no cost. Nothing is sent.`
-              : `Asks the relayer and ${network}, at no cost. If your request was never sent, your action then carries on, and your wallet asks you before anything is signed or sent.`
-          )}
+          {option('check', 'Check again', `Asks the relayer and ${network}, at no cost. Nothing is sent.`)}
           {canSend && !over
             ? option('send', 'Send it from my wallet', `Sends the same signed request, so it takes effect only once, with any payment you signed for. ${fee}`)
             : null}

@@ -14,6 +14,7 @@ import { makeRelayer } from '../../lib/relay/intentClient'
 import { settleIntent } from '../../lib/relay/settleIntent'
 import { useIntentSender } from '../../lib/relay/useIntentSender'
 import {
+  announceSettled,
   describeRequest,
   forgetUnsettled,
   listOpen,
@@ -68,6 +69,7 @@ function UnsettledRequestNotice() {
       })
       if (found.kind !== 'left') {
         forgetUnsettled(intent)
+        announceSettled(intent, found.kind)
         setOutcome(`${OUTCOMES[found.kind]} It was: ${describeRequest(intent)}.`)
       }
     } finally {

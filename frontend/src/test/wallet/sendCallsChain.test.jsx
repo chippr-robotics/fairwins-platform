@@ -18,7 +18,7 @@
  * never called.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
+import { render, waitFor, act } from '@testing-library/react'
 
 const POLYGON = 137
 const BASE = 8453
@@ -46,6 +46,8 @@ vi.mock('../../components/wallet/ConnectModal', () => ({ default: () => null }))
 
 import { WalletProvider } from '../../contexts/WalletContext.jsx'
 import { useWallet } from '../../hooks/useWalletManagement'
+import { announceSettled } from '../../lib/relay/sentIntent'
+import { hasRoleOnChain } from '../../utils/blockchainService'
 
 /** Hand the live context out to the test without rendering any product surface. */
 function Probe({ onReady }) {
@@ -110,5 +112,16 @@ describe('sendCalls — a classic wallet cannot be pinned to another chain, so i
     const out = await wallet.sendCalls(CALLS)
     expect(send).toHaveBeenCalledTimes(1)
     expect(out).toMatchObject({ route: 'direct', txHash: '0xsent' })
+  })
+})
+
+describe('roles are re-read when the notice settles a request (B-054)', () => {
+  it('asks the chain again', async () => {
+    await connectedWallet()
+    await waitFor(() => expect(hasRoleOnChain).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    hasRoleOnChain.mockClear()
+    await act(async () => announceSettled({ action: 'purchaseTier', chainId: POLYGON }, 'executed'))
+    await waitFor(() => expect(hasRoleOnChain).toHaveBeenCalled())
   })
 })

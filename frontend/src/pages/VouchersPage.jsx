@@ -14,6 +14,7 @@ import QRScanner from '../components/ui/QRScanner'
 import MembershipAttestation from '../components/compliance/MembershipAttestation'
 import { extractAddressFromScan } from '../lib/addressBook/scanAddress'
 import './vouchers.css'
+import { useOnRequestSettled } from '../hooks/useOnRequestSettled'
 
 const TIER_ORDER = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
 const MAX_QUANTITY = 50
@@ -88,6 +89,8 @@ export default function VouchersPage() {
       setLoadingVouchers(false)
     }
   }, [voucherAvailable, account, listMyVouchers])
+
+  useOnRequestSettled(refreshVouchers)
 
   // Load the wallet's vouchers on mount and whenever the wallet/network changes.
   useEffect(() => {

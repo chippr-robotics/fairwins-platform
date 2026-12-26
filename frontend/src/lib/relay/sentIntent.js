@@ -223,6 +223,24 @@ export function sameRequest(intent, { params = {}, value, targetContract } = {})
   )
 }
 
+/**
+ * A request was settled away from the page that shows its subject, so that page re-reads. Sent by the
+ * standing notice; a press settles inside its own page's handlers, which re-read already.
+ */
+const REQUEST_SETTLED = 'fw:request-settled'
+
+export function announceSettled(intent, kind) {
+  window.dispatchEvent(
+    new CustomEvent(REQUEST_SETTLED, { detail: { action: intent.action, chainId: Number(intent.chainId), kind } })
+  )
+}
+
+export function onRequestSettled(listener) {
+  const handle = (event) => listener(event.detail)
+  window.addEventListener(REQUEST_SETTLED, handle)
+  return () => window.removeEventListener(REQUEST_SETTLED, handle)
+}
+
 const short = (address) => `${String(address).slice(0, 6)}…${String(address).slice(-4)}`
 /** Relayed payments are the chain's stablecoin, which has six decimals. */
 const amount = (units) => formatUnits(BigInt(units), 6)

@@ -503,7 +503,7 @@ function MarketAcceptanceModal({
       setIncomplete(Boolean(partial))
       setResumable(Boolean(err?.resumable))
       setCancelled(Boolean(err?.cancelled))
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         setError(err.message)
         setStep('error')
         return
@@ -671,7 +671,7 @@ function MarketAcceptanceModal({
       setIncomplete(Boolean(partial))
       setResumable(Boolean(err?.resumable))
       setCancelled(Boolean(err?.cancelled))
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         setError(err.message)
         setStep('error')
         return

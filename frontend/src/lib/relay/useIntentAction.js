@@ -70,6 +70,10 @@ export const EARLIER_REQUEST_DONE_MESSAGE =
   'Your earlier request went through. Nothing new was sent. Check it before you do this again.'
 
 /** For a nonce the chain shows as used: that alone does not say whether it was done or cancelled. */
+/** A check found it definitely not taken. Nothing is sent for the member: they start it again. */
+export const NOT_SENT_MESSAGE =
+  'Your request did not go through, and it can no longer go through. You can start it again.'
+
 export const DONE_OR_CANCELLED_MESSAGE =
   'Your earlier request was either done or cancelled, and we cannot tell which. Nothing new was sent. ' +
   'Check your history and your wallet activity on this network before you do this again.'
@@ -282,6 +286,21 @@ export function useIntentAction({
     [emit]
   )
 
+  /** Definitely not taken, found by a check the member asked for: cleared, and said. */
+  const finishNotSent = useCallback(
+    (signed, message = NOT_SENT_MESSAGE) => {
+      forgetUnsettled(signed)
+      unsubmittedRef.current = null
+      const e = new Error(message)
+      e.notSent = true
+      setStatus(INTENT_STATUS.FAILED)
+      setError(e)
+      emit('failed', { uniquenessMarker: signed.uniquenessMarker, message })
+      return { via: 'relay', error: e }
+    },
+    [emit]
+  )
+
   const finishUnsettled = useCallback((signed, message) => {
     const e = unsettledError(message)
     // Kept on this device: doing the same action again asks about it before anything is signed, so a
@@ -388,11 +407,17 @@ export function useIntentAction({
       unsubmittedRef.current = earlier
       setIntent(earlier)
       const found = await settle(earlier, relayer, { earlier: true, sentAt: recordedAt(earlier) })
-      if (found.kind === 'not-sent' && !found.asked) {
-        forgetUnsettled(earlier)
-        return null
-      }
       const what = describeRequest(earlier)
+      if (found.kind === 'not-sent') {
+        if (!found.asked) {
+          forgetUnsettled(earlier)
+          return null
+        }
+        return finishNotSent(
+          earlier,
+          `Your earlier request (${what}) did not go through. Your new request was not sent. You can start it again.`
+        )
+      }
       if (found.kind !== 'left') forgetUnsettled(earlier)
       if (found.kind === 'cancelled') {
         const error = new Error(
@@ -407,7 +432,6 @@ export function useIntentAction({
       const message = {
         executed: `${EARLIER_REQUEST_DONE_MESSAGE} It was: ${what}.`,
         used: `${DONE_OR_CANCELLED_MESSAGE} It was: ${what}.`,
-        'not-sent': `Your earlier request (${what}) did not go through. Your new request was not sent. You can start it again.`,
         left: `An earlier request is not confirmed yet (${what}). Nothing new was sent. The earlier one may still go through. Settle it before you start a new one.`,
       }[found.kind]
       const error = unsettledError(message)
@@ -417,7 +441,7 @@ export function useIntentAction({
       if (found.kind === 'executed') emit('confirmed', { txHash: found.txHash, uniquenessMarker: earlier.uniquenessMarker })
       return { via: 'relay', error }
     },
-    [settle, emit]
+    [settle, emit, finishNotSent]
   )
 
   /**
@@ -430,6 +454,8 @@ export function useIntentAction({
       setIntent(earlier)
       const found = await settle(earlier, relayer, { followAccepted: true })
       if (found.kind === 'not-sent') {
+        // Asked means the member chose to check: that never goes on to sign or send.
+        if (found.asked) return finishNotSent(earlier)
         forgetUnsettled(earlier)
         return null
       }
@@ -446,7 +472,7 @@ export function useIntentAction({
       setError(error)
       return { via: 'relay', error }
     },
-    [settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled]
+    [settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent]
   )
 
   /**
@@ -541,6 +567,9 @@ export function useIntentAction({
           // Anything else says nothing about whether it was taken.
           const found = await settle(signed, relayer, { followAccepted: true })
           if (found.kind === 'not-sent') {
+            // Only an answer from this press's own checks self-submits. After the member was asked,
+            // nothing is sent for them.
+            if (found.asked) return finishNotSent(signed)
             forgetUnsettled(signed)
             // The wallet is about to ask for a fee the member did not expect: say why.
             const done = showRelayProgress({ kind: 'fallback', chainId: Number(signed.chainId) })
@@ -570,7 +599,7 @@ export function useIntentAction({
         release()
       }
     },
-    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled]
+    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent]
   )
 
   /**

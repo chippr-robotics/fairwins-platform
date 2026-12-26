@@ -24,7 +24,7 @@ vi.mock('../../chains/publicClient', () => ({
 }))
 vi.mock('../../chains/readContract', () => ({ readContract: vi.fn(async () => h.chain.used) }))
 
-import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE, DONE_OR_CANCELLED_MESSAGE } from '../useIntentAction'
+import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE, DONE_OR_CANCELLED_MESSAGE, NOT_SENT_MESSAGE } from '../useIntentAction'
 import { setRelayDecisionHost } from '../relayDecision'
 import { listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
 import { OUTCOME_UNRESOLVED } from '../../chains/receiptOutcome'
@@ -170,6 +170,70 @@ describe('a posted intent with no answer', () => {
     await t.run('7')
     expect(lookupIntent).toHaveBeenCalledTimes(2)
     expect(t.selfSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** "Check again" asks. It never signs and never sends, whatever it finds. */
+describe('a check that finds the request definitely not taken', () => {
+  /** Unknown through the automatic rounds; definitely not taken once the member has been asked. */
+  const thenNotTaken = (how) => {
+    const world = { asked: false }
+    const lookupIntent = vi.fn(async () => (world.asked && how === 'gateway' ? { state: 'not_submitted' } : { state: 'unknown' }))
+    relayer({ lookupIntent })
+    const asks = []
+    setRelayDecisionHost(async (request) => {
+      asks.push(request)
+      world.asked = true
+      if (how === 'expired') h.chain.timestamp = LATER
+      return 'check'
+    })
+    return asks
+  }
+  const unsettled = () => listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })
+
+  it.each(['gateway', 'expired'])('(%s) in the same press: cleared, said plainly, nothing signed or sent', async (how) => {
+    const asks = thenNotTaken(how)
+    const t = setup()
+    const out = await t.run('7')
+    expect(asks).toHaveLength(1)
+    expect(out.error.message).toBe(NOT_SENT_MESSAGE)
+    expect(out.error.notSent).toBe(true)
+    expect(out.error.code).toBeUndefined()
+    expect(t.view.result.current.status).toBe(INTENT_STATUS.FAILED)
+    expect(t.buildIntent).toHaveBeenCalledTimes(1)
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+    expect(t.sendTransaction).not.toHaveBeenCalled()
+    expect(unsettled()).toEqual([])
+  })
+
+  it('about the same request, from a later press: the same, and the next press starts afresh', async () => {
+    relayer()
+    const t = setup({ wantedFor: () => ({ params: { wagerId: '7' }, targetContract: claim().targetContract }) })
+    await t.run('7')
+    t.buildIntent.mockClear()
+    thenNotTaken('gateway')
+    const out = await t.run('7')
+    expect(out.error.message).toBe(NOT_SENT_MESSAGE)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+    expect(unsettled()).toEqual([])
+    relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
+    await t.run('7')
+    expect(t.buildIntent).toHaveBeenCalledTimes(1)
+  })
+
+  it('after a send of their own failed: nothing further is sent either', async () => {
+    relayer()
+    setRelayDecisionHost(async () => 'send')
+    const sendTransaction = vi.fn(async () => {
+      h.chain.timestamp = LATER
+      throw new Error('boom')
+    })
+    const t = setup({ sendTransaction })
+    const out = await t.run('7')
+    expect(out.error.message).toBe(NOT_SENT_MESSAGE)
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
+    expect(t.selfSubmit).not.toHaveBeenCalled()
   })
 })
 
@@ -473,6 +537,7 @@ describe('a different request after an unanswered one (B is never A)', () => {
     relayer({ lookupIntent })
     const out = await t.run('7', B)
     expect(out.error.message).toMatch(/did not go through/)
+    expect(out.error.notSent).toBe(true)
     expect(t.buildIntent).not.toHaveBeenCalled()
     expect(t.selfSubmit).not.toHaveBeenCalled()
   })

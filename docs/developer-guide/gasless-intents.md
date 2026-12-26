@@ -194,13 +194,22 @@ signed request** from their wallet (only one copy can take effect); cancel it wi
 (not for a pool join); or close. The account, signer and network are checked at the moment of sending,
 because a cancel from another account burns that account's nonce and changes nothing.
 
+**Check again never signs or sends.** If it finds the request definitely not taken (the gateway says
+`not_submitted`, or it expired unused), the record is cleared, the member is told, and they start
+again themselves. The one automatic self-submit is in the same press, when a definite "not submitted"
+arrives before the member has been asked anything.
+
+After the standing notice settles a request it sends `fw:request-settled`, and the surfaces that have
+a re-read run it (`useOnRequestSettled`): the pool page, My Pools, the wager list, vouchers,
+membership details and roles. The wager acceptance page (`MarketAcceptancePage`) has no re-read and is
+not wired.
+
 ### Earlier requests
 
 An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
 settled, including one the relayer accepted and has not confirmed. While nothing is working on it, a
 standing notice under the header (`UnsettledRequestNotice`) offers it for review: the button that made
-it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new,
-and the page underneath is not re-read. The next run of the same action on the same thing, by the same
+it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new. The next run of the same action on the same thing, by the same
 signer, also settles it before anything new is signed. It stands in for the new
 request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
 told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they

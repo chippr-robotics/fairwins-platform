@@ -9,6 +9,7 @@ import {
   tagWagers,
 } from '../lib/wagers/estateWagers'
 import { FriendMarketsContext } from './FriendMarketsContext'
+import { useOnRequestSettled } from '../hooks/useOnRequestSettled'
 
 const STORAGE_KEY = 'friendMarkets'
 const DISMISSED_STORAGE_PREFIX = 'mywagers_dismissed:'
@@ -133,6 +134,7 @@ export function FriendMarketsProvider({ children }) {
 
   // Manual refresh — the same estate read.
   const refresh = readEstate
+  useOnRequestSettled(refresh)
 
   // Optimistic add after creation (before next blockchain fetch)
   const addMarket = useCallback((market) => {

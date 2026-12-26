@@ -972,7 +972,7 @@ function MyMarketsModal({
         await refreshFriendMarkets?.()
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         fireToast(err.message)
         await refreshFriendMarkets?.()
         return
@@ -1085,7 +1085,7 @@ function MyMarketsModal({
         await refreshFriendMarkets?.()
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         fireToast(err.message)
         await refreshFriendMarkets?.()
         return
@@ -1192,7 +1192,7 @@ function MyMarketsModal({
         await refreshFriendMarkets?.()
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         fireToast(err.message)
         await refreshFriendMarkets?.()
         return
@@ -1904,7 +1904,7 @@ function MarketDetailView({
         else onIncomplete?.(market.id, partial)
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         setWithdrawError(err.message)
         return
       }
@@ -2012,7 +2012,7 @@ function MarketDetailView({
         else onIncomplete?.(market.id, partial)
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         setRefundError(err.message)
         return
       }
@@ -2709,7 +2709,7 @@ function ResolutionModal({
         setError(partial)
         return
       }
-      if (err?.cancelled) {
+      if (err?.cancelled || err?.notSent) {
         setError(err.message)
         return
       }

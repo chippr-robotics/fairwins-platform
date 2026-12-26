@@ -18,7 +18,7 @@ vi.mock('../../lib/chains/readContract', () => ({ readContract: async () => h.ch
 
 import UnsettledRequestNotice from '../../components/intents/UnsettledRequestNotice'
 import RelayDecisionHost from '../../components/intents/RelayDecisionHost'
-import { claimSend, forgetUnsettled, listOpen, rememberUnsettled } from '../../lib/relay/sentIntent'
+import { claimSend, forgetUnsettled, listOpen, onRequestSettled, rememberUnsettled } from '../../lib/relay/sentIntent'
 import appSource from '../../App.jsx?raw'
 
 const ME = '0x' + 'a1'.repeat(20)
@@ -95,6 +95,21 @@ describe('UnsettledRequestNotice', () => {
     expect(screen.queryByTestId('unsettled-review')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByTestId('unsettled-notice')).toBeNull()
+  })
+
+  it('tells the page to re-read once something is settled, and not when it is closed', async () => {
+    const heard = vi.fn()
+    const stop = onRequestSettled(heard)
+    rememberUnsettled(intent)
+    view()
+    await review()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })))
+    expect(heard).not.toHaveBeenCalled()
+    h.chain.used = true
+    await review()
+    await screen.findByText(/went through/)
+    expect(heard).toHaveBeenCalledWith({ action: 'declareWinner', chainId: 137, kind: 'executed' })
+    stop()
   })
 
   it('has no accessibility violations', async () => {

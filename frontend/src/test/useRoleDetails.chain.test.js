@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor, act } from '@testing-library/react'
 
 // ── WHAT THIS GUARDS, AND WHY IT CHANGED ────────────────────────────────────────────────────
 // Spec 008 pinned membership/role details to the WALLET's connected chain: the address used to be
@@ -41,10 +41,19 @@ vi.mock('../hooks/useEffectiveAccount', () => ({
 }))
 
 import { useRoleDetails } from '../hooks/useRoleDetails'
+import { announceSettled } from '../lib/relay/sentIntent'
 import { membershipChainId } from '../config/networks'
 
 describe('useRoleDetails — membership resolves on the reference chain (spec 071 FR-003)', () => {
   beforeEach(() => resolver.mockClear())
+
+  it('re-reads membership when the notice settles a request (B-054)', async () => {
+    renderHook(() => useRoleDetails())
+    await waitFor(() => expect(resolver).toHaveBeenCalled())
+    resolver.mockClear()
+    await act(async () => announceSettled({ action: 'extendMembership', chainId: 80002 }, 'executed'))
+    await waitFor(() => expect(resolver).toHaveBeenCalledWith('membershipManager', membershipChainId()))
+  })
 
   it('the fixture is meaningful: the wallet is NOT on the reference chain', () => {
     expect(membershipChainId()).toBe(referenceChainId)

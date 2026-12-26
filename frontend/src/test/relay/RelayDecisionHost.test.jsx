@@ -98,6 +98,14 @@ describe('RelayDecisionHost', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it.each([{}, { earlier: true }, { standalone: true }])('says checking sends nothing, always (%o)', (over) => {
+    render(<RelayDecisionHost />)
+    ask(over)
+    const text = screen.getByRole('alertdialog').textContent
+    expect(text).toMatch(/at no cost\. Nothing is sent\./)
+    expect(text).not.toMatch(/carries on/)
+  })
+
   it('does not say "no answer" about a request the relayer accepted', () => {
     render(<RelayDecisionHost />)
     ask({ accepted: true })
