@@ -212,9 +212,10 @@ export function createApp(config, deps = {}) {
   // that do real work BEFORE any quota can key: the health snapshot's edge-auth comparison and the
   // intent pipeline's signature recovery. A limit of 0 disables that limiter (an empty middleware
   // keeps the registration sites uniform). 429s use the gateway's error body + Retry-After.
-  const makeRouteLimiter = (perMin, scope) =>
+  const makeRouteLimiter = (perMin, scope, options = {}) =>
     perMin > 0
       ? rateLimit({
+          ...options,
           windowMs: 60_000,
           limit: perMin,
           standardHeaders: 'draft-7',
@@ -231,8 +232,15 @@ export function createApp(config, deps = {}) {
       : (_req, _res, next) => next()
   const healthLimiter = makeRouteLimiter(config.rateLimit.healthPerMin, 'health')
   const intentsLimiter = makeRouteLimiter(config.rateLimit.intentsPerMin, 'intents')
-  // Its own bucket: a client looking up a lost answer must not spend the submission allowance.
-  const lookupLimiter = makeRouteLimiter(config.rateLimit.intentsPerMin, 'intent lookup')
+  // Lookups have their own allowance, per intent asked about: `req.ip` is nginx for every caller
+  // here, so keying on it would let one busy member use up everyone's answers (and no forwarded
+  // header can be trusted instead). The second, wide bucket bounds the total.
+  const lookupLimiters = [
+    makeRouteLimiter(config.rateLimit.intentsPerMin > 0 ? 30 : 0, 'intent lookup', {
+      keyGenerator: (req) => String(req.params.marker).toLowerCase().slice(0, 66),
+    }),
+    makeRouteLimiter(config.rateLimit.intentsPerMin * 10, 'intent lookups'),
+  ]
 
   // ---- CORS: the SPA calls the gateway cross-origin (fairwins.app -> relay.fairwins.app). Echo an
   // allow-listed Origin and answer preflight BEFORE the origin lock — browsers cannot attach
@@ -831,7 +839,7 @@ export function createApp(config, deps = {}) {
   // For a client that posted and got no answer. The marker is 32 random bytes the client chose, so
   // knowing it is the permission to ask; the answer carries no signer and no parameters, and the
   // address is not in the URL (access logs). 404 means "no record here", never "not submitted".
-  app.get('/v1/intents/lookup/:chainId/:marker', lookupLimiter, (req, res) => {
+  app.get('/v1/intents/lookup/:chainId/:marker', ...lookupLimiters, (req, res) => {
     const { chainId, marker } = req.params
     const held = /^\d{1,10}$/.test(chainId) && /^0x[0-9a-fA-F]{64}$/.test(marker) ? outcomes.get(Number(chainId), marker) : null
     if (!held) {

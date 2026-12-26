@@ -214,6 +214,29 @@ describe('a caller who hung up', () => {
   })
 })
 
+describe('the engine retry and the caller', () => {
+  it('the route tells the engine client not to retry for a caller who has stopped waiting', async () => {
+    let asked
+    const engine = { submitTransaction: async ({ mayRetry }) => ((asked = mayRetry), { id: 't', hash: null }) }
+    let t = 0
+    const { app, config } = build({ engine, monotonicMs: () => t })
+    await post(app, await signedIntent(config))
+    expect(asked()).toBe(true)
+    t = 13_000
+    expect(asked()).toBe(false)
+  })
+})
+
+describe('lookup rate limit', () => {
+  it('is per intent: one busy marker does not use up another’s answers', async () => {
+    const { app } = build()
+    const busy = '0x' + 'aa'.repeat(32)
+    for (let i = 0; i < 30; i += 1) await lookup(app, 137, busy)
+    expect((await lookup(app, 137, busy)).status).toBe(429)
+    expect((await lookup(app, 137, '0x' + 'bb'.repeat(32))).status).toBe(404)
+  })
+})
+
 describe('outcome store', () => {
   it('expires and evicts to "no record"', () => {
     let t = 0

@@ -49,19 +49,20 @@ export async function sendPasskeyBatch({
   // Kept, because viem wraps what a signer throws, and a wrapped one would read as a sponsorship
   // failure and be sent again self-funded.
   let stopped = null
-  const deps = beforeSend
-    ? {
-        ...given,
-        beforeSend: () => {
-          try {
-            beforeSend()
-          } catch (err) {
-            stopped = err
-            throw err
-          }
-        },
+  // Set once the member has signed an operation: from then on it may have reached the bundler.
+  let signedOp = false
+  const deps = {
+    ...given,
+    beforeSend: () => {
+      try {
+        beforeSend?.()
+      } catch (err) {
+        stopped = err
+        throw err
       }
-    : given
+      signedOp = true
+    },
+  }
   // Pin to the SESSION's credential when the caller knows it (spec 045 US3 —
   // multiple passkeys may map to the same address book entry set); fall back
   // to the address match for older callers.
@@ -155,16 +156,21 @@ export async function sendPasskeyBatch({
   try {
     hash = await send()
   } catch (err) {
-    if (!stopped && sponsored && isSponsorshipUnavailable(err)) {
+    if (stopped) throw err
+    // A paymaster's refusal is a definite "not taken". Anything else, once signed, is not.
+    const mayHaveLanded = signedOp && !isPaymasterRefusal(err)
+    if (sponsored && isSponsorshipUnavailable(err)) {
+      // With no nonce to pin, a second operation could run beside the first.
+      if (nonce === undefined && mayHaveLanded) throw firstSendArrived(err)
       onState?.({ state: LIFECYCLE.DRAFT, route, sponsored: false })
-      acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
-      sponsored = false
-      bundlerClient = acct.bundlerClient
       try {
+        acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
+        sponsored = false
+        bundlerClient = acct.bundlerClient
         hash = await send()
       } catch (retryError) {
-        // The nonce is already taken: the first attempt did arrive.
-        if (isNonceTaken(retryError)) throw firstSendArrived(retryError)
+        // Whatever the retry said, it says nothing about the first.
+        if (mayHaveLanded || isNonceTaken(retryError)) throw firstSendArrived(retryError)
         throw retryError
       }
     } else {
@@ -184,6 +190,11 @@ export async function sendPasskeyBatch({
     onState,
   })
   return { route, sponsored, userOpHash: hash, ...outcome }
+}
+
+function isPaymasterRefusal(err) {
+  const msg = String(err?.details || err?.shortMessage || err?.message || err || '').toLowerCase()
+  return /aa3[0-9]|paymaster/.test(msg)
 }
 
 function isNonceTaken(err) {
