@@ -571,10 +571,10 @@ export default function CallsignPanel({ onUpgrade }) {
         </p>
         <button
           type="button"
-          className="renew-btn"
+          className="callsign-panel__gate-btn"
           onClick={onUpgrade}
         >
-          Upgrade membership
+          Get Gold membership
         </button>
       </div>
     )

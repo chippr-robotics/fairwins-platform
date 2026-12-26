@@ -287,7 +287,8 @@
   line-height: 1.5;
 }
 
-.renew-btn {
+.renew-btn,
+.callsign-panel__gate-btn {
   padding: 10px 24px;
   font-size: 0.875rem;
   font-weight: 500;
@@ -299,7 +300,8 @@
   transition: all 0.2s ease;
 }
 
-.renew-btn:hover {
+.renew-btn:hover,
+.callsign-panel__gate-btn:hover {
   border-color: var(--color-primary);
 }
 
