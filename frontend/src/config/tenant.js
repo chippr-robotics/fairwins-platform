@@ -81,6 +81,18 @@ export function tenantBrand() {
   }
 }
 
+/**
+ * The tenant's primary web domain, or null when the manifest names no usable one.
+ *
+ * The same field `scripts/native/sync-native-config.js` writes into the iOS and Android shells
+ * as the associated domain, so it is the only relying party a passkey ceremony there may name.
+ */
+export function tenantWebDomain() {
+  const domain = ACTIVE_TENANT.identity?.domains?.[0]
+  const usable = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/
+  return typeof domain === 'string' && usable.test(domain) ? domain : null
+}
+
 /** Support/social/legal links for footers, entry gates, and docs surfaces. */
 export function tenantLinks() {
   return {

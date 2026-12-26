@@ -37,7 +37,7 @@ not holding the released bytes — stop.
    ```bash
    node scripts/native/generate-association-files.js --out /tmp/assoc \
      --tenant <id> --team-id <APPLE_TEAM_ID> \
-     --android-cert-sha256 <UPLOAD_CERT_SHA256>
+     --android-cert-sha256 <APP_SIGNING_CERT_SHA256>,<UPLOAD_CERT_SHA256>
    ```
 
    Deploy the two files to `https://<tenant-domain>/.well-known/` (served
@@ -45,6 +45,19 @@ not holding the released bytes — stop.
    (missing team id / fingerprint) is deliberately rejected by both
    platforms — fill both flags before deploying. Re-deploy whenever an appId
    or signing certificate changes.
+
+   The **app signing** certificate (Play Console ▸ App integrity) is the one that
+   counts for members: Play re-signs every install with it. With only the upload
+   certificate listed, a build you sideload can use passkeys and one from Play
+   cannot.
+
+   Check what the origin really serves. The web server answers an unknown path with
+   the app's own page and status 200, so look at the body, not the status:
+
+   ```bash
+   curl -sS https://<tenant-domain>/.well-known/apple-app-site-association | jq .webcredentials
+   curl -sS https://<tenant-domain>/.well-known/assetlinks.json | jq '.[].target'
+   ```
 4. **Store-policy review checklist** (before FIRST submission, spec
    assumption): the mini-app section runs verified JS in the app's own web
    runtime (permitted model on both stores) — have the spec-073 verification
@@ -82,8 +95,44 @@ before any store submission, record outcomes on the release issue:
 - Passkey ceremony end-to-end on iOS and Android hardware, INCLUDING the PRF
   output check: sign in with a web-created passkey and confirm the same
   account (addresses match). A ceremony that signs in but cannot derive keys
-  is a red stop (research R3a).
+  is a red stop (research R3a). Steps below.
 - Ledger over Bluetooth per
   `docs/runbooks/hardware-wallet-staging-validation.md` (native addendum).
 - A share link from a messaging app landing on the linked surface through the
   unlock gate; the same link on a clean device serving the web app.
+
+### Passkey device protocol
+
+`src/test/native/passkeyBridge.test.js` runs the plugin's real JavaScript and
+Capacitor's real bridge script, so what we SEND and how we read the answer is
+covered. The Swift and Java halves, the operating system and the domain
+association are not. Run this on one iPhone below iOS 17.4 if you have one, one on
+the current iOS, and one Android phone with a Play-installed build. Record device,
+OS version, build and result for each step.
+
+1. **Sign up.** The sheet names the tenant's domain. The app opens on an account.
+2. **Sign out, sign in again.** Same address.
+3. **Web to app.** Sign in with a passkey made on the tenant's web app and synced to
+   the phone. Same address as on the web. Then the reverse.
+4. **Sign something.** Send a small transfer, and sign a message under Protect ▸
+   Verify and check it there. These are two separate paths to the passkey.
+5. **Unlock.** Turn the app lock on, leave the app, return, unlock.
+6. **Dismiss the sheet** at sign-in. The app returns to the choice and shows no error.
+   On Android the cancellation is recognised by the platform's English text, so also
+   try it with the phone in another language, and note the text if one appears.
+7. **Leave the sheet open for more than 30 seconds** while signing in with a saved
+   passkey, then finish. Note what happens: the app asks again after 30 seconds, and
+   the iOS plugin refuses a second request while the first is open.
+8. **Encryption keys.** Open a feature that needs them (Bitcoin, or a private wager).
+   On Android it must open what the same passkey opens on the web. **On iOS it cannot
+   work with `@capgo/capacitor-passkey` 8.5.1**: its Swift side neither sends nor
+   returns PRF. The app must say that encryption is unavailable, and nothing else.
+
+Known risk for iOS 17.4 and later, not settled by reading: there the plugin builds the
+request with `ASPublicKeyCredentialClientData`, the interface Apple provides for web
+browsers. If step 1 fails with an authorization or entitlement message while the
+association file is served correctly, that is the first suspect, and it needs a change
+in the plugin: no request from the app avoids that branch.
+
+"Passkeys are not available: …" followed by a sentence about the domain means the
+association file, the app id, or the signing certificate does not match.

@@ -19,8 +19,8 @@
  * relying party stays the tenant's web origin so the SAME passkey serves web
  * and native (FR-003).
  */
-import { getRuntime, nativeCapability, NATIVE_CAPABILITIES, RUNTIMES } from '../native/runtime'
-import { nativeCredentialManager } from '../native/nativeCredentials'
+import { getRuntime, RUNTIMES } from '../native/runtime'
+import { nativeCredentialManager, nativePasskeyCapability } from '../native/nativeCredentials'
 
 const RP_NAME = 'FairWins'
 const CREDENTIALS_KEY = 'fairwins.passkey.credentials.v1'
@@ -168,9 +168,9 @@ function mapCeremonyError(err) {
  * AuthenticatorUnavailable with the seam's reason otherwise, never a dead
  * ceremony against a WebView API that is not there).
  */
-function resolveCredentialManager() {
+export function resolveCredentialManager() {
   if (getRuntime() === RUNTIMES.WEB) return globalThis.navigator?.credentials
-  const capability = nativeCapability(NATIVE_CAPABILITIES.PASSKEY_CEREMONY)
+  const capability = nativePasskeyCapability()
   if (capability.state !== 'available') throw new AuthenticatorUnavailable(capability.reason)
   return nativeCredentialManager()
 }
@@ -185,7 +185,7 @@ export async function detectCapability(env = globalThis) {
   // platform bridge is the ceremony, and the seam's three-state answer is the
   // honest capability (spec 102, contract §2).
   if (getRuntime() !== RUNTIMES.WEB) {
-    const capability = nativeCapability(NATIVE_CAPABILITIES.PASSKEY_CEREMONY)
+    const capability = nativePasskeyCapability()
     return capability.state === 'available'
       ? { available: true, platformAuthenticator: true }
       : { available: false, reason: capability.reason }
