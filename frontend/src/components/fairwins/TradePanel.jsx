@@ -33,6 +33,7 @@ import TradeTokenSelect from './TradeTokenSelect'
 import TokenNewsCard from '../news/TokenNewsCard'
 import { isFeatureEnabled } from '../../config/tenant'
 import './TradePanel.css'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 // Price impact bands used to color the trade summary, mirroring the thresholds
 // mainstream V3 clients use to warn a trader.
@@ -366,6 +367,12 @@ function TradePanel() {
     } catch (err) {
       console.error('Trade error:', err)
       setError(err.message || 'Transaction failed')
+      // Spec 126 — part of it may have taken effect: one tap must not send it again.
+      if (isIncompleteOutcome(err)) {
+        setAmount('')
+        setQuote(null)
+        refreshLegBalances()
+      }
     }
   }
 

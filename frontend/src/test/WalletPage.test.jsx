@@ -443,14 +443,28 @@ describe('WalletPage — creating a first encryption key', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /used it before/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(registerKeyNow).toHaveBeenCalledTimes(1)
-    expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: false })
+    expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: false, allowElsewhere: false })
   })
 
   it('"First time" creates it', async () => {
     const sheet = await ask()
     registerKeyNow.mockResolvedValueOnce({ alreadyRegistered: false })
     fireEvent.click(within(sheet).getByRole('button', { name: /create my key/i }))
-    await waitFor(() => expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: true }))
+    await waitFor(() => expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: true, allowElsewhere: false }))
+  })
+
+  it('a different key on another network is registered here only if the member says so', async () => {
+    registerKeyNow.mockReset().mockRejectedValueOnce(
+      Object.assign(new Error('Another encryption key is registered on Polygon.'), { canAllowElsewhere: true })
+    )
+    renderPage({ ...connectedWalletContext, signer: {} }, '/wallet?tab=security#encryption-key')
+    fireEvent.click(await screen.findByRole('button', { name: /register encryption key/i }))
+    const sheet = await screen.findByRole('dialog', { name: /register this key here/i })
+    expect(sheet).toHaveTextContent('Another encryption key is registered on Polygon.')
+    expect(registerKeyNow).toHaveBeenCalledTimes(1)
+    registerKeyNow.mockResolvedValueOnce({ alreadyRegistered: false })
+    fireEvent.click(within(sheet).getByRole('button', { name: /register it here/i }))
+    await waitFor(() => expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: false, allowElsewhere: true }))
   })
 
   it('a key known to exist elsewhere is explained, with no offer to create one', async () => {

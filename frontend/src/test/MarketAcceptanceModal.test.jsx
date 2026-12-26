@@ -3,6 +3,13 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MarketAcceptanceModal from '../components/fairwins/MarketAcceptanceModal'
 
+// Passthrough unless a test answers the chain reads itself.
+const chainReads = vi.hoisted(() => ({ answer: null }))
+vi.mock('../lib/chains/readContract', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, readContract: (...args) => (chainReads.answer ?? actual.readContract)(...args) }
+})
+
 // Mock hooks
 vi.mock('../hooks', () => ({
   useWallet: vi.fn(() => ({
@@ -43,6 +50,7 @@ vi.mock('../hooks/useWeb3', () => ({
 
 import { useWallet, useWeb3 } from '../hooks'
 import { useEncryption } from '../hooks/useEncryption'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 // Test data
 const CREATOR_ADDRESS = '0xCreator0000000000000000000000000000000001'
@@ -494,5 +502,53 @@ describe('MarketAcceptanceModal', () => {
       const closeButton = screen.getByRole('button', { name: /close modal/i })
       expect(closeButton).toHaveAttribute('aria-label', 'Close modal')
     })
+  })
+})
+
+describe('MarketAcceptanceModal and an incomplete outcome (spec 126)', () => {
+  const account = '0x1234567890123456789012345678901234567890'
+  afterEach(() => {
+    chainReads.answer = null
+  })
+
+  const accept = async (sendCalls) => {
+    useWallet.mockReturnValue({ isConnected: true, account })
+    useEncryption.mockReturnValue({ canUserDecrypt: vi.fn(() => false), isInitialized: false })
+    useWeb3.mockReturnValue({ signer: null, loginMethod: 'passkey', sendCalls, chainId: 137, isCorrectNetwork: true, switchNetwork: vi.fn() })
+    chainReads.answer = async (chainId, { functionName }) => {
+      if (functionName === 'getWager') return { opponentStake: 10n, token: '0x1111111111111111111111111111111111111111' }
+      return functionName === 'decimals' ? 6 : functionName === 'symbol' ? 'USDC' : 1000n
+    }
+    const user = userEvent.setup()
+    render(
+      <MarketAcceptanceModal
+        isOpen
+        onClose={vi.fn()}
+        marketId="1"
+        marketData={createMockMarketData()}
+        onAccepted={vi.fn()}
+        contractAddress="0x2222222222222222222222222222222222222222"
+        contractABI={['function acceptWager(uint256 wagerId)']}
+      />,
+    )
+    await user.click(screen.getByText('Accept Offer'))
+    await user.click(screen.getByRole('button', { name: 'I Understand, Accept Offer' }))
+    return user
+  }
+
+  it('accepts once', async () => {
+    const sendCalls = vi.fn().mockRejectedValue(incompleteError())
+    await accept(sendCalls)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /try again|accept/i })).toBeNull()
+    expect(sendCalls).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Try Again after an ordinary failure', async () => {
+    const sendCalls = vi.fn().mockRejectedValue(new Error('the node refused it'))
+    const user = await accept(sendCalls)
+    expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+    expect(screen.getByText('Accept Offer')).toBeInTheDocument()
   })
 })

@@ -50,6 +50,7 @@ export function buildWagerVm(market, ctx) {
     claimError,
     refundingId,
     refundError,
+    incompleteById,
     actionNeededByWagerId,
   } = ctx
 
@@ -172,6 +173,19 @@ export function buildWagerVm(market, ctx) {
   }
   if (showDrawBtn) {
     actions.push({ key: 'draw', label: 'Respond to Draw', variant: 'primary', onClick: () => onResolve(market), title: 'Your counterparty proposed a draw — review and respond' })
+  }
+
+  // Spec 126: a money action on this wager may have taken effect in part. None of them is offered
+  // again, and the sentence sits under the first.
+  const incomplete = incompleteById?.[idStr]
+  if (incomplete) {
+    let told = false
+    for (const action of actions) {
+      if (!['clear', 'claim', 'refund'].includes(action.key) || (action.key === 'clear' && !isCreator)) continue
+      action.disabled = true
+      action.error = told ? null : incomplete
+      told = true
+    }
   }
 
   return {

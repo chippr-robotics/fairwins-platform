@@ -449,6 +449,7 @@ export function buildStatementModel(report, options = {}) {
       failedCount: failed.length,
       networkFees: (overall.feesNative || 0) + failedFeesNative,
       networkFeesFailed: failedFeesNative,
+      ...(overall.networkFeeUnknownCount ? { networkFeeUnknownCount: overall.networkFeeUnknownCount } : {}),
       networkFeeSymbol: overall.feesNativeSymbol || '',
       platformFeesUsd: overall.platformFeesUsd || 0,
       platformFeeUnknownCount: feeUnknownCount,

@@ -2,7 +2,7 @@
  * Protect ▸ Verify — check that an address really signed a message.
  *
  * The verdict has THREE outcomes, not two, and the third is the reason this component exists in
- * the shape it does. "Valid" and "does not match" are claims about the signature; "couldn't check"
+ * the shape it does. "Valid" and "invalid" are claims about the signature; "couldn't check"
  * is a claim about US — an unreachable node, a chain we were never told. Rendering the third as
  * the second would tell a member their counterparty forged a signature when in fact nobody looked,
  * so each gets its own styling, its own icon and its own wording, and only the definite negative
@@ -18,33 +18,45 @@ import { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import CustodyAddressField from './CustodyAddressField'
 import { parseSignedMessage, looksLikeSignedMessage, SIGN_SCHEMES } from '../../lib/verify/signedMessage'
-import { VERIFY_STATUS } from '../../lib/verify/verifyMessage'
+import { VERDICT_CODE, VERIFY_STATUS } from '../../lib/verify/verifyMessage'
+import { verdictTitle } from '../../lib/verify/verdictText'
 import { cohortChainIds, NETWORKS } from '../../config/networks'
 
-/** How the verdict was reached — a footnote, phrased as a whole sentence. */
-const METHOD_NOTE = {
-  [SIGN_SCHEMES.EIP191]: 'Checked as a wallet signature (EIP-191) — no network was needed.',
-  [SIGN_SCHEMES.ERC1271]: 'Checked by asking the account contract on that network (ERC-1271).',
+/**
+ * How a VALID verdict was reached — a footnote, phrased as whole sentences. The network comes from
+ * the verdict, never from the select, which can move after the answer arrives.
+ */
+function methodNote({ method, network }) {
+  if (method === SIGN_SCHEMES.ERC1271) {
+    return `Checked by asking the account contract on ${network} (ERC-1271).`
+  }
+  if (method !== SIGN_SCHEMES.EIP191) return null
+  return network
+    ? `Checked by reading the account on ${network}. The answer is for that network only.`
+    : 'Checked as a wallet signature (EIP-191). No network was used.'
 }
 
 const VERDICT = {
-  [VERIFY_STATUS.VALID]: { tone: 'ok', icon: '✓', title: 'Signature is valid' },
-  [VERIFY_STATUS.INVALID]: { tone: 'bad', icon: '✕', title: 'Signature does not match' },
-  [VERIFY_STATUS.UNVERIFIABLE]: { tone: 'unknown', icon: '?', title: 'Could not be checked' },
+  [VERIFY_STATUS.VALID]: { tone: 'ok', icon: '✓' },
+  [VERIFY_STATUS.INVALID]: { tone: 'bad', icon: '✕' },
+  [VERIFY_STATUS.UNVERIFIABLE]: { tone: 'unknown', icon: '?' },
 }
 
 /**
- * The headline for an unsettled result.
- *
- * "Could not be checked" is right when we genuinely could not look, and wrong when we looked
- * offline and learned something definite — which is now the common unsettled case. Leading with
- * the established fact means the member reads the answer they actually have, and the body explains
- * the narrower thing that is still open.
+ * What the on-chain step asks. A matching key asks whether the account still accepts that key, which
+ * any account's network can answer. Anything else can only be vouched for by a contract account.
  */
-function unsettledTitle(verdict) {
-  if (!verdict.canCheckOnChain) return 'Could not be checked'
-  return verdict.signer ? 'Signed by a different address' : 'Only that account can answer'
+const ESCALATION = {
+  key: {
+    label: 'Check the account on a network',
+    hint: 'This reads the account on the network you choose. The answer is for that network only.',
+  },
+  account: {
+    label: 'Ask that account directly',
+    hint: 'Only smart contract accounts — passkey accounts and vaults — can vouch for a signature like this one. They have no public key, so the account itself has to be asked, on the network it lives on.',
+  },
 }
+const ASKS_ABOUT_KEY = new Set([VERDICT_CODE.KEY_MATCH, VERDICT_CODE.KEY_UNREAD])
 
 /**
  * The document's `signedAt` is an ISO instant — correct to store, unreadable to show. Rendered in
@@ -69,6 +81,7 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
   const messageRef = useRef(null)
   const signatureRef = useRef(null)
   const resultRef = useRef(null)
+  const askRef = useRef(null)
 
   // The form is taller than the sheet, so a verdict arrives BELOW the fold — the member presses
   // Check and, as far as they can see, nothing happens. Bring the answer into view when it lands.
@@ -78,6 +91,9 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
     if (verdict && typeof resultRef.current?.scrollIntoView === 'function') {
       resultRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
+    // The button that asked is disabled while it waits, which can drop keyboard focus out of the
+    // dialog. Give it back if the member can try again; a settled answer removed it, so focus that.
+    if (verdict?.network) (askRef.current ?? resultRef.current)?.focus({ preventScroll: true })
   }, [verdict])
 
   /**
@@ -146,6 +162,7 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
   // of misleading verdict this surface exists to avoid. Caught in review on #1163.
   const canSubmit = message.length > 0 && signature.trim().length > 0 && !parseError && !verifying
   const shown = verdict ? VERDICT[verdict.status] : null
+  const escalation = ESCALATION[ASKS_ABOUT_KEY.has(verdict?.code) ? 'key' : 'account']
 
   return (
     <form
@@ -232,9 +249,15 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
         </button>
       </div>
 
+      {/* Always mounted, so a screen reader hears the answer arrive. */}
+      <p className="verify-announce" role="status">
+        {verdict ? verdictTitle(verdict) : ''}
+      </p>
+
       {shown && (
         <section
           ref={resultRef}
+          tabIndex={-1}
           className={`verify-result verify-result--${shown.tone}`}
           aria-label="Verification result"
           data-testid="verify-result"
@@ -244,14 +267,10 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
             <span className="verify-result-icon" aria-hidden="true">
               {shown.icon}
             </span>
-            {verdict.status === VERIFY_STATUS.UNVERIFIABLE ? unsettledTitle(verdict) : shown.title}
+            {verdictTitle(verdict)}
           </h4>
-          {verdict.status === VERIFY_STATUS.VALID && (
-            <p>
-              {address.trim()
-                ? `${address.trim()} signed this message.`
-                : `This message was signed by ${verdict.signer}.`}
-            </p>
+          {verdict.status === VERIFY_STATUS.VALID && !verdict.reason && (
+            <p>{`${address.trim()} signed this message.`}</p>
           )}
           {verdict.reason && <p>{verdict.reason}</p>}
           {verdict.status === VERIFY_STATUS.UNVERIFIABLE && (
@@ -260,19 +279,25 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
             </p>
           )}
 
-          {/* The escalation, and the ONLY place a network appears in this form. It is offered on
-              the one outcome the offline check cannot settle, and it is a decision the member
-              makes — not a step the surface takes on their behalf against a chain they never
+          {/* Its own line, not a grey tail on the sentence above — mid-paragraph a colour change
+              reads as a rendering fault rather than as a footnote.
+              Only on a VALID verdict: the text of a negative already says how it was reached.
+              Above the escalation, because it is about the answer that is already on screen. */}
+          {verdict.status === VERIFY_STATUS.VALID && methodNote(verdict) && (
+            <p className="verify-hint">{methodNote(verdict)}</p>
+          )}
+
+          {/* The escalation, and the ONLY place a network appears in this form. It is offered
+              where a network could add something the offline check cannot know, and it is a decision
+              the member makes — not a step the surface takes on their behalf against a chain they never
               named. Everything above this point ran without touching the network. */}
           {verdict.canCheckOnChain && address.trim() && (
             <div className="verify-escalate">
               <label className="verify-label" htmlFor="verify-check-chain">
-                Ask that account directly
+                {escalation.label}
               </label>
               <p className="verify-hint" id="verify-check-chain-hint">
-                Only smart contract accounts — passkey accounts and vaults — can answer. They have no
-                public key, so their signature can only be checked by asking the account itself, on
-                the one network it lives on.
+                {escalation.hint}
               </p>
               <div className="verify-escalate__row">
                 <select
@@ -290,6 +315,7 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
                   ))}
                 </select>
                 <button
+                  ref={askRef}
                   type="button"
                   className="verify-secondary"
                   disabled={chainId === '' || verifying}
@@ -307,14 +333,6 @@ export default function VerifyMessageForm({ verifying, verdict, onVerify, onChec
               </div>
             </div>
           )}
-          {/* Its own line, not a grey tail on the sentence above — mid-paragraph a colour change
-              reads as a rendering fault rather than as a footnote.
-              Only on a VALID verdict: `method` on a negative records which leg produced it, and
-              "no network was needed" is simply untrue of the no-code path, which reached the chain
-              to learn that the address holds no contract. */}
-          {verdict.status === VERIFY_STATUS.VALID && METHOD_NOTE[verdict.method] && (
-            <p className="verify-hint">{METHOD_NOTE[verdict.method]}</p>
-          )}
         </section>
       )}
     </form>
@@ -325,6 +343,8 @@ VerifyMessageForm.propTypes = {
   verifying: PropTypes.bool,
   verdict: PropTypes.shape({
     status: PropTypes.string,
+    code: PropTypes.string,
+    network: PropTypes.string,
     method: PropTypes.string,
     signer: PropTypes.string,
     reason: PropTypes.string,

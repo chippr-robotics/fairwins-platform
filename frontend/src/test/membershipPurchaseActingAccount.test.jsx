@@ -43,6 +43,7 @@ const m = vi.hoisted(() => ({
   batchSupport: { support: 'batch-ok', reason: null, detail: null, engine: 'none' },
   needsApprove: true,
   purchaseCalls: [],
+  mayRegister: { ok: true },
 }))
 
 vi.mock('../lib/custody/batchPreflight', async (orig) => ({
@@ -99,6 +100,12 @@ vi.mock('../utils/blockchainService', async (orig) => ({
   buildMembershipPurchaseCalls: vi.fn(async () => ({ calls: m.purchaseCalls })),
   checkApprovalNeededForAddress: vi.fn(async () => m.needsApprove),
 }))
+vi.mock('../utils/keyRegistryService', async (orig) => ({
+  ...(await orig()),
+  lookupPublicKeyState: async () => ({ state: 'not-registered' }),
+  buildRegisterKeyCalls: () => ['register'],
+}))
+vi.mock('../lib/passkey/seedChecks', () => ({ mayRegisterUnasked: async () => m.mayRegister }))
 vi.mock('../hooks/usePurchaseFlow', () => {
   const flow = () => ({
     steps: [], status: m.flowStatus, total: 0, completedCount: 0, activeIndex: -1, activeStep: null,
@@ -284,6 +291,17 @@ describe('the passkey batch rail is personal-only (FR-006)', () => {
     await waitFor(() => expect(m.started.length).toBe(1))
     expect(typeof m.started[0].batchPurchase).toBe('function')
     expect(m.started[0].acting).toBeUndefined()
+
+    // B-042: a different key on another network, or one that could not be read, is not overruled here.
+    const { registerKey } = m.started[0]
+    m.mayRegister = { ok: false, why: 'differs', networks: 'Polygon' }
+    await expect(registerKey(new Uint8Array(32))).rejects.toThrow(/active.*on Polygon.*not registered/)
+    m.mayRegister = { ok: false, why: 'unreadable', networks: 'Polygon' }
+    await expect(registerKey(new Uint8Array(32))).rejects.toThrow(/active.*could not check/)
+    expect(m.sendCalls).not.toHaveBeenCalled()
+    m.mayRegister = { ok: true }
+    await registerKey(new Uint8Array(32))
+    expect(m.sendCalls).toHaveBeenCalledWith(['register'])
   })
 })
 

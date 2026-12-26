@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { incompleteError, INCOMPLETE_SENTENCE } from '../fixtures/frameTransactions'
 import { axe } from 'vitest-axe'
 import { ACCOUNT, E18, FACTORY, MARKET, MAX_REQUEST_PRICE, MIN_SIZE, OWNER, PARAMS } from './fixtures'
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics } from 'viem'
@@ -348,5 +349,67 @@ describe('HashPerpView', () => {
     const { container } = render(<HashPerpView />)
     await fill()
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('HashPerpView and an incomplete outcome (spec 126)', () => {
+  it('requests a position once, and a changed size releases it', async () => {
+    execute.mockRejectedValue(incompleteError())
+    render(<HashPerpView />)
+    await fill()
+    await userEvent.click(submitButton())
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(submitButton()).toBeDisabled()
+    await userEvent.click(submitButton())
+    expect(execute).toHaveBeenCalledTimes(1)
+    await userEvent.type(screen.getByLabelText('Margin (ETC)'), '5')
+    expect(submitButton()).toBeEnabled()
+  })
+
+  it('keeps the request retry and text after an ordinary failure', async () => {
+    execute.mockRejectedValue(new Error('the node refused it'))
+    render(<HashPerpView />)
+    await fill()
+    await userEvent.click(submitButton())
+    expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+    await userEvent.click(submitButton())
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2))
+  })
+
+  const openWithdraw = async () => {
+    render(<HashPerpView />)
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
+    const sheet = screen.getByRole('dialog')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Use whole balance' }))
+    const send = within(sheet).getByRole('button', { name: 'Withdraw' })
+    await userEvent.click(send)
+    return { sheet, send }
+  }
+
+  it('withdraws once from the action sheet', async () => {
+    execute.mockRejectedValue(incompleteError())
+    const { sheet, send } = await openWithdraw()
+    expect(await within(sheet).findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(send).toBeDisabled()
+    await userEvent.click(send)
+    expect(execute).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the sheet retry after an ordinary failure', async () => {
+    execute.mockRejectedValue(new Error('the node refused it'))
+    const { sheet, send } = await openWithdraw()
+    expect(await within(sheet).findByText('the node refused it')).toBeInTheDocument()
+    await userEvent.click(send)
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2))
+  })
+
+  it('executes due requests once', async () => {
+    state.reading = read({ dueRequests: 2n })
+    execute.mockRejectedValue(incompleteError())
+    render(<HashPerpView />)
+    const poke = screen.getByRole('button', { name: 'Execute due requests' })
+    await userEvent.click(poke)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(poke).toBeDisabled()
   })
 })

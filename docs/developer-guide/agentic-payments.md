@@ -137,6 +137,14 @@ read it as a list.
 **Acceptance is broadcast, not finality** — the same posture the relay rail takes. Every surface says
 so, and a caller that reads `transaction` as "confirmed" will tell a member something untrue.
 
+**The account must still honour the key** (spec 126). After the signature recovers, the gateway reads
+the payer's code on the x402 chain, fresh and **before** the screen and the nonce claim:
+`payment_key_retired` when the account turned its original key off, `payment_signature_invalid` when
+the address is a contract account (the reason says the signature matched the key), and
+`503 settlement_unavailable` when the code cannot be read. Nothing is charged in any of these, and the
+same nonce can be presented again. A member token refused as `key_retired` falls through to this rail
+like `token_revoked`.
+
 ## Verification order
 
 Each check has its own code, and every failure answers `402` with the offer restated so the agent can
@@ -149,6 +157,7 @@ correct in one round trip.
 | 3 | `authorization.to == payTo`; `value >= amount` | `payment_recipient_mismatch` · `payment_insufficient` |
 | 4–5 | `validAfter <= now`; `validBefore >= now + settle buffer` | `payment_not_yet_valid` · `payment_expired` |
 | 6 | the signature recovers to `authorization.from` under the token domain (EOA only) | `payment_signature_invalid` |
+| 6a | the payer's account still honours that key (code read) | `payment_key_retired` · `payment_signature_invalid` · `503 settlement_unavailable` |
 | 7 | sanctions screen the payer, **fail closed** | `403 sanctioned_signer` · `503 screening_unavailable` |
 | 8 | the nonce is not already claimed in this process | `payment_replayed` |
 | 9 | the payer holds the funds (an unreadable balance is **not** an accusation) | `payment_insufficient_balance` · `503 settlement_unavailable` |

@@ -44,6 +44,7 @@ vi.mock('../components/fairwins/PolymarketBrowser', () => ({
 
 import CreateChallengePanel from '../components/fairwins/CreateChallengePanel'
 import { OPEN_RESOLUTION_TYPES } from '../hooks/useOpenChallengeCreate'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 const tapAmount = (amount) => {
   for (const ch of String(amount)) {
@@ -163,5 +164,42 @@ describe('CreateChallengePanel (spec 053 + spec 064 US3)', () => {
   it('preselects the oracle path + opens market search via initialResolutionType', () => {
     render(<CreateChallengePanel embedded onClose={() => {}} initialResolutionType={OPEN_RESOLUTION_TYPES.Polymarket} />)
     expect(screen.getByTestId('pm-browser')).toBeInTheDocument()
+  })
+})
+
+describe('CreateChallengePanel and an incomplete outcome (spec 126)', () => {
+  beforeEach(() => {
+    createOpenChallenge.mockReset()
+    capsHolder.chainId = 137
+    wagerAssets.options = [usdcOpt, wethOpt, wbtcEthOpt]
+    wagerAssets.defaultKey = usdcOpt.key
+  })
+  const fill = () => {
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Rain?' } })
+    tapAmount('10')
+    return screen.getByRole('button', { name: /lock in/i })
+  }
+
+  it('sends once, and a changed input releases it', async () => {
+    createOpenChallenge.mockRejectedValue(incompleteError())
+    const button = fill()
+    fireEvent.click(button)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(createOpenChallenge).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Snow?' } })
+    expect(button).toBeEnabled()
+  })
+
+  it('keeps the retry and the text of an ordinary failure', async () => {
+    createOpenChallenge.mockRejectedValue(new Error('the node refused it'))
+    const button = fill()
+    fireEvent.click(button)
+    expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    await waitFor(() => expect(createOpenChallenge).toHaveBeenCalledTimes(2))
   })
 })

@@ -147,7 +147,7 @@ export function createPaywall(config, { providers, screen, engineClient, quotas,
         nonces: nonceStore,
         screen,
         provider: providers?.[x402.chainId] ?? null,
-        onBalanceUnreadable: (why) => {
+        onUnreadable: (why) => {
           throw new GatewayError(503, 'settlement_unavailable', why)
         },
       })

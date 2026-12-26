@@ -214,8 +214,14 @@ function renderFees(ctx) {
   const tiles = [
     {
       label: 'NETWORK FEES PAID',
-      value: `${formatAmount(s.networkFees)} ${s.networkFeeSymbol}`.trim(),
-      sub: s.networkFeesFailed
+      // Spec 126: with nothing readable the total is "—", and a partial one says what it lacks.
+      value:
+        s.networkFeeUnknownCount && !s.networkFees
+          ? '—'
+          : `${formatAmount(s.networkFees)} ${s.networkFeeSymbol}`.trim(),
+      sub: s.networkFeeUnknownCount
+        ? `Leaves out ${s.networkFeeUnknownCount} transaction${s.networkFeeUnknownCount === 1 ? '' : 's'} whose fee could not be read`
+        : s.networkFeesFailed
         ? `Includes ${formatAmount(s.networkFeesFailed)} ${s.networkFeeSymbol} on failed operations`.trim()
         : scoped
           ? 'Gas on the transactions covered here'

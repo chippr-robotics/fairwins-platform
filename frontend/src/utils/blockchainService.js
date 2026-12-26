@@ -5,6 +5,7 @@
  * Provides a clean interface for fetching data from deployed contracts.
  */
 
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 import { encodeFunctionData, keccak256, stringToHex, zeroAddress, zeroHash } from 'viem'
 import { getContractAddress, getContractAddressForChain, NETWORK_CONFIG, DEPLOYMENT_BLOCKS, DEPLOYED_CONTRACTS } from '../config/contracts'
 import { getNetwork, membershipChainId } from '../config/networks'
@@ -1237,6 +1238,8 @@ export async function purchaseRoleWithStablecoin(signer, roleName, priceUSD, tie
         console.log('Stablecoin approved successfully')
       } catch (approveError) {
         console.error('Approve failed:', approveError)
+        // Spec 126: never wrap an incomplete outcome in "please try again".
+        if (isIncompleteOutcome(approveError)) throw approveError
         if (approveError.code === 'ACTION_REJECTED' || approveError.code === 4001) {
           throw new Error('Transaction rejected by user', { cause: approveError })
         }

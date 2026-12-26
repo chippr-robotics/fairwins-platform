@@ -364,7 +364,8 @@
 .pt-wrap-dir.active {
   border-color: var(--color-primary, var(--brand-primary));
   background: var(--bg-tertiary);
-  color: var(--color-primary, var(--brand-primary));
+  /* Text under 18px takes the accent token: brand teal on this fill misses 4.5:1. */
+  color: var(--accent-color);
 }
 .pt-wrap-dir:disabled {
   opacity: 0.6;

@@ -8,6 +8,10 @@ import { render, waitFor, act } from '@testing-library/react'
 import { setWalletChain } from '../helpers/walletChain'
 import { WalletContext } from '../../contexts'
 import { useBitcoinStamps } from '../../hooks/useBitcoinStamps'
+import { announceSeedChange } from '../../lib/passkey/seedChange'
+import { rememberCredential } from '../../lib/passkey/credentials'
+import { blobStore } from '../../lib/passkey/prfKeys'
+import { ledgerStore } from '../../lib/bitcoin/wallet'
 
 const ACCOUNT = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
 
@@ -117,4 +121,22 @@ describe('useBitcoinStamps', () => {
     await waitFor(() => expect(latest.status).toBe('degraded'))
     expect(latest.degraded).toBe(true)
   })
+})
+
+it('is locked, and asks nobody, once this browser uses another encryption key (B-042)', async () => {
+  localStorage.clear()
+  rememberCredential({ credentialId: 'c', address: ACCOUNT, publicKey: { x: '0x1', y: '0x2' }, prfCapable: true })
+  const use = (seedId) => blobStore().set(ACCOUNT, 'c', { v: 1, iv: 'x', ct: seedId, seedId })
+  use('A')
+  const store = ledgerStore()
+  store.set(ACCOUNT, 'bitcoin', { issued: [issuedEntry('bc1qone', 'bitcoin')], preferredType: 'segwit', seedId: 'A' })
+  const getStamps = vi.fn().mockResolvedValue({ ok: true, degraded: false, stamps: [{ stampId: 'S1' }] })
+  await renderHook({ gateway: { getStamps }, store })
+  await waitFor(() => expect(latest.status).toBe('ready'))
+  use('B')
+  await act(async () => announceSeedChange())
+  await waitFor(() => expect(latest.status).toBe('locked'))
+  expect(latest.stamps).toHaveLength(0)
+  expect(getStamps).toHaveBeenCalledTimes(1)
+  localStorage.clear()
 })

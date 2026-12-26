@@ -117,9 +117,10 @@ export function buildOpenApiDocument(config, { assistantConfigured = false } = {
         'Every error body is `{ "error": { "code", "reason" } }`. `429` carries `Retry-After`. Two codes',
         'are worth reading before you write retry logic:',
         '',
-        '- `503 auth_unverifiable` — your signature could **not be checked**, because verifying a smart',
-        '  account’s signature needs a chain read and the chain was unreachable. This is not a rejection.',
+        '- `503 auth_unverifiable` — your signature could **not be checked**, because verifying it reads',
+        '  your account on the reference chain and the chain was unreachable. This is not a rejection.',
         '  Retry it; do not discard the key.',
+        '- `401 key_retired` — your account turned its original signing key off on the reference network.',
         '- `503 membership_unreadable` — same shape one level up. Retry.',
         '',
         '## What this gateway serves',
@@ -626,7 +627,7 @@ export function buildOpenApiDocument(config, { assistantConfigured = false } = {
                   x402Version: { type: 'integer', const: X402_VERSION },
                   error: {
                     type: 'string',
-                    enum: [...Object.keys(X402_ERROR_CODES), 'invalid_token', 'invalid_signature', 'token_expired', 'token_ttl_exceeded', 'token_revoked', 'membership_required'],
+                    enum: [...Object.keys(X402_ERROR_CODES), 'invalid_token', 'invalid_signature', 'token_expired', 'token_ttl_exceeded', 'token_revoked', 'key_retired', 'membership_required'],
                     description:
                       'Why you are seeing this. `payment_required` means nothing was presented; a ' +
                       '`payment_*` code names the one thing wrong with what you did present; an auth code ' +
@@ -717,10 +718,10 @@ export function buildOpenApiDocument(config, { assistantConfigured = false } = {
             }
           : {}),
         Unauthorized: errorResponse(
-          'The token is missing, malformed, expired, over the lifetime cap, revoked, or not signed by the account it ' +
-            'names. Note `invalid_signature` is a KNOWN negative — the account was asked and declined; when it could ' +
+          'The token is missing, malformed, expired, over the lifetime cap, revoked, signed by a key the account has ' +
+            'turned off, or not signed by the account it names. Note `invalid_signature` is a KNOWN negative — the account was asked and declined; when it could ' +
             'not be asked the answer is 503 auth_unverifiable instead.',
-          ['invalid_token', 'invalid_signature', 'token_expired', 'token_ttl_exceeded', 'token_revoked']
+          ['invalid_token', 'invalid_signature', 'token_expired', 'token_ttl_exceeded', 'token_revoked', 'key_retired']
         ),
         Forbidden: errorResponse(
           'The token is valid but this request is not permitted.',

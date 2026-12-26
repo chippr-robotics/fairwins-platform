@@ -12,6 +12,7 @@
  * settles with a typed result):
  *  - 'hidden'   — no account, no issued bitcoin addresses, or the bitcoin
  *                 module is off/unconfigured (soft-fail, spec-054 pattern);
+ *  - 'locked'   — the addresses saved here belong to another encryption key's wallet (B-042);
  *  - 'loading'  — first fetch in flight;
  *  - 'empty'    — recognition healthy, zero stamps (section stays hidden);
  *  - 'ready'    — stamps to show (possibly alongside degraded=true);
@@ -25,6 +26,8 @@ import { getNetwork } from '../config/networks'
 import { getActiveBitcoinNetworkId } from '../config/bitcoinNetworks'
 import { createBitcoinGatewayClient, bitcoinGatewayUrl } from '../lib/bitcoin/gatewayClient'
 import { ledgerStore } from '../lib/bitcoin/wallet'
+import { issuedByKeyInUse, keyInUse } from '../lib/bitcoin/issuedAddresses'
+import { useSeedRevision } from './useSeedRevision'
 
 export function useBitcoinStamps({ gateway, store } = {}) {
   // Tolerant context read (useCollectibles convention): this hook must
@@ -35,17 +38,22 @@ export function useBitcoinStamps({ gateway, store } = {}) {
   const testnetMode = Boolean(getNetwork(chainId)?.isTestnet)
   const networkId = getActiveBitcoinNetworkId(testnetMode)
 
-  const addresses = useMemo(() => {
+  const seedRevision = useSeedRevision()
+  /** null: they are another key's. */
+  const issued = useMemo(() => {
     if (!account) return []
     try {
-      const s = store ?? ledgerStore()
-      return s.get(account, networkId).issued.map((a) => a.address)
+      return issuedByKeyInUse({ store: store ?? ledgerStore(), account, networkId, key: keyInUse(account) })
     } catch {
       return [] // no storage ⇒ no bitcoin ledger ⇒ nothing to show
     }
-  }, [account, networkId, store])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the saved keys live outside React
+  }, [account, networkId, store, seedRevision])
+  const addresses = useMemo(() => (issued ?? []).map((a) => a.address), [issued])
 
-  const enabled = Boolean(isConnected && account && addresses.length > 0 && (gateway || bitcoinGatewayUrl()))
+  const available = Boolean(isConnected && account && (gateway || bitcoinGatewayUrl()))
+  const enabled = available && addresses.length > 0
+  const locked = available && issued === null
 
   const [state, setState] = useState({ phase: 'idle', stamps: [], degraded: false })
   const reqIdRef = useRef(0)
@@ -83,11 +91,12 @@ export function useBitcoinStamps({ gateway, store } = {}) {
     setState({ phase: 'idle', stamps: [], degraded: false })
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account, networkId, enabled])
+  }, [account, networkId, enabled, seedRevision])
 
   return useMemo(() => {
     let status
-    if (!enabled || state.phase === 'disabled') status = 'hidden'
+    if (locked) status = 'locked'
+    else if (!enabled || state.phase === 'disabled') status = 'hidden'
     else if (state.phase === 'idle' || state.phase === 'loading') status = 'loading'
     else if (state.phase === 'degraded') status = 'degraded'
     else if (state.stamps.length === 0) status = 'empty'
@@ -99,7 +108,7 @@ export function useBitcoinStamps({ gateway, store } = {}) {
       degraded: state.degraded,
       refresh: load,
     }
-  }, [enabled, state, networkId, load])
+  }, [enabled, locked, state, networkId, load])
 }
 
 export default useBitcoinStamps

@@ -51,8 +51,12 @@ function x402Provider({
   screenError = false,
   tier = 3,
   membershipError = false,
+  code = '0x',
 } = {}) {
   return {
+    async getCode() {
+      return code
+    },
     async call(tx) {
       const data = String(tx?.data ?? '')
       if (data.startsWith(BALANCE_OF_SELECTOR)) {

@@ -19,6 +19,8 @@ import {
 import { getFeeOverrides } from '../utils/feeOverrides'
 import { getCurrentDocument } from '../utils/legalDocs'
 import { revertReasonFrom, screenedActorMessage } from '../lib/wagers/sanctionsRevert'
+import { assertCompleteOutcome, isIncompleteOutcome } from '../lib/chains/receiptOutcome'
+import { getPublicClient } from '../lib/chains/publicClient'
 
 const ERC20_ABI = [
   'function balanceOf(address owner) view returns (uint256)',
@@ -50,7 +52,7 @@ const registryHasFunction = (name) =>
  * "who" this task exists to remove, and it is what decided which network the membership manager
  * was resolved on. The chain is now the caller's, stated.
  */
-async function expireStaleWagers(chainId, signer, registryAddress, userAddress, onProgress) {
+export async function expireStaleWagers(chainId, signer, registryAddress, userAddress, onProgress) {
   try {
     const membershipManagerAddr =
       (chainId != null ? getContractAddressForChain('membershipManager', chainId) : null) ||
@@ -94,6 +96,8 @@ async function expireStaleWagers(chainId, signer, registryAddress, userAddress, 
     })
     await tx.wait()
   } catch (e) {
+    // Spec 126: the cleanup took partial effect, so nothing further is sent after it.
+    if (isIncompleteOutcome(e)) throw e
     console.debug('[expireStaleWagers] cleanup skipped:', e.message)
   }
 }
@@ -667,6 +671,8 @@ export function useFriendMarketCreation({ onMarketCreated } = {}) {
         try {
           receipt = await (activeSigner?.provider || provider).getTransactionReceipt(runResult.txHash)
         } catch { /* relayer/bundler still landing it; wager id resolves once mined */ }
+        // Spec 126: a partial result must not go on to say "Wager created!".
+        await assertCompleteOutcome(receipt, () => getPublicClient(executionChainId))
       }
 
       // Parse WagerCreated event

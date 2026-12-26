@@ -89,6 +89,10 @@ vi.mock('../../lib/bitcoin/gatewayClient', () => ({
   }),
 }))
 
+import { announceSeedChange } from '../../lib/passkey/seedChange'
+import { rememberCredential } from '../../lib/passkey/credentials'
+import { blobStore } from '../../lib/passkey/prfKeys'
+
 const ADDRESS = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
 const BTC_ADDR = 'bc1qexampleaddressxxxxxxxxxxxxxxxxxxxxx0'
 const LEDGER_KEY = 'fairwins.bitcoin.ledger.v1'
@@ -282,5 +286,38 @@ describe('usePortfolio — bitcoin branch (spec 061)', () => {
     seedLedger([BTC_ADDR], 'bitcoin')
     await renderPortfolio()
     expect(fixtures.gatewayCalls.every(([, networkId]) => networkId === 'bitcoin')).toBe(true)
+  })
+})
+
+describe('usePortfolio — after an encryption key switch (B-042)', () => {
+  it('drops the other key’s balance at once, and shows Bitcoin again when its key is back', async () => {
+    rememberCredential({ credentialId: 'c', address: ADDRESS, publicKey: { x: '0x1', y: '0x2' }, prfCapable: true })
+    const use = (seedId) => blobStore().set(ADDRESS, 'c', { v: 1, iv: 'x', ct: seedId, seedId })
+    use('A')
+    seedLedger()
+    const all = JSON.parse(localStorage.getItem(LEDGER_KEY))
+    for (const ledger of Object.values(all)) ledger.seedId = 'A'
+    localStorage.setItem(LEDGER_KEY, JSON.stringify(all))
+    fixtures.lookupResult = {
+      ok: true,
+      tipHeight: 100,
+      results: [{ address: BTC_ADDR, confirmedSats: 50_000, pendingSats: 0, utxos: [utxo(50_000)] }],
+    }
+    await renderPortfolio()
+    expect(aggFor('BTC')).toBeTruthy()
+    expect(latest.bitcoinLocked).toBe(false)
+    const asked = fixtures.gatewayCalls.length
+
+    use('B')
+    await act(async () => announceSeedChange())
+    await waitFor(() => expect(latest.bitcoinLocked).toBe(true))
+    expect(aggFor('BTC')).toBeUndefined()
+    expect(latest.failedAssets).not.toContain('BTC')
+    expect(fixtures.gatewayCalls).toHaveLength(asked)
+
+    use('A')
+    await act(async () => announceSeedChange())
+    await waitFor(() => expect(aggFor('BTC')).toBeTruthy())
+    expect(latest.bitcoinLocked).toBe(false)
   })
 })

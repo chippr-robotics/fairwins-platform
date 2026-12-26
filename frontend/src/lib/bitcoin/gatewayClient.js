@@ -188,15 +188,16 @@ export function createBitcoinGatewayClient({ baseUrl, fetchImpl, timeoutMs = FET
     },
 
     /**
-     * Confirmation status (GET /tx/:txid). An upstream 404 is NOT an error —
-     * the tx is simply not yet known: { ok: true, found: false } and the caller
-     * keeps polling with backoff (contract: "client keeps it pending").
+     * Confirmation status (GET /tx/:txid). `tx_not_found` is NOT an error: the network does not
+     * know the tx, { ok: true, found: false }. It may not have arrived yet, or it was replaced or
+     * evicted; the caller keeps asking for a while and never reads it as "failed". Any other 404
+     * (a wrong route, an unknown network) says nothing about the tx and is a failed read.
      * @returns {Promise<{ok: true, found: boolean, txid: string, confirmed: boolean, blockHeight?: number, confirmations: number} | {ok: false, error: string}>}
      */
     async getTxStatus(network, txid) {
       const r = await request(`/v1/bitcoin/${gatewaySegment(network)}/tx/${encodeURIComponent(txid)}`)
       if (!r.ok) {
-        if (r.error === 'tx_not_found' || r.status === 404) {
+        if (r.error === 'tx_not_found') {
           return { ok: true, found: false, txid, confirmed: false, confirmations: 0 }
         }
         return r

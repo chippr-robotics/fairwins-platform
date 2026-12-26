@@ -8,6 +8,7 @@
  * deployed the market is read-only and no control that would throw is rendered. A request is
  * "requested", never "opened", until the chain executes it.
  */
+import { useIncompleteLock } from '../../hooks/useIncompleteLock'
 import { useState } from 'react'
 import NetworkPill from '../ui/NetworkPill'
 import InfoTip from '../ui/InfoTip'
@@ -57,6 +58,9 @@ export default function HashPerpView() {
   const [openError, setOpenError] = useState(null)
   const [openNotice, setOpenNotice] = useState(null)
   const [footerError, setFooterError] = useState(null)
+  // Spec 126. The poke has no input, so only leaving the view releases it.
+  const openLock = useIncompleteLock(JSON.stringify(form))
+  const pokeLock = useIncompleteLock('poke')
 
   if (chainId == null) {
     return (
@@ -144,6 +148,7 @@ export default function HashPerpView() {
       setOpenNotice(await run('open', call))
       setForm(EMPTY_FORM)
     } catch (err) {
+      openLock.note(err)
       setOpenError(err.message)
     }
   }
@@ -153,6 +158,7 @@ export default function HashPerpView() {
     try {
       await run('poke', pokeCall({ account: tradingAccount, due }))
     } catch (err) {
+      pokeLock.note(err)
       setFooterError(err.message)
     }
   }
@@ -181,6 +187,7 @@ export default function HashPerpView() {
             writeRail={trade.writeRail}
             symbol={symbol}
             busy={trade.busy}
+            locked={openLock.locked}
             onSubmit={open}
             error={openError}
             notice={openNotice}
@@ -266,7 +273,7 @@ export default function HashPerpView() {
         {factoryDeployed && tradingAccount && canWrite && due > 0n && (
           <>
             <p>Executing due requests pays a bounty for each into your trading account balance. You pay the network fee.</p>
-            <button type="button" className="hp-btn-quiet" disabled={trade.busy} onClick={poke}>
+            <button type="button" className="hp-btn-quiet" disabled={trade.busy || pokeLock.locked} onClick={poke}>
               Execute due requests
             </button>
           </>

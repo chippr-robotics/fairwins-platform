@@ -21,6 +21,7 @@ import {
   selectGroupRail,
 } from '../lib/payments/groupPay'
 import { isPasskeySupported } from '../config/passkeySupport'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 /**
  * useGroupPay (release 1.14.0) — pay N recipients with one asset, on whatever rail the acting
@@ -61,7 +62,12 @@ export const GROUP_OUTCOME = Object.freeze({
   PROPOSED: 'proposed',
   FAILED: 'failed',
   SKIPPED: 'skipped',
+  // Spec 126: part of the transaction may have taken effect. Neither sent nor failed.
+  UNCERTAIN: 'uncertain',
 })
+
+/** A thrown payment is "failed" only when it is known that nothing of it happened. */
+const thrownStatus = (err) => (isIncompleteOutcome(err) ? GROUP_OUTCOME.UNCERTAIN : GROUP_OUTCOME.FAILED)
 
 const SCREENING_REASON = 'Flagged by sanctions screening — this payment was not sent.'
 
@@ -95,6 +101,7 @@ const summarise = (outcomes, rail, route, { shape = null, batchSupport = null } 
   proposed: outcomes.filter((o) => o.status === GROUP_OUTCOME.PROPOSED).length,
   failed: outcomes.filter((o) => o.status === GROUP_OUTCOME.FAILED).length,
   skipped: outcomes.filter((o) => o.status === GROUP_OUTCOME.SKIPPED).length,
+  uncertain: outcomes.filter((o) => o.status === GROUP_OUTCOME.UNCERTAIN).length,
 })
 
 /**
@@ -368,7 +375,7 @@ export function useGroupPay({ asset = null } = {}) {
           }))
         } catch (err) {
           const reason = err?.shortMessage || err?.message || 'Could not create the vault proposal.'
-          results = payable.map((p) => ({ ...base(p), status: GROUP_OUTCOME.FAILED, txHash: null, reason }))
+          results = payable.map((p) => ({ ...base(p), status: thrownStatus(err), txHash: null, reason }))
         }
       } else if (railInfo.rail === GROUP_RAIL.VAULT_PROPOSAL) {
         /*
@@ -395,7 +402,7 @@ export function useGroupPay({ asset = null } = {}) {
             })
           } catch (err) {
             results.push({
-              ...base(p), status: GROUP_OUTCOME.FAILED, txHash: null,
+              ...base(p), status: thrownStatus(err), txHash: null,
               reason: err?.shortMessage || err?.message || 'Could not create this proposal.',
             })
           }
@@ -420,7 +427,7 @@ export function useGroupPay({ asset = null } = {}) {
             }
           } catch (err) {
             results.push({
-              ...base(p), status: GROUP_OUTCOME.FAILED, txHash: null,
+              ...base(p), status: thrownStatus(err), txHash: null,
               reason: err?.shortMessage || err?.message || 'This payment failed.',
             })
           }
@@ -428,9 +435,10 @@ export function useGroupPay({ asset = null } = {}) {
       }
     } catch (err) {
       // A rail-level throw (a batch that could not even be submitted) is still reported per
-      // recipient — nothing was sent, and the member should see that for every row.
+      // recipient — nothing was sent, and the member should see that for every row. Except an
+      // incomplete outcome (spec 126), where some of it may have been.
       const reason = err?.shortMessage || err?.message || 'The payment could not be submitted.'
-      results = payable.map((p) => ({ ...base(p), status: GROUP_OUTCOME.FAILED, txHash: null, reason }))
+      results = payable.map((p) => ({ ...base(p), status: thrownStatus(err), txHash: null, reason }))
     }
 
     // Outcomes stay in the member's own row order, skipped ones included.

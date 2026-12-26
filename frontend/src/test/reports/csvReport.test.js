@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, fileName, REPORT_COLUMNS } from '../../data/reports/csvReport'
-import { buildReport } from '../../data/reports/reportBuilder'
+import { buildReport, computeTotals } from '../../data/reports/reportBuilder'
 import { resolveCustomPeriod } from '../../utils/reportPeriods'
 import { makeFixtureDataSource, USER, REGISTRY, CHAIN_ID } from '../fixtures/wagers'
 
@@ -41,5 +41,32 @@ describe('csvReport (FR-006/FR-007/FR-008)', () => {
   it('builds a period-stamped file name', async () => {
     const name = fileName(await fullYearReport())
     expect(name).toBe('wager-report_Polygon_2026-01-01_2026-12-31.csv')
+  })
+})
+
+describe('csvReport totals with a fee that could not be read (spec 126)', () => {
+  const totalsFor = async (fees) => {
+    const base = await fullYearReport()
+    const lineItems = base.lineItems.map((it, i) => ({ ...it, ...fees(i) }))
+    return render({ ...base, lineItems, totals: computeTotals(lineItems, 'MATIC') })
+  }
+
+  it('says unavailable, never 0, when no fee could be read', async () => {
+    const csv = await totalsFor(() => ({ feeNative: null, feeNotKnown: true }))
+    expect(csv).toContain('fees unavailable')
+    expect(csv).not.toMatch(/fees 0 MATIC/)
+    expect(csv).toContain('Network fees not included,5 transactions,the fee could not be read from the chain')
+  })
+
+  it('names what a partial total leaves out', async () => {
+    const csv = await totalsFor((i) => (i === 0 ? { feeNative: null, feeNotKnown: true } : { feeNative: 1, feeNotKnown: false }))
+    expect(csv).toContain('fees 4 MATIC')
+    expect(csv).toContain('Network fees not included,1 transaction,')
+  })
+
+  it('is unchanged when every fee was read', async () => {
+    const csv = await totalsFor(() => ({ feeNative: 1, feeNotKnown: false }))
+    expect(csv).toContain('fees 5 MATIC')
+    expect(csv).not.toMatch(/fees unavailable|Network fees not included/)
   })
 })

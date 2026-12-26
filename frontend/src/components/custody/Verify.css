@@ -313,6 +313,17 @@
   font-size: 0.875rem;
 }
 
+/* Read out, not shown: the same words are the title of the result below it. */
+.verify-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .verify-result p {
   margin: 0;
   line-height: 1.5;
@@ -371,8 +382,9 @@
   background: color-mix(in srgb, var(--semantic-warning) 10%, transparent);
 }
 
+/* Amber as text has its own token: the mixed one measured 3.08:1 here on light. */
 .verify-result--unknown .verify-result-title {
-  color: color-mix(in srgb, var(--semantic-warning) 72%, var(--text-primary));
+  color: var(--warning-text);
 }
 
 .verify-result--unknown .verify-result-icon {

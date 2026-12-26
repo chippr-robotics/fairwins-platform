@@ -28,10 +28,10 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 |---|---|
 | Spec directories | 129 |
 | With a member-facing flow | 103 |
-| Member-facing flows | 257 |
-| 🟢 covered | 203 |
+| Member-facing flows | 258 |
+| 🟢 covered | 207 |
 | 🟡 partial | 5 |
-| 🔴 absent | 40 |
+| 🔴 absent | 37 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-99 flows — 🟢 74 · 🟡 5 · 🔴 12 · ⚪ 8 · covered-but-not-proven 0
+100 flows — 🟢 75 · 🟡 5 · 🔴 12 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -205,6 +205,7 @@ establish the outcome. They are listed in full at the end of this document.
 | `bitcoin.receive-address-rotates` | Get a fresh receive address that is never reissued | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-01, BTC-02) |  |
 | `bitcoin.missing-seed` | Be told when this browser does not hold the wallet's key, instead of being shown a different, empty wallet | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-04) |  |
 | `bitcoin.restore-from-phrase` | Write the wallet's key down as words, restore it where it is missing, and get the same Bitcoin wallet back | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-05) |  |
+| `bitcoin.switch-key` | Switch between two encryption keys saved for one passkey, see each one's Bitcoin wallet, and lose neither | 🟢 covered | flow | `account-native` | `bitcoin-receive.cy.js` (BTC-06) |  |
 
 ### `062-legacy-account-recovery` — Legacy account recovery
 
@@ -388,7 +389,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Disclosure — a member consents to a cost
 
-26 flows — 🟢 20 · 🟡 0 · 🔴 5 · ⚪ 1 · covered-but-not-proven 0
+26 flows — 🟢 21 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -504,11 +505,11 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-04) |  |
 
 ## Access — gating, identity and permission
 
-67 flows — 🟢 49 · 🟡 0 · 🔴 18 · ⚪ 0 · covered-but-not-proven 1
+67 flows — 🟢 50 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -750,11 +751,11 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-05) |  |
 
 ## Information — read-only surfaces
 
-61 flows — 🟢 57 · 🟡 0 · 🔴 4 · ⚪ 0 · covered-but-not-proven 12
+61 flows — 🟢 58 · 🟡 0 · 🔴 3 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -1025,7 +1026,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `frame-reads.partial-result` | A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `frame-reads.partial-result` | A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure | 🟢 covered | flow | `no-chain` | `54-frame-reads.cy.js` (FR-01, FR-02) |  |
 
 ## No member consequence
 

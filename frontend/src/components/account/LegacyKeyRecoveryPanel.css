@@ -378,6 +378,10 @@
   color: var(--text-muted);
 }
 
+.lkr-outcome--uncertain .lkr-outcome__status {
+  color: var(--warning-text);
+}
+
 .lkr-outcome--failed .lkr-outcome__status {
   color: var(--danger-color);
 }

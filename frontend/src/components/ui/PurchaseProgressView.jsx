@@ -40,6 +40,7 @@ function PurchaseProgressView({
   activeStep = null,
   canContinueAnyway = false,
   onRetry,
+  incompleteOutcome = false,
   onContinueAnyway,
 }) {
   const positionLabel = total > 0 ? `Step ${Math.min(completedCount + 1, total)} of ${total}` : ''
@@ -109,11 +110,13 @@ function PurchaseProgressView({
         })}
       </ol>
 
-      {status === 'failed' && (
+      {status === 'failed' && (!incompleteOutcome || canContinueAnyway) && (
         <div className="ppm-progress-actions">
-          <button type="button" className="ppm-btn-primary" onClick={onRetry}>
-            Retry
-          </button>
+          {!incompleteOutcome && (
+            <button type="button" className="ppm-btn-primary" onClick={onRetry}>
+              Retry
+            </button>
+          )}
           {canContinueAnyway && (
             <button type="button" className="ppm-btn-secondary" onClick={onContinueAnyway}>
               Continue anyway

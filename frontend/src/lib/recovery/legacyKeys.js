@@ -48,6 +48,7 @@ import { TRANSFER_ABI } from '../transfer/eip3009Transfer'
 import { loadLegacyRecoveredKeys, saveLegacyRecoveredKeys } from './legacyRecoveredKeysStore'
 import { getAssertion } from '../passkey/credentials'
 import { prfSalt, EncryptionUnavailable } from '../passkey/prfKeys'
+import { incompleteOutcomeMessage } from '../chains/receiptOutcome'
 
 // PBKDF2 work factor. OWASP's 2023 floor for PBKDF2-HMAC-SHA256 is 600k; we sit
 // above it. Stored per-entry so a future bump stays backward-compatible.
@@ -617,6 +618,15 @@ export async function quoteAllAssets({ kind, secret, chainId, client, registry, 
 }
 
 /**
+ * A leg that threw. `uncertain` (spec 126) is a transaction that may have moved the asset anyway:
+ * it is not "failed", and the surface must not offer the sweep again.
+ */
+function failedLeg(e) {
+  const incomplete = incompleteOutcomeMessage(e)
+  return incomplete ? { status: 'uncertain', error: incomplete } : { status: 'failed', error: describeTransferFailure(e) }
+}
+
+/**
  * Sweep ALL supported assets held by the legacy key to `to`. Transfers each
  * ERC-20 first, then the native currency last (leaving a gas reserve so the
  * transaction pays for itself). A single asset failing NEVER aborts the rest —
@@ -624,7 +634,7 @@ export async function quoteAllAssets({ kind, secret, chainId, client, registry, 
  * are never stranded.
  *
  * @param {(outcome: object) => void} [onProgress] - called after each asset
- * @returns {Promise<Array<{ asset: object, status: 'sent'|'skipped'|'failed',
+ * @returns {Promise<Array<{ asset: object, status: 'sent'|'skipped'|'failed'|'uncertain',
  *   txHash?: string, error?: string, detail?: object }>>}
  */
 export async function sweepAllAssets({ kind, secret, to, chainId, client, registry, onProgress }) {
@@ -778,7 +788,7 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
         record({ asset, status: 'sent', txHash: coinTx.hash })
       } catch (e) {
         if (coinTx) coinSpent += coinSpentBy(coinTx, e?.receipt, price)
-        record({ asset, status: 'failed', error: describeTransferFailure(e), detail })
+        record({ asset, ...failedLeg(e), detail })
       }
       continue
     }
@@ -811,8 +821,7 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
       const tracked = quotedCoin > coinSpent ? quotedCoin - coinSpent : 0n
       record({
         asset,
-        status: 'failed',
-        error: describeTransferFailure(e),
+        ...failedLeg(e),
         detail: outcomeDetail({
           gasPrice: price,
           gasLimit: asBigInt(tokenTx?.gasLimit),

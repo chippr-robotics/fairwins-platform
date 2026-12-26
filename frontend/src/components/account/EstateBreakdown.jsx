@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { formatUsd } from '../../lib/account/format'
 import { estateByNetwork, estateByCategory } from '../../lib/account/estateBreakdown'
 import SensitiveValue from '../common/SensitiveValue'
+import BitcoinLockedNote from '../wallet/BitcoinLockedNote'
 import './EstateBreakdown.css'
 
 /**
@@ -41,7 +42,7 @@ function BarRows({ rows, max, groupLabel }) {
  * exclusion is disclosed.
  */
 function EstateBreakdown({ portfolio }) {
-  const { status, holdings = [], categories = [], totalUsd = 0, failedAssets = [] } = portfolio || {}
+  const { status, holdings = [], categories = [], totalUsd = 0, failedAssets = [], bitcoinLocked = false } = portfolio || {}
 
   const byNetwork = useMemo(() => estateByNetwork(holdings), [holdings])
   const byCategory = useMemo(() => estateByCategory(categories), [categories])
@@ -99,6 +100,7 @@ function EstateBreakdown({ portfolio }) {
           Could not read: {failedAssets.join(', ')} — totals may be partial.
         </p>
       )}
+      {bitcoinLocked && <BitcoinLockedNote className="estate-note" />}
       {byNetwork.unpricedCount > 0 && (
         <p className="estate-note">
           {byNetwork.unpricedCount} holding{byNetwork.unpricedCount === 1 ? '' : 's'} without an

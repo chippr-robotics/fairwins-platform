@@ -619,3 +619,15 @@ describe('describeTransferFailure', () => {
     })
   })
 })
+
+describe('sweepAllAssets — a leg that may have moved the asset (spec 126)', () => {
+  it('is uncertain, not failed', async () => {
+    const node = makeNode({ native: 10n ** 17n, [USDC]: 5_000_000n })
+    node.client.waitForTransactionReceipt = async () => {
+      throw Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED' })
+    }
+    const outcomes = await sweep(node)
+    expect(outcomes.map((o) => o.status)).toEqual(['uncertain', 'uncertain'])
+    expect(outcomes[0].error).toBe('could not tell')
+  })
+})

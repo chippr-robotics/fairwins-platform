@@ -104,6 +104,7 @@ import {
 } from '../../lib/bridge/bridgeRouter'
 import { decodeEventLog } from 'viem'
 import { SPOKE_POOL_ABI } from '../../lib/bridge/bridgeStatus'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 import {
   BRIDGE_DISCLOSURE,
   BRIDGE_TIPS,
@@ -705,6 +706,26 @@ export default function BridgeView({ onRecorded } = {}) {
       setAmountText('')
       setQuoteState({ status: 'idle', quote: null, error: null })
     } catch (err) {
+      const incomplete = incompleteOutcomeMessage(err)
+      if (incomplete) {
+        // Spec 126 — part of a frame transaction may have taken effect. A deposit log that survived
+        // IS a deposit, so it is tracked; and the amount is cleared so one tap cannot send it again.
+        const hash = err?.receipt?.hash ?? null
+        const deposited = depositIdFromReceipt(err?.receipt) != null
+        const recorded = deposited && hash
+          ? await recordSubmission({ txHash: hash, originChainId: source.chainId })
+          : false
+        if (recorded) onRecorded?.()
+        setAmountText('')
+        setQuoteState({ status: 'idle', quote: null, error: null })
+        setTxState({
+          step: 'error',
+          txUrl: null,
+          note: null,
+          error: recorded ? `${incomplete} The bridge deposit itself went through and is tracked below.` : incomplete,
+        })
+        return
+      }
       const rejected = /rejected|denied|cancelled|not allowed|abort/i.test(err?.message || '')
       setTxState({
         step: 'error',

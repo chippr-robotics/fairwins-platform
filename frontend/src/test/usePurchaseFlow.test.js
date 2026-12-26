@@ -434,3 +434,24 @@ describe('usePurchaseFlow — the identity is bound at confirm (spec 098 FR-013)
     expect(result.current.status).toBe('succeeded')
   })
 })
+
+describe('usePurchaseFlow — an incomplete outcome is never retried (spec 126)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resolveMembershipIntentParams.mockResolvedValue(INTENT_PARAMS)
+    checkApprovalNeeded.mockResolvedValue(false)
+  })
+
+  it('refuses to pay again', async () => {
+    purchaseRoleWithStablecoin.mockRejectedValue(
+      new Error('Purchase failed', {
+        cause: Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED' }),
+      }),
+    )
+    const { result } = renderHook(() => usePurchaseFlow())
+    await act(async () => { await result.current.start(baseParams()) })
+    expect(result.current.incompleteOutcome).toBe(true)
+    await act(async () => { await result.current.retry() })
+    expect(purchaseRoleWithStablecoin).toHaveBeenCalledTimes(1)
+  })
+})

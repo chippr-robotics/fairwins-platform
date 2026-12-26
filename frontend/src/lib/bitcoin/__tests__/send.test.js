@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { HDKey } from '@scure/bip32'
+import { pendingSendStore } from '../pendingSends'
 import { prepareSend, executeSend, isQuoteFresh, FEE_QUOTE_TTL_MS } from '../send'
 import { encodeAddress } from '../addresses'
 
@@ -163,6 +164,23 @@ describe('executeSend (FR-012/014)', () => {
     }
     const res = await executeSend({ plan: plan([coin(100_000)]), keyFor, gateway })
     expect(res).toMatchObject({ ok: false, error: 'broadcast_rejected', message: 'min relay fee not met' })
+  })
+
+  it('a refused second try does not forget a first one that may have arrived', async () => {
+    localStorage.clear()
+    const pendingSends = pendingSendStore()
+    const same = plan([coin(100_000)])
+    const send = (answer) =>
+      executeSend({ plan: same, keyFor, account: '0xAA', pendingSends, gateway: { broadcast: async () => answer } })
+    await send({ ok: false, error: 'timeout' })
+    await send({ ok: false, error: 'broadcast_rejected', message: 'txn-already-in-mempool' })
+    expect(pendingSends.list('0xAA')).toHaveLength(1)
+  })
+
+  it('a record that cannot be written never stops the send', async () => {
+    const pendingSends = { add: () => { throw new Error('storage') } }
+    const gateway = { broadcast: async () => ({ ok: true, txid: 'x' }) }
+    expect(await executeSend({ plan: plan([coin(100_000)]), keyFor, gateway, account: '0xAA', pendingSends })).toMatchObject({ ok: true })
   })
 
   it('missing key material fails as signing_failed (never a partial broadcast)', async () => {

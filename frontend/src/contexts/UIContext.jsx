@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { UIContext } from './UIContext'
 
 export function UIProvider({ children }) {
@@ -8,9 +8,12 @@ export function UIProvider({ children }) {
   const [error, setError] = useState(null)
 
   // Notification system (for user feedback messages)
-  const showNotification = useCallback((message, type = 'info', duration = 5000) => {
-    const id = Date.now()
-    setNotification({ id, message, type })
+  // Spec 126: `hold` marks a notice that money may have moved. A mini-app's own toast (`fromApp`)
+  // does not replace it; dismissing it, or a later message from the host's own screens, does.
+  const lastIdRef = useRef(0)
+  const showNotification = useCallback((message, type = 'info', duration = 5000, { hold = false, fromApp = false } = {}) => {
+    const id = ++lastIdRef.current
+    setNotification((prev) => (fromApp && prev?.hold ? prev : { id, message, type, hold }))
     
     if (duration > 0) {
       setTimeout(() => {

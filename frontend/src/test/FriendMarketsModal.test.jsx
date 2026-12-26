@@ -13,6 +13,7 @@ import {
   DexProvider,
   PriceProvider
 } from '../contexts'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 // The exposed oracle resolution tabs (Chainlink Data Feed / Functions / UMA) are
 // gated by VITE_ORACLE_MODELS, which constants/wagerDefaults reads ONCE at module
@@ -1136,6 +1137,37 @@ describe('FriendMarketsModal', () => {
       expect(screen.queryByText(/they cannot take a side/i)).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'About: Arbitrator Address' }))
       expect(screen.getByRole('note')).toHaveTextContent(/they cannot take a side/i)
+    })
+  })
+
+  describe('an incomplete outcome (spec 126)', () => {
+    const submit = async (onCreate) => {
+      renderWithProviders(<FriendMarketsModal {...defaultProps} onCreate={onCreate} />)
+      await userEvent.type(screen.getByLabelText(/what's the bet/i, { selector: 'input' }), 'Rain tomorrow')
+      await userEvent.type(screen.getByLabelText(/opponent address/i), '0xabcdef1234567890123456789012345678901234')
+      const button = screen.getByRole('button', { name: /create wager/i })
+      await userEvent.click(button)
+      return button
+    }
+
+    it('creates once, and a changed input releases it', async () => {
+      const onCreate = vi.fn().mockRejectedValue(incompleteError())
+      const button = await submit(onCreate)
+      expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+      expect(button).toBeDisabled()
+      await userEvent.click(button)
+      expect(onCreate).toHaveBeenCalledTimes(1)
+      await userEvent.type(screen.getByLabelText(/what's the bet/i, { selector: 'input' }), '!')
+      expect(button).toBeEnabled()
+    })
+
+    it('keeps the retry and the text of an ordinary failure', async () => {
+      const onCreate = vi.fn().mockRejectedValue(new Error('the node refused it'))
+      const button = await submit(onCreate)
+      expect(await screen.findByText('the node refused it')).toBeInTheDocument()
+      expect(button).toBeEnabled()
+      await userEvent.click(button)
+      await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(2))
     })
   })
 })

@@ -152,3 +152,23 @@ describe('useTransfer balances', () => {
     expect(result.current.balanceOf(TRANSFER_KIND.NATIVE)).toBe('3.5')
   })
 })
+
+describe('useTransfer and an incomplete outcome (spec 126)', () => {
+  it('is not recorded as a failed transfer', async () => {
+    const { recordTransfer, updateTransfer } = await import('../lib/transfer/transferStore')
+    recordTransfer.mockReturnValue({ id: 't1' })
+    updateTransfer.mockClear()
+    wallet.loginMethod = 'eoa'
+    wallet.signer = { sendTransaction: vi.fn().mockRejectedValue(Object.assign(new Error('We could not tell.'), { code: 'OUTCOME_UNRESOLVED' })) }
+    const { result } = renderHook(() => useTransfer())
+    await act(async () => {
+      await result.current
+        .send({ asset: { kind: 'native', chainId: 137, symbol: 'MATIC', decimals: 18 }, to: ACCOUNT, amount: '1' })
+        .catch(() => {})
+    })
+    const [, , update] = updateTransfer.mock.calls.at(-1)
+    expect(update.error).toBe('We could not tell.')
+    expect(update.status).not.toBe('failed')
+    wallet.signer = {}
+  })
+})

@@ -53,6 +53,7 @@ vi.mock('wagmi', () => ({
 }))
 
 import TradePanel from '../components/fairwins/TradePanel'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 // Real config addresses — the pair universe is built from networks.js itself.
 const POLYGON = {
@@ -655,5 +656,39 @@ describe('TradePanel — session rails (passkey & gasless)', () => {
     render(<TradePanel />)
 
     expect(screen.getByText('Network fee applies')).toBeInTheDocument()
+  })
+})
+
+describe('TradePanel and an incomplete outcome (spec 126)', () => {
+  beforeEach(() => {
+    mockUseWallet.mockReturnValue({ isConnected: true, chainId: 137 })
+    mockUseChainTokens.mockReturnValue({ native: 'POL', stable: 'USDC' })
+  })
+  const order = async (swap) => {
+    mockUseDex.mockReturnValue(polygonDex({ swap }))
+    render(<TradePanel />)
+    fireEvent.change(screen.getByLabelText('You pay'), { target: { value: '1' } })
+    const button = await screen.findByRole('button', { name: /^Swap \w+ for/ })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    return button
+  }
+
+  it('places the order once', async () => {
+    const swap = vi.fn().mockRejectedValue(incompleteError())
+    const button = await order(swap)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(swap).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the retry and the text of an ordinary failure', async () => {
+    const swap = vi.fn().mockRejectedValue(new Error('the node refused it'))
+    const button = await order(swap)
+    expect(await screen.findByText(/the node refused it/)).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    await waitFor(() => expect(swap).toHaveBeenCalledTimes(2))
   })
 })

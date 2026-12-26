@@ -20,16 +20,19 @@ function BackupPanel({ defaultOpen = false }) {
   const [restoreOpen, setRestoreOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
   const [mode, setMode] = useState('merge')
+  // The backup opened, but with a saved key that is not the one in use (B-042).
+  const [otherKey, setOtherKey] = useState(false)
 
   useEffect(() => { refreshStatus() }, [refreshStatus])
 
   const busy = status === 'backing-up' || status === 'restoring'
 
   // Close the restore sheet and reset to the safe default — so reopening never lands on destructive Replace.
-  const closeRestore = () => { setRestoreOpen(false); setMode('merge') }
+  const closeRestore = () => { setRestoreOpen(false); setMode('merge'); setOtherKey(false) }
   const onRestoreConfirm = async () => {
-    const res = await restore(mode)
+    const res = await restore(mode, { allowOtherKey: otherKey })
     if (res?.restored) closeRestore()
+    else if (res?.reason === 'other-key') setOtherKey(true)
   }
   const onRemoveConfirm = async () => {
     await remove()
@@ -145,10 +148,19 @@ function BackupPanel({ defaultOpen = false }) {
         {mode === 'replace' && (
           <p className="backup-warn" role="alert">Replace will overwrite your current address book and preferences with the backup.</p>
         )}
+        {otherKey && (
+          <p className="backup-warn" role="alert">
+            Nothing has been restored yet. This backup is locked with another encryption key saved in this browser, not
+            the one in use, so it may be older than you expect. If you go on,{' '}
+            {mode === 'replace'
+              ? 'it overwrites your current address book and preferences.'
+              : 'it is added to your data, and your preferences are replaced by the ones in it.'}
+          </p>
+        )}
         <div className="action-sheet__actions">
           <button type="button" className="backup-btn" onClick={closeRestore} disabled={busy}>Cancel</button>
           <button type="button" className="backup-btn backup-btn-primary" onClick={onRestoreConfirm} disabled={busy}>
-            {status === 'restoring' ? 'Restoring…' : mode === 'replace' ? 'Confirm replace' : 'Confirm merge'}
+            {status === 'restoring' ? 'Restoring…' : otherKey ? 'Restore it anyway' : mode === 'replace' ? 'Confirm replace' : 'Confirm merge'}
           </button>
         </div>
       </ActionSheet>

@@ -6,15 +6,18 @@ Nothing is stored. These are the values passed between parts.
 
 `'none' | 'delegated' | 'retired' | 'contract'`, from `classifyAccountCode(code)`.
 
-- `code` is a hex string, `'0x'`, or `undefined` (viem's answer for no code).
-- Anything else throws. A failed read must be handled before this point; it has no class.
+- `code` is a hex-byte string; `'0x'` for no code. A runtime whose client answers `undefined` for no
+  code (viem) maps that to `'0x'` at its own call site.
+- Anything else throws, so a broken provider never reads as an ordinary account. A failed read must
+  be handled before this point; it has no class.
 - Comparison ignores letter case. `delegated` needs exactly 23 bytes.
 
 ## AccountKeyVerdict (gateway)
 
 `'live' | 'retired' | 'ask-account' | 'unverifiable'`: the class mapped for a verifier.
 `none` and `delegated` give `live`; `contract` gives `ask-account`; a failed read or a missing
-provider gives `unverifiable`.
+provider gives `unverifiable`. A verifier accepts only `live`, or an ERC-1271 yes after
+`ask-account`, so an unknown verdict is refused.
 
 ## VerifyResult (frontend, extended)
 

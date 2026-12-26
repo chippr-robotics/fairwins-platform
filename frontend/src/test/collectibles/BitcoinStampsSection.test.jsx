@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { axe } from 'vitest-axe'
 import BitcoinStampsSection from '../../components/collectibles/BitcoinStampsSection'
 import { useBitcoinStamps } from '../../hooks/useBitcoinStamps'
@@ -46,6 +47,12 @@ beforeEach(() => {
 })
 
 describe('BitcoinStampsSection', () => {
+  it('says that the wallet needs unlocking after a key switch, and shows no Stamps (B-042)', () => {
+    useBitcoinStamps.mockReturnValue(hookState({ status: 'locked', stamps: [] }))
+    render(<BitcoinStampsSection />, { wrapper: MemoryRouter })
+    expect(screen.getByText(/your bitcoin is not shown here/i)).toBeInTheDocument()
+  })
+
   it('renders each Stamp as a labeled card with a Protected badge (FR-017)', () => {
     render(<BitcoinStampsSection />)
     expect(screen.getByRole('heading', { name: 'Bitcoin Stamps' })).toBeInTheDocument()

@@ -10,7 +10,7 @@
  * only after a member has typed their message is a worse experience than being told first.
  */
 
-import { useCallback, useContext, useMemo, useState } from 'react'
+import { useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { useWallet } from './useWalletManagement'
 import { CustodyContext } from '../contexts/CustodyContext'
 import { readSession } from '../connectors/passkey'
@@ -36,6 +36,9 @@ export function useMessageSigning({ deps = {} } = {}) {
 
   const [verifying, setVerifying] = useState(false)
   const [verdict, setVerdict] = useState(null)
+  // Editing any field retires the verdict AND any check still in flight: an answer about the old
+  // text must not land beside the new text.
+  const checkRun = useRef(0)
 
   // Acting as a recovered legacy account (spec 062) signs with THAT key, so the proof is
   // attributed to the recovered address the member is presenting — not to the wallet that
@@ -135,10 +138,11 @@ export function useMessageSigning({ deps = {} } = {}) {
    */
   const verify = useCallback(
     async (claim) => {
+      const run = ++checkRun.current
       setVerifying(true)
       try {
         const result = await (deps.verifyMessage ?? verifyMessage)(claim)
-        setVerdict(result)
+        if (run === checkRun.current) setVerdict(result)
         return result
       } catch (error) {
         console.error('Signature check failed unexpectedly:', error)
@@ -148,7 +152,7 @@ export function useMessageSigning({ deps = {} } = {}) {
           signer: null,
           reason: 'Something went wrong while checking this signature, so nothing could be established about it. Try again.',
         }
-        setVerdict(result)
+        if (run === checkRun.current) setVerdict(result)
         return result
       } finally {
         setVerifying(false)
@@ -158,15 +162,16 @@ export function useMessageSigning({ deps = {} } = {}) {
   )
 
   /**
-   * The explicit escalation, for the one outcome the offline check cannot settle: ask the claimed
-   * account itself, on a network the member names. Same never-reject contract as `verify`.
+   * The explicit escalation, for what the offline check cannot know: ask about the claimed account, on
+   * a network the member names. Same never-reject contract as `verify`.
    */
   const checkOnChain = useCallback(
     async (claim) => {
+      const run = ++checkRun.current
       setVerifying(true)
       try {
         const result = await (deps.verifyOnChain ?? verifyOnChain)(claim)
-        setVerdict(result)
+        if (run === checkRun.current) setVerdict(result)
         return result
       } catch (error) {
         console.error('On-chain signature check failed unexpectedly:', error)
@@ -177,7 +182,7 @@ export function useMessageSigning({ deps = {} } = {}) {
           canCheckOnChain: true,
           reason: 'Something went wrong while asking that account, so nothing could be established. Try again.',
         }
-        setVerdict(result)
+        if (run === checkRun.current) setVerdict(result)
         return result
       } finally {
         setVerifying(false)
@@ -186,7 +191,10 @@ export function useMessageSigning({ deps = {} } = {}) {
     [deps],
   )
 
-  const clearVerdict = useCallback(() => setVerdict(null), [])
+  const clearVerdict = useCallback(() => {
+    checkRun.current += 1
+    setVerdict(null)
+  }, [])
 
   return {
     address: activeAddress,

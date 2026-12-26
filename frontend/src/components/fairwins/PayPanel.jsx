@@ -23,6 +23,7 @@ import { ASSET_ACTIVITIES } from '../../lib/assets/assetActivity'
 import { getDefaultCurrencyKind } from '../../utils/homePreference'
 import { parsePaymentRequest, NOTE_MAX_LENGTH } from '../../lib/payments/paymentRequest'
 import { GROUP_RAIL, validateRecipients } from '../../lib/payments/groupPay'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '')
 
@@ -37,6 +38,7 @@ function groupNotice(summary) {
   if (summary?.pending) parts.push(`${summary.pending} still confirming`)
   if (summary?.failed) parts.push(`${summary.failed} failed`)
   if (summary?.skipped) parts.push(`${summary.skipped} skipped`)
+  if (summary?.uncertain) parts.push(`${summary.uncertain} to check`)
   return `Group payment: ${parts.join(', ') || 'nothing was sent'}.`
 }
 
@@ -325,6 +327,8 @@ function PayPanel({ onSuccess }) {
     } catch (err) {
       setConfirming(false)
       setFormError(err?.shortMessage || err?.message || 'Transfer failed.')
+      // Spec 126 — part of it may have taken effect: one tap must not send it again.
+      if (isIncompleteOutcome(err)) setAmount('')
     }
   }, [send, selectedAsset, toResolved, amount, symbol, showNotification, resetDraft, onSuccess])
 
@@ -338,7 +342,7 @@ function PayPanel({ onSuccess }) {
     try {
       const res = await groupPay.submitGroup({ asset: selectedAsset, recipients: allRecipients })
       setGroupResult(res)
-      const clean = !res.summary?.failed && !res.summary?.skipped
+      const clean = !res.summary?.failed && !res.summary?.skipped && !res.summary?.uncertain
       showNotification(groupNotice(res.summary), clean ? 'success' : 'info')
       onSuccess?.(res)
     } catch (err) {

@@ -1751,6 +1751,17 @@
           ]
         },
         {
+          "id": "bitcoin.switch-key",
+          "name": "Switch between two encryption keys saved for one passkey, see each one's Bitcoin wallet, and lose neither",
+          "status": "covered",
+          "tier": "account-native",
+          "depth": "flow",
+          "risk": "custody",
+          "tests": [
+            "frontend/cypress/e2e/passkey/bitcoin-receive.cy.js::BTC-06"
+          ]
+        },
+        {
           "id": "bitcoin.fee-quote-expiry",
           "name": "Be refused a stale fee quote rather than signing at the wrong fee",
           "status": "covered",
@@ -4046,34 +4057,38 @@
         {
           "id": "retired-key.verify-wording",
           "name": "Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status",
-          "status": "absent",
-          "tier": "none",
+          "status": "covered",
+          "tier": "no-chain",
           "proposedTier": "no-chain",
-          "depth": "none",
+          "depth": "flow",
           "risk": "disclosure",
-          "tests": [],
-          "issue": "#1786"
+          "tests": [
+            "frontend/cypress/e2e/fast/30-verify-message.cy.js::VF-04"
+          ]
         },
         {
           "id": "retired-key.verify-onchain",
           "name": "Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable",
-          "status": "absent",
-          "tier": "none",
+          "status": "covered",
+          "tier": "no-chain",
           "proposedTier": "no-chain",
-          "depth": "none",
+          "depth": "flow",
           "risk": "access",
-          "tests": [],
-          "issue": "#1786"
+          "tests": [
+            "frontend/cypress/e2e/fast/30-verify-message.cy.js::VF-05"
+          ]
         },
         {
           "id": "frame-reads.partial-result",
           "name": "A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
           "risk": "information",
-          "tests": [],
+          "tests": [
+            "frontend/cypress/e2e/fast/54-frame-reads.cy.js::FR-01",
+            "frontend/cypress/e2e/fast/54-frame-reads.cy.js::FR-02"
+          ],
           "issue": "#1786"
         }
       ]

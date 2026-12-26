@@ -26,11 +26,12 @@
  *     ...and membership active         -> accepted @ member
  *     ...and membership unreadable     -> accepted @ address   (see above)
  *   signature invalid / expired / revoked -> rejected
+ *   key retired on the reference chain -> rejected (`key_retired`, spec 126)
  *   reference chain unreachable        -> unverifiable  (401 would say "forged" and be wrong)
  *
  * A contract account (a passkey member) has no public key, so ECDSA recovery does not produce their
  * address and the ERC-1271 leg is a network read. If that read cannot be made the answer is
- * UNKNOWN — never "invalid".
+ * UNKNOWN — never "invalid". The same holds for the account-code read behind an ECDSA match.
  */
 
 import { verifyGrantCredential } from '../../memberApi/auth.js'
@@ -57,6 +58,9 @@ function bearerToken(req) {
  * @param {number} deps.clockSkewSec
  * @param {number} deps.maxTtlDays
  * @param {() => number} [deps.now] unix seconds
+ * @param {number} [deps.referenceChainId]
+ * @param {string} [deps.network] reference network name, for refusal reasons
+ * @param {{read: Function}} [deps.accountKeys] the gateway's shared code cache
  */
 export function createGrantVerifier({
   referenceProvider,
@@ -65,6 +69,9 @@ export function createGrantVerifier({
   clockSkewSec,
   maxTtlDays,
   now = () => Math.floor(Date.now() / 1000),
+  referenceChainId,
+  network,
+  accountKeys,
 }) {
   return {
     kind: KIND,
@@ -86,6 +93,9 @@ export function createGrantVerifier({
           clockSkewSec,
           maxTtlDays,
           nowSec: now(),
+          chainId: referenceChainId,
+          network,
+          accountKeys,
         }))
       } catch (err) {
         // The extracted core throws GatewayError with the status that carries the meaning. 503 is

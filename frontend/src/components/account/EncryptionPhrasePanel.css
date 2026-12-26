@@ -52,3 +52,64 @@
   font-size: 1rem;
   resize: vertical;
 }
+
+.encryption-phrase__saved {
+  margin-top: 16px;
+}
+
+.encryption-phrase__saved h4,
+.encryption-phrase__side h4 {
+  margin: 0 0 4px;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.encryption-phrase__keys {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.encryption-phrase__keys li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+}
+
+.encryption-phrase__key {
+  display: grid;
+  color: var(--text-secondary);
+}
+
+.encryption-phrase__key strong,
+.encryption-phrase__side strong {
+  color: var(--text-primary);
+}
+
+/* Side by side where there is room for two readable columns, otherwise one under the other. */
+.encryption-phrase__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.encryption-phrase__side {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.encryption-phrase__side .action-sheet__list {
+  margin: 4px 0 0;
+}

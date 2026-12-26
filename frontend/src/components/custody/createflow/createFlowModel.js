@@ -53,6 +53,8 @@ const STATUS_LABEL = {
 /** Member-facing status line for one network row, rules sub-state folded in honestly. */
 export function statusLabelFor(entry) {
   if (!entry) return 'Not selected'
+  // Spec 126: an incomplete outcome is not "failed" or "not installed"; the chain did something.
+  if (entry.incomplete) return 'Check this transaction'
   const base = STATUS_LABEL[entry.status] || entry.status
   if (entry.status === DEPLOY_STATUS.LIVE || entry.status === DEPLOY_STATUS.ALREADY_LIVE) {
     if (entry.rulesStatus === RULES_STATUS.AWAITING_APPROVAL) return `${base} · rules awaiting approval`

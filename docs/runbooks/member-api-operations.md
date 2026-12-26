@@ -343,7 +343,7 @@ Therefore:
 |---|---|---|
 | Every member call returns `503 member_api_unconfigured` | `MEMBER_API_ENABLED` unset, or the unit restarted without the env | Check `/status`; re-apply the env; restart the unit (4.1). |
 | Every call returns `503 member_api_killed` | The module killswitch is on | Confirm it was intentional. If not, clear it and restart. |
-| Widespread `503 auth_unverifiable` | Reference-chain RPC is failing; ERC-1271 checks cannot run | **Do not "fix" this by accepting the signatures.** Check the RPC endpoint; this is a correct answer to an unknown. |
+| Widespread `503 auth_unverifiable` | Reference-chain RPC is failing; account-code reads and ERC-1271 checks cannot run. This includes key revocation: replay revocations once it recovers. Log lines `did not answer; trying it last` name the endpoint; rate-limit errors are answers and log no such line | **Do not "fix" this by accepting the signatures.** Check the RPC endpoint; this is a correct answer to an unknown. |
 | Widespread `503 membership_unreadable` | Same RPC failure on the membership read | Same. A tier that cannot be read is not tier 0. |
 | Widespread `403 sanctioned_signer` | Screening source misconfigured or answering wrongly | Screening fails closed by design. Investigate the source; do not bypass. |
 | Sustained `429` from one account | One member's agent is hot-looping | Confirm from quota counters; contact the member. Kill the module (3.4) only if the gateway is degraded. |
@@ -354,6 +354,7 @@ Therefore:
 | Assistant returns `503 assistant_unconfigured` after a rotation | New secret version added but the unit was not restarted | Restart the unit. Secrets are read at boot. |
 | A member on the **GutterToken** provider reports "key not accepted", "out of credit" or "rate-limited" | Nothing on our side — that rail never touches this gateway | See 3.9. There is no FairWins log, config or secret involved; do not go looking for one. |
 | Model spend spiking | Abuse or a client retry loop | The token budget bounds it already (3.2). To tighten fast, lower `ASSISTANT_TOKEN_BUDGET_PER_ACCOUNT`/`_GLOBAL` and restart — heavy accounts refuse, everyone else keeps working. `ASSISTANT_ENABLED=false` is the blunt fallback. |
+| A member gets `401 key_retired` | Their account turned its original signing key off on the reference chain (code starts `0xef0101`) | Working as designed. Re-minting with the same key is refused too. Do not work around it. |
 | A revoked key works again | The gateway restarted and forgot the in-process set | Expected. Re-submit the revocation (3.5). |
 | A chain reports `not-configured` in `/wagers` | `MEMBER_API_SUBGRAPH_<chainId>` unset | This is honest, not an outage. Set the URL only if that chain should be readable. |
 | The MCP service is unreachable | Cloud Run revision failing, or `FAIRWINS_API_URL` wrong | Check `GET /healthz` on the service, then its `FAIRWINS_API_URL`. It holds no secret — never look for one. |
@@ -385,7 +386,8 @@ Run this after every change. The point is not that the endpoints answer — it i
 3. **An unset chain is `not-configured`, and does not alert.** Absence of configuration is not an
    outage.
 4. **Unknown authentication is `503`, never `401`.** Break the reference-chain RPC and confirm a
-   contract-account token yields `auth_unverifiable`, not `invalid_signature`.
+   contract-account token **and a wallet-account token** (after the 60 s code cache) yield
+   `auth_unverifiable`, not `invalid_signature`.
 5. **Unreadable membership is `503`, never `403`.** Same test on the membership read.
 6. **Revocation admits it is not durable.** Confirm `durable: false` in both the revoke response
    and `/keys/status`.

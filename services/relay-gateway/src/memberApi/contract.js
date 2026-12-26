@@ -58,7 +58,8 @@ export const SCOPE_DESCRIPTIONS = Object.freeze({
  * here. Two codes deserve their reasons stated out loud, because getting them backwards is the
  * defect this module is most able to have:
  *
- *   · `auth_unverifiable` (503) — the ERC-1271 leg could not be run. An RPC timeout is NOT a forged
+ *   · `auth_unverifiable` (503) — a chain read the signature check needed (the account's code, or
+ *     the ERC-1271 call) could not be made. An RPC timeout is NOT a forged
  *     signature. A contract account (a passkey member) has no public key, so only the account can
  *     say whether it stands behind the bytes; when the chain cannot be reached, the honest answer
  *     is "unknown", and answering 401 would tell a legitimate member their own key is invalid.
@@ -74,12 +75,20 @@ export const ERROR_CODES = Object.freeze({
   invalid_token: { status: 401, summary: 'Not an fw1 token, or the grant does not parse.' },
   invalid_signature: {
     status: 401,
-    summary: 'Recovery produced another address AND the account itself declined the digest. Distinct from auth_unverifiable, which means the question could not be asked.',
+    summary:
+      'The account itself declined the digest: recovery produced another address, or it matched the address of a contract account. Distinct from auth_unverifiable, which means the question could not be asked.',
   },
   token_expired: { status: 401, summary: 'The grant’s expiresAt has passed.' },
   token_ttl_exceeded: { status: 401, summary: 'The grant asks for a longer lifetime than this gateway accepts.' },
   token_revoked: { status: 401, summary: 'This key was revoked on this gateway.' },
-  auth_unverifiable: { status: 503, summary: 'The signature could not be checked because the reference chain was unreachable. Unknown is not forged — retry.' },
+  key_retired: {
+    status: 401,
+    summary: 'The account turned its original signing key off on the reference network, so a signature from that key is not accepted.',
+  },
+  auth_unverifiable: {
+    status: 503,
+    summary: 'The signature could not be checked because the reference chain was unreachable (every check now reads the account). Unknown is not forged — retry.',
+  },
   membership_required: { status: 403, summary: 'The account has no active paid membership.' },
   membership_unreadable: { status: 503, summary: 'Membership could not be read. An unreadable tier is never treated as no membership — retry.' },
   sanctioned_signer: { status: 403, summary: 'The account failed sanctions screening.' },

@@ -17,6 +17,7 @@ import { useBitcoinWallet, __resetBitcoinWalletForTests } from '../useBitcoinWal
 import { rememberCredential } from '../../lib/passkey/credentials'
 import { addressAt } from '../../lib/bitcoin/derivation'
 import { ledgerStore } from '../../lib/bitcoin/wallet'
+import { ARRIVAL_GRACE_MS, pendingSendStore } from '../../lib/bitcoin/pendingSends'
 import { announceSeedChange } from '../../lib/passkey/seedChange'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
@@ -313,6 +314,175 @@ describe('send pipeline (FR-011…FR-014)', () => {
     gateway.state.confirmed = true
     await waitFor(() => expect(result.current.activity[0].status).toBe('confirmed'))
     await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+  })
+
+  it('a send the network has lost sight of for ten minutes is not called pending, nor failed, and can come back', async () => {
+    let clock = Date.now()
+    const deps = { ...makeDeps(fundedGateway()), now: () => clock, pollMaxMs: Number.MAX_SAFE_INTEGER }
+    const { gateway } = deps
+    const answer = { found: true }
+    gateway.getTxStatus.mockImplementation(async (_, txid) => ({ ok: true, txid, confirmed: false, ...answer }))
+    const { result } = await unlockHook(deps)
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    await act(async () => { await result.current.send.confirmAndSend(plan) })
+    const asked = async () => {
+      const n = gateway.getTxStatus.mock.calls.length
+      await waitFor(() => expect(gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 2))
+    }
+    const status = () => result.current.activity[0].status
+
+    answer.found = false
+    await asked()
+    clock += ARRIVAL_GRACE_MS - 1
+    await asked()
+    expect(status()).toBe('pending')
+    expect(result.current.balances.spendableSats).toBe(0)
+    clock += 1
+    await waitFor(() => expect(status()).toBe('unknown'))
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+
+    // It comes back: a plan reviewed meanwhile is refused, and its coin cannot be planned again.
+    const again = () => result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 30_000, feeRate: 20 })
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const reviewed = again()
+    expect(reviewed.ok).toBe(true)
+    gateway.lookupAddresses.mockImplementation(() => new Promise(() => {})) // the refresh is not what locks it
+    answer.found = true
+    await waitFor(() => expect(status()).toBe('pending'))
+    expect(again()).toMatchObject({ ok: false, error: 'insufficient_funds' })
+    expect(result.current.balances.spendableSats).toBe(0)
+    let res
+    await act(async () => { res = await result.current.send.confirmAndSend(reviewed.plan) })
+    expect(res).toEqual({ ok: false, error: 'coins_in_use' })
+    expect(gateway.broadcast).toHaveBeenCalledTimes(1)
+  })
+
+  it('a send that is lost again does not free a coin that another send is using', async () => {
+    let clock = Date.now()
+    const { gateway, ...rest } = { ...makeDeps(fundedGateway()), now: () => clock, pollMaxMs: Number.MAX_SAFE_INTEGER }
+    const found = { first: true, second: true }
+    gateway.broadcast.mockResolvedValueOnce({ ok: true, txid: 'first' }).mockResolvedValueOnce({ ok: true, txid: 'second' })
+    gateway.getTxStatus.mockImplementation(async (_, txid) => ({ ok: true, txid, confirmed: false, found: found[txid] }))
+    const { result } = await unlockHook({ gateway, ...rest })
+    const spendable = () => result.current.balances.spendableSats
+    const status = (txid) => result.current.activity.find((e) => e.txid === txid).status
+    const send = async () => {
+      await waitFor(() => expect(spendable()).toBe(100_000))
+      await act(async () => { await result.current.send.getFeeQuote() })
+      const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+      await act(async () => { await result.current.send.confirmAndSend(plan) })
+    }
+    const lose = async () => {
+      found.first = false
+      const n = gateway.getTxStatus.mock.calls.length
+      await waitFor(() => expect(gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 4))
+      clock += ARRIVAL_GRACE_MS
+      await waitFor(() => expect(status('first')).toBe('unknown'))
+    }
+    await send()
+    await lose()
+    await send()
+    found.first = true
+    await waitFor(() => expect(status('first')).toBe('pending'))
+    const looked = gateway.lookupAddresses.mock.calls.length
+    await lose()
+    await waitFor(() => expect(gateway.lookupAddresses.mock.calls.length).toBeGreaterThan(looked))
+    await act(async () => { await result.current.refresh() })
+    expect(spendable()).toBe(0)
+  })
+
+  it('goes on asking after half an hour, less often', async () => {
+    let clock = Date.now()
+    const deps = { ...makeDeps(fundedGateway()), now: () => clock, pollIntervalMs: 2, pollMaxMs: 10 }
+    const { result } = await unlockHook(deps)
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    await act(async () => { await result.current.send.confirmAndSend(plan) })
+    clock += 1_000
+    const n = deps.gateway.getTxStatus.mock.calls.length
+    await waitFor(() => expect(deps.gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 2))
+    deps.gateway.state.confirmed = true
+    await waitFor(() => expect(result.current.activity[0].status).toBe('confirmed'))
+  })
+
+  it('a record that cannot be written stops no send', async () => {
+    const { result, gateway } = await readySend()
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    localStorage.setItem('fairwins.bitcoin.pendingSends.v1', '[null]')
+    let res
+    await act(async () => { res = await result.current.send.confirmAndSend(plan) })
+    expect(res.ok).toBe(true)
+    expect(gateway.broadcast).toHaveBeenCalledTimes(1)
+  })
+
+  // B-042: the record that outlives the page, and stops a key switch while a send is on its way.
+  describe('the record of a send', () => {
+    const recorded = () => pendingSendStore().list(ACCOUNT)
+    const sendVia = async (broadcast) => {
+      const ready = await readySend()
+      const real = {}
+      ready.gateway.broadcast.mockImplementation(async (networkId, raw) => {
+        real.during = recorded()
+        return broadcast(real.during[0]?.txid, networkId, raw)
+      })
+      const { plan } = ready.result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+      let res
+      await act(async () => { res = await ready.result.current.send.confirmAndSend(plan) })
+      return { ...ready, res, during: real.during }
+    }
+
+    it('a brief miss noted by a switch check is forgotten once the wallet sees the send', async () => {
+      const { during } = await sendVia(async (txid) => ({ ok: true, txid }))
+      pendingSendStore().setMissingSince(ACCOUNT, during[0].txid, 1)
+      expect(recorded()[0].missingSince).toBe(1)
+      await waitFor(() => expect(recorded()[0].missingSince).toBeUndefined())
+      expect(recorded()).toHaveLength(1)
+    })
+
+    it('is written before the broadcast, and removed once it confirms', async () => {
+      const { gateway, during } = await sendVia(async (txid) => ({ ok: true, txid }))
+      expect(during).toEqual([expect.objectContaining({ networkId: NET, txid: expect.stringMatching(/^[0-9a-f]{64}$/) })])
+      expect(recorded()).toHaveLength(1)
+      gateway.state.confirmed = true
+      await waitFor(() => expect(recorded()).toEqual([]))
+    })
+
+    it.each([
+      ['a refusal clears it', { ok: false, error: 'broadcast_rejected', status: 400 }, 0],
+      ['no answer keeps it: it may have arrived', { ok: false, error: 'timeout', stale: true }, 1],
+      ['so does a server error', { ok: false, error: 'upstream_unavailable', stale: true }, 1],
+    ])('%s', async (_, answer, left) => {
+      const { res } = await sendVia(async () => answer)
+      expect(res.ok).toBe(false)
+      expect(recorded()).toHaveLength(left)
+    })
+
+    it('a switch during the broadcast keeps the send out of the wallet opened next', async () => {
+      const { result, res } = await sendVia(async (txid) => {
+        announceSeedChange()
+        return { ok: true, txid }
+      })
+      expect(res.ok).toBe(true)
+      expect(result.current.activity).toEqual([])
+      expect(recorded()).toHaveLength(1)
+    })
+  })
+
+  it('an unlock that began before a switch does not open the old wallet', async () => {
+    passkeySession()
+    const deps = makeDeps(fundedGateway())
+    deps.resolveSeed.mockImplementationOnce(async () => {
+      announceSeedChange()
+      return SEED.slice()
+    })
+    const { result } = renderHook(() => useBitcoinWallet(deps))
+    let res
+    await act(async () => { res = await result.current.unlock() })
+    expect(res.ok).toBe(false)
+    expect(result.current.status).toBe('locked')
   })
 
   it('explains a shortfall instead of failing later', async () => {

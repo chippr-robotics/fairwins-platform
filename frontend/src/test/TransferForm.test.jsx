@@ -88,6 +88,7 @@ vi.mock('../hooks/useTransfer', async () => {
 })
 
 import TransferForm from '../components/wallet/TransferForm'
+import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 describe('TransferForm', () => {
   beforeEach(() => {
@@ -264,5 +265,42 @@ describe('TransferForm', () => {
     await user.type(screen.getByLabelText('Amount'), '999') // balance is 100
     expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled()
     expect(screen.getByText(/exceeds balance/i)).toBeInTheDocument()
+  })
+})
+
+describe('TransferForm and an incomplete outcome (spec 126)', () => {
+  beforeEach(() => {
+    send.mockReset()
+    holdings = []; isVaultMode = false; vaultList = []; vaultHoldings = []
+  })
+  const toSend = async (user) => {
+    render(<TransferForm />)
+    await user.type(screen.getByLabelText('To'), '0xBbBb000000000000000000000000000000000002')
+    await user.type(screen.getByLabelText('Amount'), '10')
+    const preview = screen.getByRole('button', { name: 'Preview' })
+    await waitFor(() => expect(preview).toBeEnabled())
+    await user.click(preview)
+    return screen.getByRole('button', { name: 'Send' })
+  }
+
+  it('sends once', async () => {
+    const user = userEvent.setup()
+    send.mockRejectedValue(incompleteError())
+    const button = await toSend(user)
+    await user.click(button)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    const again = screen.queryByRole('button', { name: 'Send' })
+    if (again) await user.click(again) // EITHER-WAY: gone or inert; the count below is the claim
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Amount')).toHaveValue('')
+  })
+
+  it('keeps the retry and the text of an ordinary failure', async () => {
+    const user = userEvent.setup()
+    send.mockRejectedValue(new Error('the node refused it'))
+    await user.click(await toSend(user))
+    expect(await screen.findByText(/the node refused it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
   })
 })

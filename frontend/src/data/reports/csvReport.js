@@ -222,8 +222,15 @@ export function render(report) {
   totals.push([
     'Overall',
     `USD ${overall.usdValue.toFixed(2)}`,
-    `fees ${overall.feesNative} ${overall.feesNativeSymbol}`,
+    // A total with nothing readable in it is "unavailable", never 0.
+    overall.networkFeeUnknownCount && !overall.feesNative
+      ? 'fees unavailable'
+      : `fees ${overall.feesNative} ${overall.feesNativeSymbol}`,
   ])
+  if (overall.networkFeeUnknownCount) {
+    const n = overall.networkFeeUnknownCount
+    totals.push(['Network fees not included', `${n} transaction${n === 1 ? '' : 's'}`, 'the fee could not be read from the chain'])
+  }
   // Reported beside the overall, never inside it: a self-transfer is not income
   // and not a disposal, and the platform fee is the only cost it carries.
   if (overall.movedUsd) {
