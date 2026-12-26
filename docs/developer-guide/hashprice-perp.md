@@ -182,10 +182,18 @@ says otherwise.
 
 ## Availability
 
-- Tab shown iff the tenant enables `hashperp` AND a cohort network records `hashPerp`. A mainnet
-  build shows no tab today.
+- Tab shown iff the tenant enables `hashperp` AND `hashPerpChainIdFor(walletChainId)` names a
+  network. That is the wallet's network where `hashPerp` is recorded there and the network is
+  `selectable`; otherwise the build's cohort network that records it. One hook answers for the tab,
+  the view and the drawer's search: `hooks/useHashPerpChainId.js`.
+- So a mainnet build (staging and production) shows the tab to a wallet on Mordor and to nobody
+  else today. It is one network's market on its own screen, named, and marked as a test network;
+  nothing from it reaches a total. Estate reads, membership, the mini-app registry and screening
+  stay cohort-bound and are not changed by this.
 - Market recorded, factory not ⇒ read-only market and the reason.
-- The nav-search entry exists regardless (as for Perps) and lands on Swap where the tab is hidden.
+- The drawer's search offers Hashprice under the same condition as the tab
+  (`lib/nav/destinationAvailability.js`). The assistant's `find_in_app` is not told where the
+  wallet is, so it answers for the build's cohort only.
 
 ## Testing
 

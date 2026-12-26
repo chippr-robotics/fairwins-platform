@@ -26,7 +26,9 @@ vi.mock('../../config/perps', async (importOriginal) => {
 })
 
 const mockHashprice = vi.hoisted(() => ({ available: false, enabled: true }))
-vi.mock('../../config/hashPerp', () => ({ hashPerpAvailable: () => mockHashprice.available }))
+vi.mock('../../hooks/useHashPerpChainId', () => ({
+  useHashPerpChainId: () => (mockHashprice.available ? 63 : null),
+}))
 vi.mock('../../config/tenant', async (importOriginal) => {
   const actual = await importOriginal()
   return {

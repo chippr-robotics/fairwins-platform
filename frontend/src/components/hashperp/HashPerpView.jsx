@@ -2,7 +2,8 @@
  * HashPerpView (spec 124) — the Hashprice view inside Trade: the Ethereum Classic hashprice swap,
  * traded through the member's own on-chain trading account.
  *
- * The market is read on ITS chain whatever network the wallet is on. Every read is three-state:
+ * The market shown is the one on the wallet's network where it is recorded there, else the one in
+ * the build's cohort; it is read on ITS chain either way. Every read is three-state:
  * an unreadable market is a sentence and a retry, never zeros. Where the account factory is not
  * deployed the market is read-only and no control that would throw is rendered. A request is
  * "requested", never "opened", until the chain executes it.
@@ -16,7 +17,7 @@ import { useHashPerpMarket } from '../../hooks/useHashPerpMarket'
 import { useHashPerpAccount } from '../../hooks/useHashPerpAccount'
 import { useHashPerpTrade } from '../../hooks/useHashPerpTrade'
 import { NETWORKS } from '../../config/networks'
-import { hashPerpChainId } from '../../config/hashPerp'
+import { useHashPerpChainId } from '../../hooks/useHashPerpChainId'
 import { getContractAddressForChain } from '../../config/contracts'
 import { getBlockscoutUrl } from '../../config/blockExplorer'
 import { maxFeeBpsFor } from '../../lib/fees/feeQuote'
@@ -46,7 +47,7 @@ function outcomeText(kind, status, noticeBlocks, positionId = null) {
 }
 
 export default function HashPerpView() {
-  const chainId = hashPerpChainId()
+  const chainId = useHashPerpChainId()
   const { showNotification } = useNotification()
   const trade = useHashPerpTrade(chainId)
   const { reading, feeQuote, refresh: refreshMarket } = useHashPerpMarket(chainId)

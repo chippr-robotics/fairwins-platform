@@ -51,6 +51,11 @@ summary.
 - A section hidden by the tenant or the active chain contributes **nothing**. The drawer filters
   its items first and the index is consulted per surviving item, so an index entry can never
   resurrect a surface the app has decided not to offer.
+- A **destination** can be hidden while its item survives: Trade is always in the menu, its Perps
+  and Hashprice tabs are not. `lib/nav/destinationAvailability.js` holds one condition per such
+  destination, and each is the predicate the tab itself uses, so a shortcut and its tab cannot
+  disagree. A destination with no condition exists whenever its item does. The assistant's
+  `find_in_app` applies the same conditions with no network, so it answers for the build.
 - At most `MATCH_LIMIT` (4) shortcuts per section, and the remainder is **stated** ("+2 more in
   Earn") rather than silently dropped.
 
@@ -104,6 +109,8 @@ resurrect because a model asked for it.
 2. Put `data-attention="<id>"` on that surface's own root element. Prefer an element that already
    exists over a new wrapper.
 3. If it is an accordion card, give it `section: true` and `hash: '#<accordion id>'`.
+4. If the surface is a tab that is not always there, add its condition to
+   `lib/nav/destinationAvailability.js`, using the same predicate the tab uses.
 
 ## See also
 

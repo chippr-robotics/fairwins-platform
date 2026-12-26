@@ -12,10 +12,7 @@ const state = vi.hoisted(() => ({}))
 const execute = vi.fn()
 const notify = vi.fn()
 
-vi.mock('../../config/hashPerp', async (importOriginal) => ({
-  ...(await importOriginal()),
-  hashPerpChainId: () => 63,
-}))
+vi.mock('../../hooks/useHashPerpChainId', () => ({ useHashPerpChainId: () => 63 }))
 vi.mock('../../config/contracts', async (importOriginal) => {
   const actual = await importOriginal()
   return {

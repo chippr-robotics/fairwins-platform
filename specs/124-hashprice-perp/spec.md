@@ -150,8 +150,20 @@ told which is missing and offered nothing that would throw.
 
 ### Availability
 
-- **FR-015**: The Hashprice tab is offered only where the tenant enables `hashperp` AND a cohort
-  network has the market recorded. A mainnet build shows no tab until Ethereum Classic is recorded.
+- **FR-015**: The Hashprice tab is offered only where the tenant enables `hashperp` AND the market
+  is recorded on the network the view would show. That network is the one the wallet is on, where
+  the market is recorded there and the app lets a member select that network; otherwise it is the
+  build's cohort network that records the market. (Amended 2026-12-26. The first version asked the
+  cohort only, so a mainnet build had no tab on any network, including for a member whose wallet
+  was on Mordor, where the market is. A mainnet build still shows no tab on its own networks until
+  Ethereum Classic is recorded.)
+- **FR-015a**: The view shows one network's market, names that network, and says when it is a test
+  network. It adds nothing to a total and is shown beside no other network's figures, so following
+  the wallet onto a test network in a mainnet build is not a read across the testnet/mainnet
+  boundary (constitution III). A member on a network without the market is never shown another
+  cohort's market.
+- **FR-015b**: Search offers the Hashprice destination under the same condition as the tab. A
+  result for a tab that is not there is a link to Swap.
 - **FR-016**: Where the market is recorded and the account factory is not, the market is shown
   read-only with the reason. Nothing that would throw is offered.
 - **FR-017**: A member whose session cannot sign on the market's network (a passkey account: ETC and

@@ -35,6 +35,7 @@ import {
   OFF_MENU_ITEMS,
   pathForDestination,
 } from '../../../config/navSearchIndex'
+import { destinationAvailable } from '../../nav/destinationAvailability'
 import { HOME_ITEM, NAV_GROUPS, PORTFOLIO_ITEM, pathForNavItem } from '../../../config/appNav'
 
 /**
@@ -154,7 +155,12 @@ function navEntries() {
     summary: null,
     keywords: NAV_ITEM_TERMS[item.id] || [],
   }))
-  const destinationEntries = NAV_DESTINATIONS.map((d) => ({ kind: 'destination', ...d }))
+  // A destination whose tab this build does not have is left out, by the same predicate the drawer
+  // uses. No network is passed: the assistant is told what the build has, never where the wallet is.
+  const destinationEntries = NAV_DESTINATIONS.filter((d) => destinationAvailable(d)).map((d) => ({
+    kind: 'destination',
+    ...d,
+  }))
   return [...itemEntries, ...destinationEntries]
 }
 
