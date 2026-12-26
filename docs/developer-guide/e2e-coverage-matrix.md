@@ -118,7 +118,7 @@ establish the outcome. They are listed in full at the end of this document.
 |---|---|---|---|---|---|---|
 | `intents.sign-and-relay` | Authorize an action by signature and have a relayer submit it | 🟢 covered | settled | `on-chain` | `07-manual-resolution.cy.js` (RES-17, RES-18, RES-19) |  |
 | `intents.unanswered-request` | A relayed request that gets no answer is shown as unknown, is not sent again, and is settled | 🟢 covered | flow | `no-chain` | `55-relay-unanswered.cy.js` (RU-01) |  |
-| `intents.unanswered-send-or-cancel` | After an unanswered request the member sends the same signed request or cancels it from their wallet, against real contracts (the full tier sets no relayer URL, so it posts no intents today; unit: src/lib/relay/__tests__/relayNoAnswer.test.js) | 🔴 absent | none | — (proposed: on-chain) | #1228 |  |
+| `intents.unanswered-send-or-cancel` | After an unanswered request the member sends the same signed request or cancels it from their wallet, against real contracts (the full tier sets no relayer URL, so it posts no intents today; unit: src/lib/relay/__tests__/relayNoAnswer.test.js) | 🔴 absent | none | — (proposed: on-chain) | #1400 |  |
 
 ### `036-relayer-infrastructure` — Relayer gateway
 
