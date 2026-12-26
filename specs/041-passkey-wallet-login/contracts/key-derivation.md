@@ -35,6 +35,11 @@ masterSeed (random 32 bytes, generated once per account, in memory only)
 
 ## Invariants & failure rules
 
+> **Amended 2026-12-25 (B-038).** Blobs are held in local storage only; the sync channel this
+> contract assumed was never built. "No blob here" therefore does not mean "no seed exists", and
+> `initMasterSeed` runs only for an account created in the current tab or after the member confirms
+> first use. `revokeController` runs only after the removal is on chain, and never deletes the last blob.
+
 - masterSeed is never persisted, logged, or transmitted — wrapped blobs only.
 - Same account ⇒ same masterSeed ⇒ same derived keys on every device and
   every controller that holds a blob (FR-012).

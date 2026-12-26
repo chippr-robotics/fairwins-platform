@@ -47,10 +47,23 @@ import {
 import { ensurePasskeyEncryptionKeys } from '../lib/passkey/encryption.js'
 import { readSession } from '../connectors/passkey.js'
 import { getCurrentDocument } from '../utils/legalDocs.js'
+import { cohortChainIds, getNetwork } from '../config/networks.js'
+import { getContractAddressForChain, isLocalOnlyChain } from '../config/contracts.js'
 import { CURRENT_ENCRYPTION_VERSION } from '../utils/crypto/constants.js'
 
 // Cache signatures in session storage (now stores JSON with version info)
 const SIGNATURE_CACHE_KEY = 'fairwins_encryption_signature'
+
+/** The networks a key can be registered on, when `chainId` is not one of them; otherwise null. */
+function registryElsewhere(chainId) {
+  if (getContractAddressForChain('keyRegistry', chainId)) return null
+  const names = cohortChainIds()
+    .filter((id) => !isLocalOnlyChain(id) && getContractAddressForChain('keyRegistry', id))
+    .map((id) => getNetwork(id).name)
+  return names.join(' or ')
+}
+
+const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
 // Global initialization promise to prevent concurrent signature requests
 let initializationPromise = null
@@ -209,7 +222,11 @@ export function useEncryption() {
           // WebAuthn ceremony; a passkey session has no signer for the write.
           ;(async () => {
             try {
-              if (await hasRegisteredKey(account, provider)) return
+              // Three states, never the boolean: `hasRegisteredKey` answers false when the read
+              // FAILS, and registering overwrites whatever key is already published (B-038).
+              clearKeyCache(account)
+              const published = await lookupPublicKeyState(account, provider)
+              if (published.state !== KEY_LOOKUP.NOT_REGISTERED) return
               const termsHash = getCurrentDocument('terms')?.hash || null
               await sendCalls(buildRegisterKeyCalls(keys.publicKey, chainId, termsHash))
               console.log('[useEncryption] Passkey encryption key registered on-chain')
@@ -350,29 +367,38 @@ export function useEncryption() {
    * registration actually landed — and why it didn't — rather than a fire-and-forget that leaves
    * the status stuck on "Not registered".
    *
+   * @param {{ createSeed?: boolean }} [opts] passkey only: the member confirmed this is their first use
    * @returns {Promise<{ publicKey: Uint8Array, alreadyRegistered: boolean }>}
    * @throws when key derivation or the on-chain registration fails (caller surfaces the message)
    */
-  const registerKeyNow = useCallback(async () => {
+  const registerKeyNow = useCallback(async ({ createSeed = false } = {}) => {
     if (!account || (!signer && !isPasskey)) {
       throw new Error('Connect your account to register an encryption key.')
     }
     const readProvider = signer?.provider || provider
-    // Whether the account already has a published on-chain key. This is the safety gate for the
-    // passkey bootstrap below: if a key IS published, its seed is authoritative and we must NEVER
-    // mint a fresh one; if it is NOT, a device that lacks local key material is free to bootstrap
-    // its own seed and register it, instead of dead-ending with "add it from another device".
-    const alreadyRegistered = Boolean(readProvider) && (await hasRegisteredKey(account, readProvider))
 
     if (isPasskey) {
       if (typeof sendCalls !== 'function') {
         throw new Error('This account cannot register a key on the current transaction rail.')
       }
+      const elsewhere = registryElsewhere(chainId)
+      if (elsewhere) {
+        throw new Error(`Encryption keys cannot be registered on this network. Switch to ${elsewhere} and try again.`)
+      }
+      // Registering OVERWRITES the published key, so publish only on a definite "none". A failed
+      // read is not a "none", and a different key belongs to a seed this browser does not hold.
+      // Read BEFORE any key is made, so a network without the registry cannot leave one behind.
+      clearKeyCache(account)
+      const published = await lookupPublicKeyState(account, readProvider)
+      if (published.state === KEY_LOOKUP.UNREADABLE) {
+        throw new Error(
+          'We could not check whether a key is already registered, so nothing was sent. Try again in a moment.'
+        )
+      }
       const credentialId = readSession()?.credentialId
-      // allowInit only when nothing is published on-chain — a single-device passkey with a stale/
-      // foreign wrapped-seed blob (listCredentials > 0 but none for THIS credential) can now mint
-      // key material for itself and register, which is exactly the flow that was stranded before.
-      const keys = await ensurePasskeyEncryptionKeys({ account, credentialId, allowInit: !alreadyRegistered })
+      // A missing seed throws here, naming why. `createSeed` is set only after the member has
+      // confirmed that this is their first use; nothing below decides that for them.
+      const keys = await ensurePasskeyEncryptionKeys({ account, credentialId, create: createSeed })
       // Publish to hook state so backup, recovery codes, and encrypted wagers use these keys
       // immediately — no second ceremony, and the (now-written) wrapped seed unblocks those surfaces.
       applyKeyPairs({
@@ -380,14 +406,28 @@ export function useEncryption() {
         xwing: { publicKey: keys.xwingPublicKey, secretKey: keys.xwingSecretKey },
       })
       setCachedVersion(CURRENT_ENCRYPTION_VERSION)
-      if (alreadyRegistered) return { publicKey: keys.publicKey, alreadyRegistered: true }
+
+      if (published.state === KEY_LOOKUP.READ) {
+        if (!sameBytes(published.publicKey, keys.publicKey)) {
+          throw new Error(
+            'A different encryption key is already registered for this account. The key in this browser cannot ' +
+              'read terms sent to that one. Use the device or browser where you first set up encryption.'
+          )
+        }
+        return { publicKey: keys.publicKey, alreadyRegistered: true }
+      }
       const termsHash = getCurrentDocument('terms')?.hash || null
       // Awaited (not fire-and-forget): a relayer/paymaster outage or an undeployed KeyRegistry
       // now surfaces to the caller instead of being swallowed as a console warning.
-      await sendCalls(buildRegisterKeyCalls(keys.publicKey, chainId, termsHash))
+      const res = await sendCalls(buildRegisterKeyCalls(keys.publicKey, chainId, termsHash))
+      clearKeyCache(account)
+      if (res?.state === 'failed') {
+        throw new Error(res.reason || 'Registering your key failed on chain. Nothing was registered.')
+      }
       return { publicKey: keys.publicKey, alreadyRegistered: false }
     }
 
+    const alreadyRegistered = Boolean(readProvider) && (await hasRegisteredKey(account, readProvider))
     // EOA: derive from the wallet signature and register with the signer.
     const { publicKey } = await ensureInitialized()
     if (!publicKey) throw new Error('Failed to derive encryption keys.')

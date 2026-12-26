@@ -34,6 +34,7 @@ import CallsignPanel from '../components/account/CallsignPanel'
 import BackupPanel from '../components/account/BackupPanel'
 import AccordionGroup from '../components/account/AccordionGroup'
 import AccordionSection from '../components/account/AccordionSection'
+import ActionSheet from '../components/account/ActionSheet'
 import NetworkPanel from '../components/account/NetworkPanel'
 import RecoveryCodesPanel from '../components/account/RecoveryCodesPanel'
 import TaxReportsPanel from '../components/wallet/TaxReportsPanel'
@@ -241,6 +242,8 @@ function WalletPage() {
   const [keyCheckLoading, setKeyCheckLoading] = useState(false)
   const [keyRegisterLoading, setKeyRegisterLoading] = useState(false)
   const [keyError, setKeyError] = useState(null)
+  // The ACCOUNT the question is about, so an answer can never apply to another one.
+  const [confirmFirstKey, setConfirmFirstKey] = useState(null)
 
 
   const handleOpenPurchaseModal = () => {
@@ -269,7 +272,7 @@ function WalletPage() {
     }
   }, [address, provider])
 
-  const handleRegisterKey = useCallback(async () => {
+  const handleRegisterKey = useCallback(async ({ createSeed = false } = {}) => {
     // registerKeyNow derives the account's encryption keys and AWAITS the on-chain registration,
     // login-method agnostic: a passkey submits through the smart account (sendCalls / one WebAuthn
     // ceremony), a classic wallet signs the register tx. Awaiting it — rather than the old
@@ -281,8 +284,9 @@ function WalletPage() {
     }
     setKeyRegisterLoading(true)
     setKeyError(null)
+    setConfirmFirstKey(null)
     try {
-      await registerKeyNow()
+      await registerKeyNow({ createSeed })
       // Confirm against the registry so the flip to "Registered" reflects on-chain truth. A passkey
       // UserOp can take a moment to include, so poll briefly before reporting.
       let registered = await hasRegisteredKey(address, provider)
@@ -295,7 +299,12 @@ function WalletPage() {
         setKeyError('Encryption key setup submitted — it can take a moment to confirm. Use “Check Status” shortly.')
       }
     } catch (err) {
-      if (err.message.includes('rejected') || err.message.includes('denied') || err.name === 'CeremonyCancelled') {
+      if (err.canCreate && !createSeed) {
+        // Nothing we can read says a key exists, which is not proof. Only the member knows.
+        setConfirmFirstKey(address)
+      } else if (err.name === 'EncryptionUnavailable') {
+        setKeyError(err.message)
+      } else if (err.message.includes('rejected') || err.message.includes('denied') || err.name === 'CeremonyCancelled') {
         setKeyError('Registration was cancelled.')
       } else if (err.message.includes('KeyAlreadyExists') || err.message.includes('0xe0accd63')) {
         // Key already exists on-chain — treat as success
@@ -607,7 +616,7 @@ function WalletPage() {
 
                           {!keyRegistered && (
                             <button
-                              onClick={handleRegisterKey}
+                              onClick={() => handleRegisterKey()}
                               className="key-action-btn primary"
                               disabled={keyRegisterLoading}
                             >
@@ -615,6 +624,29 @@ function WalletPage() {
                             </button>
                           )}
                         </div>
+                        <ActionSheet
+                          open={Boolean(address) && confirmFirstKey === address}
+                          onClose={() => setConfirmFirstKey(null)}
+                          title="Is this your first time?"
+                        >
+                          <p>
+                            This browser holds no encryption key for this account, and we found no sign of one
+                            elsewhere. We cannot see every use, such as a Bitcoin wallet you opened on another device.
+                          </p>
+                          <p>
+                            If you have used Bitcoin, backup or private wagers with this account before, go back to
+                            that device or browser. A new key opens a different, empty Bitcoin wallet and cannot
+                            read your earlier data.
+                          </p>
+                          <div className="key-actions">
+                            <button type="button" className="key-action-btn secondary" onClick={() => setConfirmFirstKey(null)}>
+                              I have used it before
+                            </button>
+                            <button type="button" className="key-action-btn primary" onClick={() => handleRegisterKey({ createSeed: true })}>
+                              First time: create my key
+                            </button>
+                          </div>
+                        </ActionSheet>
                       </AccordionSection>
 
                       <RecoveryCodesPanel />
