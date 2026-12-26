@@ -13,6 +13,7 @@
  */
 import { ethers } from 'ethers'
 import { GatewayError } from '../errors.js'
+import { askAccount, keyReasons, readAccountKey } from '../identity/accountKey.js'
 import {
   ACTIONS,
   CONTRACT_DOMAINS,
@@ -245,31 +246,6 @@ function tryRecoverTyped(domain, types, message, signature) {
   }
 }
 
-const ERC1271_IFACE = new ethers.Interface([
-  'function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)',
-])
-const ERC1271_MAGIC = '0x1626ba7e'
-
-/**
- * ERC-1271 fallback for contract-account signers (spec 041: passkey smart accounts).
- * When ECDSA recovery does not produce the claimed actor, ask the actor itself: if the address
- * has code on the bound chain, `eth_call isValidSignature(digest, sig)` and accept only the
- * ERC-1271 magic value. Read-only; mirrors the on-chain SignerIntentBase check exactly, so the
- * gateway never accepts an intent the contract would reject (and vice versa for this leg).
- * Fail-closed: no provider, no code, revert, or wrong magic all mean "not valid".
- */
-async function isValidErc1271Signature(provider, signer, digest, signature) {
-  if (!provider) return false
-  try {
-    const data = ERC1271_IFACE.encodeFunctionData('isValidSignature', [digest, signature])
-    const ret = await provider.call({ to: signer, data })
-    if (!ret || ret === '0x' || ret.length < 10) return false
-    return ret.slice(0, 10).toLowerCase() === ERC1271_MAGIC
-  } catch {
-    return false
-  }
-}
-
 /**
  * Full verification for one intent against the addressed chain's config.
  * Order: allow-list -> signer recovery + binding -> validity window.
@@ -280,9 +256,10 @@ async function isValidErc1271Signature(provider, signer, digest, signature) {
  * @param {object} chainCfg      config.chains[intent.chainId]
  * @param {object} config        full gateway config (for cross-chain mismatch detection)
  * @param {number} nowSec        current unix time
- * @param {object|null} provider read provider for this chain — enables the ERC-1271
- *                               contract-signer fallback (spec 041); omit/null keeps
- *                               strict ECDSA-only verification.
+ * @param {object|null} provider read provider for this chain. Needed for the ERC-1271
+ *                               contract-signer fallback (spec 041) and for the account-code
+ *                               read behind every ECDSA match (spec 126): without it a match
+ *                               is unreadable, never accepted.
  * @returns {Promise<{ signer: string, actionDef: object, params: object, calldata: string }>}
  */
 export async function verifyIntent(intent, chainCfg, config, nowSec, provider = null) {
@@ -318,8 +295,12 @@ export async function verifyIntent(intent, chainCfg, config, nowSec, provider = 
 
   // --- signer recovery ---
   let signer
+  // Set when the signature is accepted on an ECDSA match; `digest` is what a contract account at
+  // that address would be asked about (null for the payment class, which has no ERC-1271 path).
+  let ecdsaMatch = null
   if (intent.intentClass === 'payment') {
     signer = recoverPaymentSigner(intent, chainCfg, actionDef, params)
+    ecdsaMatch = { digest: null }
     // Money-only forwarders (pool join) carry NO intent struct — the EIP-3009 authorization IS the
     // attribution + binding. Otherwise the EIP-712 action struct must ALSO be signed by the same
     // wallet, binding params (role/tier/wagerId/...) to the money leg (FR-007/FR-013).
@@ -340,10 +321,22 @@ export async function verifyIntent(intent, chainCfg, config, nowSec, provider = 
     const domain = domainFor(chainCfg, domainKey, verifyingContract)
     const message = actionDef.buildMessage(params, actor, intent)
     const recovered = tryRecoverTyped(domain, typesFor(intent.action), message, intent.signature)
+    const digest = ethers.TypedDataEncoder.hash(domain, typesFor(intent.action), message)
     if (!recovered || recovered.toLowerCase() !== actor.toLowerCase()) {
-      const digest = ethers.TypedDataEncoder.hash(domain, typesFor(intent.action), message)
-      const okVia1271 = await isValidErc1271Signature(provider, actor, digest, intent.signature)
-      if (!okVia1271) throwSignatureError(intent, actionDef, params, actor, config, chainCfg, domainKey, verifyingContract)
+      // No code read here: nothing was recovered for this account, so it speaks for itself.
+      const answer = provider ? await askAccount(provider, actor, digest, intent.signature) : 'invalid'
+      if (answer === 'unverifiable') {
+        throw new GatewayError(
+          503,
+          'chain_unavailable',
+          'the account could not be asked about this signature (RPC error); retry or self-submit'
+        )
+      }
+      if (answer !== 'valid') {
+        throwSignatureError(intent, actionDef, params, actor, config, chainCfg, domainKey, verifyingContract)
+      }
+    } else {
+      ecdsaMatch = { digest }
     }
     signer = actor
   }
@@ -356,10 +349,29 @@ export async function verifyIntent(intent, chainCfg, config, nowSec, provider = 
     throw new GatewayError(400, 'not_yet_valid', 'intent validAfter is in the future')
   }
 
+  // --- does the matched key still speak for the account? (spec 126; always a fresh read) ---
+  if (ecdsaMatch) await assertKeyStillSpeaks(provider, chainCfg, signer, ecdsaMatch.digest, intent.signature)
+
   // --- build the signer-attributed entrypoint calldata (engine sees only to/value/data) ---
   const calldata = actionDef.encode(params, signer, intent)
 
   return { signer, actionDef, params, calldata }
+}
+
+/** Returns only when the match counts. Every other outcome, known or not, throws. */
+async function assertKeyStillSpeaks(provider, chainCfg, signer, digest, signature) {
+  const network = chainCfg.name ?? `chain ${chainCfg.chainId}`
+  const unreadable = () =>
+    new GatewayError(503, 'chain_unavailable', `${keyReasons.unreadable(network)}; retry or self-submit`)
+  const key = await readAccountKey(provider, signer)
+  if (key === 'live') return
+  if (key === 'retired') throw new GatewayError(400, 'signer_key_retired', keyReasons.retired(network))
+  if (key !== 'ask-account') throw unreadable()
+  if (digest === null) throw new GatewayError(400, 'invalid_signature', keyReasons.paymentContract(network))
+  const answer = await askAccount(provider, signer, digest, signature)
+  if (answer === 'valid') return
+  if (answer === 'unverifiable') throw unreadable()
+  throw new GatewayError(400, 'invalid_signature', keyReasons.declined(network))
 }
 
 /** Recover the payment-class signer from the EIP-3009 authorization under the token's domain. */

@@ -44,6 +44,57 @@ wallet ──sign EIP-712 intent (+ EIP-3009 payment leg)──▶ relay gateway
 - **Fee netting** (optional, admin-toggled `setFeeNetting`) — a second, bounded authorization
   settled atomically to a segregated `gasFeeRecipient` (never the relayer hot key).
 
+### A matching signature is checked against the account (spec 126)
+
+When ECDSA recovery produces the actor (or the payer), the gateway reads that account's code on the
+intent's chain before accepting it, fresh every time (`services/relay-gateway/src/identity/accountKey.js`):
+
+| Account code | Signer-attributed | Payment class |
+|---|---|---|
+| none, or an EIP-7702 delegation | accepted | accepted |
+| `0xef0101…` (original key turned off) | `400 signer_key_retired` | `400 signer_key_retired` |
+| any other code | ERC-1271 decides | `400 invalid_signature` |
+| could not be read | `503 chain_unavailable` | `503 chain_unavailable` |
+
+A 503 sends the app to self-submit. `signer_key_retired` does not: that key cannot send a transaction
+either. A signature that does not recover to the actor takes the ERC-1271 path as before and reads no
+code; an ERC-1271 call that cannot be made there is now `503`, not `invalid_signature`.
+
+This is stricter than the contracts, which accept an ECDSA match without looking at the account. See
+`specs/126-retired-key-verdicts-and-frame-reads/research.md` R4.
+
+**What counts as the account saying no.** An empty or non-magic return, or a call the node executed
+and saw fail: JSON-RPC code 3, hex revert data, or a node message saying revert, invalid opcode or out
+of gas. ethers reports *every* JSON-RPC error on `eth_call` as `CALL_EXCEPTION`, so the node's own
+error is read (`isExecutionFailure`). A rate limit, "header not found", an internal error or anything
+unrecognised is unverifiable (`503`), never a decline.
+
+**Time budget.** The browser abandons a relay request at 15 s and self-submits, so the gateway
+refuses (`503 chain_unavailable`) instead of submitting once 12 s have passed. Engine time comes on
+top, so this narrows the double-send window without closing it.
+
+**A silent endpoint is tried last.** The reads are sequential, so without this every one of them would
+pay a dead endpoint's 4 s again. An endpoint that times out or fails at transport level (refused,
+reset, non-2xx, unreadable body) moves to the end of its chain's order for 30 s
+(`config/providers.js`). It is still tried if the others fail, and one success restores it. A JSON-RPC
+error or a revert is an answer and moves nothing. The gateway only reads the latest state (writes and
+nonces belong to the engine), so the order changes who answers, not what is asked; during the 30 s a
+lagging secondary answers every read first, the sanctions screen included. Before, it answered
+only the calls on which the primary had just failed.
+
+Measured with the real provider, 4 s timeout, 50 ms live endpoints (first request / next request):
+
+| Endpoints | EOA, payment | Contract account | Pool join |
+|---|---|---|---|
+| all healthy | 0.3 s / 0.2 s | 0.3 s / 0.2 s | 0.3 s / 0.2 s |
+| primary of 2 hanging | 4.2 s / 0.2 s | 4.2 s / 0.2 s | 4.3 s / 0.2 s |
+| 2 of 3 hanging | **503 at 6.1 s** / 4.2 s | **503 at 6.1 s** / 4.2 s | 8.3 s / 0.2 s |
+
+**What remains with two of three endpoints dead.** The account-code read has one 6 s deadline, which
+two 4 s timeouts exceed. A request that finds both in their configured place is refused (the app
+self-submits). The abandoned read still finishes and moves the second one back, so requests after it
+relay. This can recur each time the 30 s period ends. The quota and dedup behaviour is unchanged.
+
 ## Contract architecture: the registry facet split
 
 `WagerRegistry`'s implementation sits against the EVM 24 KB code-size limit (24,460 of 24,576 bytes

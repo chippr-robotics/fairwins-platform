@@ -40,7 +40,7 @@ authentication has already declined to produce an account, so a valid token cann
 ### Which token verdicts the paid rail may stand in for
 
 Only these: `invalid_token`, `invalid_signature`, `token_expired`, `token_ttl_exceeded`,
-`token_revoked`, `membership_required`. The 402 body then carries **that** verdict as its `error`, so
+`token_revoked`, `key_retired` (spec 126), `membership_required`. The 402 body then carries **that** verdict as its `error`, so
 the diagnostic ("your key expired") survives instead of being replaced by a generic "pay me".
 
 What is **excluded** matters more than what is included:
@@ -192,6 +192,7 @@ has no code path.
 | 4 | `validAfter <= now` | `402 payment_not_yet_valid` |
 | 5 | `validBefore >= now + X402_SETTLE_BUFFER_SECONDS` (an already-past `validBefore` is the same failure) | `402 payment_expired` |
 | 6 | signature recovers to `authorization.from` under the token domain | `402 payment_signature_invalid` |
+| 6a | `from` still honours that key: one fresh account-code read (spec 126) | `402 payment_key_retired` (turned off) · `402 payment_signature_invalid` (contract account) · `503 settlement_unavailable` (unreadable) |
 | 7 | sanctions screen `from` (`policy/sanctions.js`, **fail closed**) | `403 sanctioned_signer` / `503 screening_unavailable` |
 | 8 | `nonce` not already claimed in this process | `402 payment_replayed` |
 | 9 | `from` holds at least `value` of the asset | `402 payment_insufficient_balance` |

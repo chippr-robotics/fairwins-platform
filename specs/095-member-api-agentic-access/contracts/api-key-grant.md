@@ -165,7 +165,7 @@ Executed in this order; each step's failure is distinct because a client must be
 | 2 | `expiresAt` in the past (server clock) | `401 token_expired` |
 | 3 | `expiresAt - issuedAt` above `MEMBER_API_MAX_TTL_DAYS` | `401 token_ttl_exceeded` |
 | 4 | Compute the EIP-712 digest over the canonicalised struct; `recoverAddress` | — |
-| 5a | Recovered address **equals** `account` | ✅ authenticated |
+| 5a | Recovered address **equals** `account` | read the account's code on the reference chain (spec 126): none or `0xef0100` + 20 bytes ⇒ ✅; `0xef0101…` ⇒ `401 key_retired`; other code ⇒ 5b decides; read failed ⇒ `503 auth_unverifiable` |
 | 5b | Otherwise: ERC-1271 `isValidSignature(digest, signature)` on `account`, on the membership reference chain | returns the magic value ⇒ ✅ |
 | 5c | The 1271 read **threw / timed out / the chain did not answer** | **`503 auth_unverifiable`** |
 | 5d | The chain answered, `account` holds **no code**, and recovery mismatched — or the account contract said no | `401 invalid_signature` |

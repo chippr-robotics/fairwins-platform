@@ -34,7 +34,7 @@ Request pipeline, in this order:
 | 3 | Global gateway killswitch | `503 killswitch_active` |
 | 4 | `memberApi.enabled` | `503 member_api_unconfigured` |
 | 5 | Bearer token parse + expiry + lifetime cap | `401 invalid_token` / `401 token_expired` / `401 token_ttl_exceeded` |
-| 6 | Signature recovery (ECDSA, then ERC-1271) | `401 invalid_signature` / **`503 auth_unverifiable`** |
+| 6 | Signature recovery (ECDSA, then ERC-1271); an ECDSA match is checked against the account's code (spec 126) | `401 invalid_signature` / `401 key_retired` / **`503 auth_unverifiable`** |
 | 7 | Revocation register | `401 token_revoked` |
 | 8 | Membership on the reference chain (cached ≈60 s) | `403 membership_required` / **`503 membership_unreadable`** |
 | 9 | Sanctions screen of the token account (fail closed) | `403 sanctioned_signer` / `503 screening_unavailable` |
@@ -53,7 +53,8 @@ Two paths deliberately sit outside part of this pipeline:
 - `GET /v1/member/openapi.json` runs stages 0–4 only. **No token is required** — a contract nobody can
   read before authenticating is not a contract.
 - `POST /v1/member/keys/revoke` runs stages 0–4, then verifies the **revocation signature** instead of
-  a bearer token (stages 5–7 do not apply). A member who has lost a token must still be able to
+  a bearer token (stages 5–7 do not apply). That verification reads the account too (spec 126), so it
+  answers `401 key_retired` or `503 auth_unverifiable` as stage 6 does. A member who has lost a token must still be able to
   withdraw it.
 
 **Error body** is the gateway-wide shape (`src/errors.js`), always exactly:
@@ -75,7 +76,8 @@ with a stack.
 | 401 | `invalid_token` | not a `fw1.` token, or the grant does not parse |
 | 401 | `token_expired` | `expiresAt` is in the past |
 | 401 | `token_ttl_exceeded` | `expiresAt - issuedAt` exceeds `MEMBER_API_MAX_TTL_DAYS` |
-| 401 | `invalid_signature` | recovery produced another address **and** the chain says the account holds no code |
+| 401 | `invalid_signature` | recovery produced another address and the account did not endorse the digest, or it matched the address of a contract account that declined |
+| 401 | `key_retired` | the account turned its original key off on the reference chain (spec 126) |
 | 401 | `token_revoked` | the key id is in this process's revocation register |
 | 403 | `origin_denied` | the request did not arrive through the platform edge |
 | 403 | `membership_required` | definitively no active paid membership on the reference chain |
@@ -83,7 +85,7 @@ with a stack.
 | 403 | `insufficient_scope` | the token does not carry the scope this operation needs |
 | 429 | `quota_exceeded` | per-account or global REQUEST allowance exhausted; `Retry-After` is set |
 | 429 | `assistant_budget_exhausted` | the assistant's per-account or gateway-wide **token** budget is spent for the window; `Retry-After` is set. Distinct from `quota_exceeded` because it counts what was billed rather than how often you asked — and it is never served as a shortened reply |
-| 503 | `auth_unverifiable` | the ERC-1271 leg could not run (chain read failed). **Retry.** |
+| 503 | `auth_unverifiable` | the account-code read or the ERC-1271 call could not run. **Retry.** |
 | 503 | `membership_unreadable` | the reference-chain membership read failed. **Retry.** |
 | 503 | `screening_unavailable` | the sanctions source could not answer (fail closed) |
 | 503 | `member_api_killed` | module killswitch |

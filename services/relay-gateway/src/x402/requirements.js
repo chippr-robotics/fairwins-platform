@@ -49,7 +49,9 @@ export const X402_ERROR_CODES = Object.freeze({
   payment_insufficient: 'The authorized value is below the offer’s amount.',
   payment_not_yet_valid: 'The authorization’s validAfter is in the future.',
   payment_expired: 'The authorization expires too soon to be settled — see maxTimeoutSeconds.',
-  payment_signature_invalid: 'The signature does not recover to authorization.from. EOA signers only here.',
+  payment_signature_invalid:
+    'The signature is not accepted as authorization.from’s: it does not recover to that address, or the address is a contract account. EOA signers only here.',
+  payment_key_retired: 'authorization.from turned its original key off on this network, so that key cannot authorize a payment here.',
   payment_replayed: 'This authorization nonce was already presented to this gateway process.',
   payment_insufficient_balance: 'The payer’s token balance is below the authorized value.',
 })
@@ -65,7 +67,7 @@ export const X402_GATEWAY_ERROR_CODES = Object.freeze({
     status: 503,
     summary:
       'The payment verified but could not be settled — the submission engine was unreachable, or a ' +
-      'pre-settlement read failed. NOTHING was charged and NOTHING was served. Retry.',
+      'pre-settlement read failed (the payer’s account or balance). NOTHING was charged and NOTHING was served. Retry.',
   },
 })
 

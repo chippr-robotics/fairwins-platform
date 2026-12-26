@@ -143,11 +143,29 @@ nested shape, `{ "error": { "code": …, "reason": … } }`.
 | # | Check | Failure |
 |---|---|---|
 | 1 | Parse `fw1.…`; `expiresAt` in the future; TTL ≤ `MEMBER_API_MAX_TTL_DAYS` (default 90) | `401 invalid_token` · `401 token_expired` · `401 token_ttl_exceeded` |
-| 2 | ECDSA-recover the EIP-712 digest; on mismatch, ERC-1271 `isValidSignature` on the reference chain | `401 invalid_signature` · **`503 auth_unverifiable`** when the chain read fails |
+| 2 | ECDSA-recover the EIP-712 digest. On a match, read the account's code on the reference chain (see below); on a mismatch, ERC-1271 `isValidSignature` there | `401 invalid_signature` · `401 key_retired` · **`503 auth_unverifiable`** when a chain read fails |
 | 3 | Revocation set (in-process) | `401 token_revoked` |
 | 4 | Active `WAGER_PARTICIPANT` on the reference chain, cached ~60 s | `403 membership_required` · **`503 membership_unreadable`** |
 | 5 | Sanctions screen the account (`policy/sanctions.js`, fail closed) | `403 sanctioned_signer` · `503 screening_unavailable` |
 | 6 | Scope; then per-account and global quota | `403 insufficient_scope` · `429 quota_exceeded` with `Retry-After` |
+
+#### A match is not enough on its own (spec 126)
+
+An ECDSA match proves control of a key. It proves control of the *account* only while the account
+still honours that key, so the gateway reads the account's code on the reference chain before
+accepting one. The rule has one definition, `@fairwins/intent-types/account-code`:
+
+| Account code | Verdict on the match |
+|---|---|
+| none, or an EIP-7702 delegation (`0xef0100` + 20 bytes) | accepted |
+| starts with `0xef0101` (original key turned off) | `401 key_retired`; the account is **not** asked through ERC-1271 |
+| anything else (a contract account) | ERC-1271 decides; a decline is `401 invalid_signature` |
+| could not be read | `503 auth_unverifiable` |
+
+This covers tokens, **key revocation** and the `address` identity tier, the last two of which needed
+no chain read for a wallet account before. A successful read is cached for 60 s per account (one
+cache for all three; the class only, never a verdict), so a key retired within the last minute can
+still use the member API. A failed read is never cached.
 
 The quota in step 6 is one of **four separate windows**, and the separation is load-bearing rather
 than tidy. The two unauthenticated routes can only key on `ip:<req.ip>`, and `trust proxy` is
@@ -155,8 +173,8 @@ deliberately unset — so every anonymous caller is one key. While that key drew
 instance it drew on its global counter too, and a flood of unauthenticated GETs answered `429` to
 every member on every route, **including key revocation**. So: authenticated traffic, unauthenticated
 traffic, `POST /keys/revoke` alone, and assistant calls each draw from a window nothing else can
-spend. Revocation is *budgeted, not exempt* — the handler does an ECDSA recovery and possibly an
-ERC-1271 call per request — but no volume of other traffic can starve it.
+spend. Revocation is *budgeted, not exempt* — the handler does an ECDSA recovery, an account-code read
+and possibly an ERC-1271 call per request — but no volume of other traffic can starve it.
 
 The assistant additionally carries a **token budget** (`assistant_budget_exhausted`, 429), because a
 request count bounds traffic and not money. See [agentic-chat.md](agentic-chat.md) and

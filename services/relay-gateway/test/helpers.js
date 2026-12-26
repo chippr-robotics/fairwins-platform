@@ -67,8 +67,13 @@ export function mockProvider({
   // Sponsored-paymaster (spec 050): EntryPoint.balanceOf(paymaster) answer for the /status deposit
   // runway. Selector 0x70a08231.
   depositWei = 0n,
+  // Account code (spec 126). '0x' is an ordinary key-held account.
+  code = '0x',
 } = {}) {
   return {
+    async getCode() {
+      return code
+    },
     async call(tx) {
       if (screenError) throw new Error('rpc unreachable')
       if (tx?.data?.startsWith('0x70a08231')) return abi.encode(['uint256'], [depositWei])
@@ -80,7 +85,13 @@ export function mockProvider({
         const mode = erc1271[tx.to?.toLowerCase()]
         if (mode === 'magic') return '0x1626ba7e' + '0'.repeat(56)
         if (mode === 'wrong') return '0xdeadbeef' + '0'.repeat(56)
-        if (mode === 'revert') throw new Error('execution reverted')
+        // As ethers reports a revert. The code alone does not mean one: the node's own error does.
+        if (mode === 'revert') {
+          throw Object.assign(new Error('execution reverted'), {
+            code: 'CALL_EXCEPTION',
+            info: { error: { code: 3, message: 'execution reverted' } },
+          })
+        }
         return '0x' // codeless / empty return
       }
       return abi.encode(['bool'], [allowed])

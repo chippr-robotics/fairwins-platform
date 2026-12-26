@@ -130,6 +130,8 @@ signer and Polymarket's protocol settles. A total outage never touches any value
 |---------|-------|--------|
 | 503 `screening_unavailable` spike | Sanctions RPC health (gateway logs `sanctions` errors) | Fail-closed is BY DESIGN — fix RPC (rotate `RPC_URLS_<id>`); do NOT bypass screening |
 | 503 `chain_unavailable` | Both RPC endpoints down | Rotate/add endpoints (env), restart |
+| 503 `chain_unavailable` on relayed intents only | The signer's account code or ERC-1271 answer cannot be read, or checking took over 12 s (spec 126). Look for gateway log lines `did not answer; trying it last` | Fix or replace the named endpoint. One silent endpoint should only slow the first request in each 30 s; two silent out of three can also refuse it |
+| 400 `signer_key_retired` | The account turned its original key off on that chain | Working as designed; do not work around it |
 | Stuck transactions | Probe FAIL `relay lane STUCK at gas_price_cap`; engine log `skipping resubmission`; lane nonce vs `eth_getTransactionCount` | Follow [Stuck transactions](#stuck-transactions). **Check the storage mode first** ([Storage mode](#storage-mode-redis-since-1652)): on Redis a restart keeps pending transactions and a cap fix is a `PATCH`, no restart (R1); on in-memory, cancel/drain (R2) BEFORE any restart. A `config.json` edit alone does nothing on a populated Redis |
 | 429 storms | Quota counters (`SIGNER_QUOTA_PER_MIN`, `GLOBAL_QUOTA_PER_MIN`, `MAX_QUEUE_DEPTH`) | Raise deliberately or let back-pressure shed to self-submit |
 | Gas runway low | `/healthz` `gasWalletRunwayHrs` | Fund the chain's gas wallet |

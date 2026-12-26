@@ -15,12 +15,14 @@
  *   2. scheme / network / asset / payTo match the offer   — pure comparison against OUR offer.
  *   3. value >= amount           — pure arithmetic.
  *   4. validity window           — pure arithmetic against the settle buffer.
- *   5. signature recovers to `from` — local cryptography, no network.
+ *   5. signature recovers to `from` — local cryptography, no network — and `from` still accepts
+ *      that key (spec 126: one fresh read of its code, BEFORE the nonce claim).
  *   6. sanctions screen `from`   — a chain read, FAIL-CLOSED, reusing policy/sanctions.js unchanged.
  *   7. nonce dedup               — an in-process fact (see the Phase-1 note on the store).
  *   8. payer balance             — a chain read, and the last thing before money moves.
  *
- * Steps 1-5 and 7 answer 402 with a distinct code, because each leads to different client
+ * Steps 1-5 and 7 answer 402 (step 5 answers 503 when the
+ * code cannot be read) with a distinct code, because each leads to different client
  * behaviour. Step 6 answers with the house 403/503 the shared screen already throws: a sanctioned
  * account is not being asked to pay more, it is being refused, and a screening outage is UNKNOWN
  * rather than a refusal.
@@ -32,6 +34,7 @@
  * gateway is therefore EOA-signer only, and `payment_signature_invalid` says so.
  */
 import { ethers } from 'ethers'
+import { keyReasons, readAccountKey } from '../identity/accountKey.js'
 import { TRANSFER_WITH_AUTHORIZATION_TYPES } from '@fairwins/intent-types'
 import { X402_ERROR_CODES, X402_VERSION, caip2 } from './requirements.js'
 
@@ -179,7 +182,7 @@ const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLower
  *   nonces: ReturnType<typeof createNonceStore>,
  *   screen: {screen: (chainId: number, account: string) => Promise<void>},
  *   provider: {call: Function}|null,
- *   onBalanceUnreadable: (reason: string) => never,   // house 503, injected so this stays pure-ish
+ *   onUnreadable: (reason: string) => never,          // house 503, injected so this stays pure-ish
  * }} args
  * @returns {Promise<{payer: string}>}
  */
@@ -195,7 +198,7 @@ export async function verifyPayment({
   nonces,
   screen,
   provider,
-  onBalanceUnreadable,
+  onUnreadable,
 }) {
   // ---- 2. the payload must name the offer we actually made -------------------------------------
   // Compared against OUR requirement, never against the client's echo of it: a client that edits
@@ -265,6 +268,19 @@ export async function verifyPayment({
   }
   const payer = ethers.getAddress(authorization.from)
 
+  // ---- 5b. does that key still speak for the payer? (spec 126) ---------------------------------
+  // Before the screen and the nonce claim, so a refused or unreadable payment can be retried. There
+  // is no ERC-1271 path: a payment is accepted here from ECDSA signers only.
+  const key = await readAccountKey(provider, payer)
+  if (key !== 'live') {
+    const network = chainCfg.name ?? `chain ${chainCfg.chainId}`
+    if (key === 'retired') throw refuse('payment_key_retired', keyReasons.retired(network))
+    if (key === 'unverifiable') {
+      onUnreadable(`${keyReasons.unreadable(network)}; this payment was NOT settled and nothing was charged — try again`)
+    }
+    throw refuse('payment_signature_invalid', keyReasons.paymentContract(network))
+  }
+
   // ---- 6. sanctions, fail-closed (the shared screen, unchanged) --------------------------------
   // Throws 403 sanctioned_signer / 503 screening_unavailable itself. A sanctioned payer is REFUSED,
   // not re-quoted: there is no amount that makes this request servable.
@@ -286,7 +302,7 @@ export async function verifyPayment({
     ;[balance] = ERC20_IFACE.decodeFunctionResult('balanceOf', ret)
   } catch {
     nonces.release(authorization.nonce)
-    onBalanceUnreadable(
+    onUnreadable(
       'the payer’s token balance could not be read, so this payment was NOT settled; nothing was charged — try again'
     )
   }

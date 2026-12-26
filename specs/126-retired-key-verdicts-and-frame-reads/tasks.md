@@ -4,21 +4,21 @@
 
 ## Slice 1: rule and gateway (US1) — B-030
 
-- [ ] T001 `latch` reviews `contracts/account-key-verdict.md` before any edit.
-- [ ] T002 `packages/intent-types/src/accountCode.js`: `classifyAccountCode`, the shared cases, and
+- [x] T001 `latch` reviews `contracts/account-key-verdict.md` before any edit.
+- [x] T002 `packages/intent-types/src/accountCode.js`: `classifyAccountCode`, the shared cases, and
   the `./account-code` export. No lockfile change.
-- [ ] T003 Shared-case test in the gateway suite, failing for all three verifiers.
-- [ ] T004 `getCode` on the failover provider (`config/providers.js`), with the same timeout and
+- [x] T003 Shared-case test in the gateway suite, failing for all three verifiers.
+- [x] T004 `getCode` on the failover provider (`config/providers.js`), with the same timeout and
   failover test as the other reads.
-- [ ] T005 `identity/accountKey.js`: read, classify, map to a verdict; optional 60 s cache of
+- [x] T005 `identity/accountKey.js`: read, classify, map to a verdict; optional 60 s cache of
   successful reads.
-- [ ] T006 `intent/verify.js`, both intent classes, including the payment authorization.
-- [ ] T007 [P] `memberApi/auth.js#verifyTypedSignature`, with the cache; covers grants, revocations
+- [x] T006 `intent/verify.js`, both intent classes, including the payment authorization.
+- [x] T007 [P] `memberApi/auth.js#verifyTypedSignature`, with the cache; covers grants, revocations
   and the API-key identity verifier.
-- [ ] T008 [P] `x402/verify.js`, before the nonce claim.
-- [ ] T009 Tests: a mismatching signature causes no code read; a failed read is not cached; a
+- [x] T008 [P] `x402/verify.js`, before the nonce claim.
+- [x] T009 Tests: a mismatching signature causes no code read; a failed read is not cached; a
   retired key is never put to ERC-1271.
-- [ ] T010 New codes in `memberApi/contract.js`, `openapi.js`, `member-api.md`,
+- [x] T010 New codes in `memberApi/contract.js`, `openapi.js`, `member-api.md`,
   `agentic-payments.md`, `gasless-intents.md` and the member-API runbook.
 - [ ] T011 Gates: gateway suite, mini-app bytes unchanged, container build. Then `witness`.
 

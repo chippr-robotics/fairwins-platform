@@ -12,6 +12,14 @@ nothing was run against a live devnet.
 | fukuii `hegota-devnet-1` | `d3e71bf` |
 | Tested libraries | ethers 6.17.0, viem 2.56.5 |
 
+The EIPs are drafts read from `ethereum/EIPs` master on 2026-12-26. Commit ids could not be read, so
+they are pinned by the sha256 of the text:
+
+| Draft | sha256 |
+| :-- | :-- |
+| EIP-7851 | `2145312ea0b2545b295b72d67ce66a7a15d7dc6c3da67f77c5166fb45cc7d94c` |
+| EIP-8151 | `2a558598f861bdab7fcdf7ac3a3b115ed7f2ef4489b69bb786fbfb4e66a7c363` |
+
 A new revision of #907 means re-recording the fixtures, not editing them by hand.
 
 ## R1. What does an ECDSA match prove?
@@ -38,9 +46,13 @@ check would be missed. The read runs only after a signature has matched, so a ba
 nothing. Intents and payments already need a chain read before they are accepted (screening,
 balance), so they gain no new dependency.
 
-**What gets worse**: verifying an API key for a wallet account needed no chain read; now it does.
-If the reference chain is unreachable, those requests answer `503 auth_unverifiable`. The cache
-covers short outages. A key retired within the last 60 seconds can still use the member API.
+**What gets worse**: two paths that needed no chain read for a wallet account now need the reference
+chain. **API-key revocation** and the **`address` identity tier** (builder signing, Bitcoin broadcast
+and marketplace writes, once identity enforcement is on) answer "unverifiable" while it is
+unreachable, and permanently on a gateway with no provider for that chain. The member-API routes
+already needed it (membership and screening), so only their error code changes. The 60-second cache
+covers an account seen in the last 60 seconds, no longer. A key retired within that window can still
+use the member API.
 
 **Rejected**: treating an unreadable account as live. That is FR-002's failure.
 
@@ -66,6 +78,8 @@ contracts would accept a retired key.** On a network that adopts both, the preco
 | Passkey account with a wallet owner | By each member | Each member approves it |
 | Safe v1.4.1 owner signatures | No, and not ours | Cannot be added |
 | Payment tokens (EIP-3009) | Not ours | Cannot be added |
+
+`FairWinsVerifyingPaymaster` also recovers a signature, but of a platform key, not a member's.
 
 **Rationale**: a check of our own would cover the first two rows only. The Safe and the payment
 token would stay open. The protection belongs in the precompile, which is why our ECIP-1133 feedback
