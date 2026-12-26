@@ -1,5 +1,5 @@
-import { __resetRuntimeForTests } from '../lib/native/runtime'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { inIosApp } from './native/support/iosApp'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import WalletPage from '../pages/WalletPage'
@@ -172,6 +172,9 @@ function renderPage(walletContext, route = '/wallet') {
 beforeEach(() => {
   localStorage.clear()
 })
+
+// A deep link scrolls to its card on a timer, which any test here can outlive; jsdom cannot scroll.
+Element.prototype.scrollIntoView = () => {}
 
 describe('WalletPage — address QR entry point', () => {
   // Show QR Code (and pool phrase language) live in the Settings tab's "Wallet"
@@ -421,32 +424,24 @@ describe('WalletPage — Recovery tab deep links', () => {
   })
 })
 
-// B-038: a first key is made only when the member says this is their first time.
 describe('WalletPage — encryption key in the iOS app', () => {
-  it.each([['passkey', false], ['injected', true]])('%s session: registering offered = %s', async (loginMethod, offered) => {
-    vi.stubGlobal('webkit', { messageHandlers: { bridge: {} } })
-    __resetRuntimeForTests()
-    try {
-      renderPage({ ...connectedWalletContext, signer: {}, loginMethod }, '/wallet?tab=security#encryption-key')
-      await screen.findByRole('button', { name: /check(ing| status)/i })
-      expect(screen.queryByRole('button', { name: /register encryption key/i }) !== null).toBe(offered)
-      expect(screen.queryAllByText(/iPhone and iPad app, a passkey cannot open/).length > 0).toBe(!offered)
-    } finally {
-      vi.unstubAllGlobals()
-      __resetRuntimeForTests()
-    }
-  })
+  it.each([['passkey', false], ['injected', true]])('%s session: registering offered = %s', (loginMethod, offered) =>
+    inIosApp(async () => {
+      renderPage({ ...connectedWalletContext, signer: {}, provider: {}, loginMethod }, '/wallet?tab=security#encryption-key')
+      const heading = screen.getByRole('button', { name: /^encryption key(?! phrase)/i })
+      const card = document.getElementById(heading.getAttribute('aria-controls'))
+      expect(await within(card).findByText('Not registered')).toBeInTheDocument() // the fact stays
+      expect(within(card).queryByRole('button', { name: /register encryption key/i }) !== null).toBe(offered)
+      expect(within(card).queryAllByText(/a passkey cannot unlock Bitcoin, private wagers/)).toHaveLength(offered ? 0 : 1)
+      expect(within(card).queryByText(/derived from your/) !== null).toBe(offered)
+      fireEvent.click(heading) // folded, it shows its summary
+      expect(heading).toHaveTextContent(offered ? /Not initialized/ : /Not available in this app/)
+      expect(heading.textContent.includes('Not registered')).toBe(offered) // the warning badge
+    }))
 })
 
+// B-038: a first key is made only when the member says this is their first time.
 describe('WalletPage — creating a first encryption key', () => {
-  // The deep link scrolls to its card on a timer, which these tests outlive; jsdom cannot scroll.
-  beforeEach(() => {
-    Element.prototype.scrollIntoView = vi.fn()
-  })
-  afterEach(() => {
-    delete Element.prototype.scrollIntoView
-  })
-
   const ask = async () => {
     registerKeyNow.mockReset().mockRejectedValueOnce(
       Object.assign(new Error('no key here'), { name: 'EncryptionUnavailable', code: 'not-found', canCreate: true })

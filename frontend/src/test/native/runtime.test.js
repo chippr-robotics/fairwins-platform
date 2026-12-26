@@ -100,8 +100,8 @@ describe('native runtime seam', () => {
     expect(prf()).toEqual({
       state: 'unavailable',
       reason:
-        'In the iPhone and iPad app, a passkey cannot open Bitcoin or encrypted data yet. Use the website for these, ' +
-        'in a browser and with a passkey that support them.',
+        'In the iPhone and iPad app, a passkey cannot unlock Bitcoin, private wagers or encrypted data yet. Use the ' +
+        'website for these, in a browser and with a passkey that support them.',
     })
   })
 

@@ -28,7 +28,7 @@ const CheckIcon = () => (
  */
 export default function ClaimCodeResultPanel({ result, backupMeta = {}, onDone }) {
   const [copied, setCopied] = useState(false)
-  const { saveCode, canUse: canBackup } = useOpenChallengeCodeVault()
+  const { saveCode, canUse: canBackup, passkeyGap } = useOpenChallengeCodeVault()
   const [backupState, setBackupState] = useState('idle') // idle | saving | saved | error
   const [backupError, setBackupError] = useState(null)
   const autoBackupStarted = useRef(false)
@@ -101,7 +101,11 @@ export default function ClaimCodeResultPanel({ result, backupMeta = {}, onDone }
 
       {/* Encrypted backup (recovery) — saved automatically, stored only on this device, readable only with this wallet. */}
       <div className="oc-backup">
-        {backupState === 'saved' ? (
+        {passkeyGap ? (
+          <p className="fm-hint" role="note">
+            This app cannot keep a copy of the code for you. Copy it or write it down before you close this.
+          </p>
+        ) : backupState === 'saved' ? (
           <p className="oc-backup-ok" role="status">
             <span aria-hidden="true">&#128274;</span> Encrypted backup saved to this device. Recover it
             anytime from the <strong>Recover codes</strong> tab with this wallet.

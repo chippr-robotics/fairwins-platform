@@ -246,6 +246,14 @@ describe('the new account’s key', () => {
     await expect(createCredential()).rejects.toBeInstanceOf(AuthenticatorUnavailable)
   })
 
+  it('comes from the platform when the object cannot be read at all', () => {
+    const { provider } = start('android')
+    const reported = b64u(new Uint8Array(91).fill(4))
+    const response = { clientDataJSON: 'AAAA', attestationObject: b64u([0xff]), publicKey: reported }
+    const { getPublicKey } = credentialFromJson({ id: provider.credentialId, response }).response
+    expect(b64u(new Uint8Array(getPublicKey()))).toBe(reported)
+  })
+
   it('does not come from an object that declares more bytes than it has', () => {
     const { provider } = start('ios')
     const read = (attestationObject) =>

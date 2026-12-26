@@ -61,7 +61,7 @@ function BackupPanel({ defaultOpen = false }) {
         /* A warning badge is a claim. It is earned by a KNOWN absence, never by a failed read —
            "Not backed up" on an unreachable RPC is the app telling the member something untrue
            about their own safety net. */
-        badge={available && remoteState === 'none' ? 'Not backed up' : null}
+        badge={available && !passkeyGap && remoteState === 'none' ? 'Not backed up' : null}
         badgeTone="warn"
         defaultOpen={defaultOpen}
         className="backup-panel"
@@ -107,7 +107,7 @@ function BackupPanel({ defaultOpen = false }) {
               </p>
             )}
 
-            {!onCanonical && (
+            {!onCanonical && !passkeyGap && (
               <p className="backup-notice" role="status">
                 Backing up records a pointer on {canonicalName} (chain {canonicalChainId}). You’ll be asked to
                 switch networks; restoring works from any network.

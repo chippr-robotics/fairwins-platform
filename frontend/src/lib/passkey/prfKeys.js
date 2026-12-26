@@ -192,8 +192,8 @@ export function requirePrfHere() {
   if (app.state !== 'available') throw new EncryptionUnavailable(app.reason, 'app-cannot')
 }
 
-/** Run a PRF-evaluating assertion ceremony and derive the credential's KEK. */
-async function kekForCredential({ credentialId, deps = {} }) {
+/** Run a PRF-evaluating assertion ceremony. */
+async function prfAssertion({ credentialId, deps = {} }) {
   requirePrfHere()
   const assertion = await (deps.getAssertion ?? getAssertion)({
     challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -204,7 +204,12 @@ async function kekForCredential({ credentialId, deps = {} }) {
   if (!assertion.prfOutput) {
     throw new EncryptionUnavailable('this passkey/authenticator does not support deterministic key material (PRF)')
   }
-  return kekFromPrfOutput(assertion.prfOutput, deps.subtle)
+  return assertion
+}
+
+async function kekForCredential({ credentialId, deps = {} }) {
+  const { prfOutput } = await prfAssertion({ credentialId, deps })
+  return kekFromPrfOutput(prfOutput, deps.subtle)
 }
 
 /**

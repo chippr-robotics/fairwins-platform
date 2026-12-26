@@ -13,6 +13,7 @@ import {
   DexProvider,
   PriceProvider
 } from '../contexts'
+import { inIosApp } from './native/support/iosApp'
 import { incompleteError, INCOMPLETE_SENTENCE } from './fixtures/frameTransactions'
 
 // The exposed oracle resolution tabs (Chainlink Data Feed / Functions / UMA) are
@@ -47,6 +48,7 @@ vi.mock('../hooks', () => {
     useWallet: () => ({
       isConnected: mockWalletState.isConnected,
       account: mockWalletState.account,
+      loginMethod: mockWalletState.loginMethod,
       signer: mockSigner
     }),
     useWeb3: () => ({
@@ -253,6 +255,7 @@ describe('FriendMarketsModal', () => {
     localStorage.clear()
     mockWalletState.isConnected = true
     mockWalletState.account = '0x1234567890123456789012345678901234567890'
+    mockWalletState.loginMethod = undefined
     mockWeb3State.isCorrectNetwork = true
 
     // Avoid provider creation errors during tests
@@ -270,6 +273,15 @@ describe('FriendMarketsModal', () => {
       expect(screen.getByText(/End-to-End Encrypted/i)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /how encryption works/i })).toBeInTheDocument()
     })
+
+    it.each([['passkey', true], ['injected', false]])('in the iOS app, a %s session is stopped before the form: %s', (loginMethod, stopped) =>
+      inIosApp(() => {
+        mockWalletState.loginMethod = loginMethod
+        renderWithProviders(<FriendMarketsModal {...defaultProps} />)
+        expect(screen.queryByRole('button', { name: /create wager/i }) === null).toBe(stopped)
+        expect(screen.queryByText(/a passkey cannot unlock Bitcoin, private wagers/) !== null).toBe(stopped)
+        expect(screen.queryByText(/An open challenge does not need this/) !== null).toBe(stopped)
+      }))
 
     it('collapses the whole encryption explainer behind one disclosure, keeping the badge visible', async () => {
       const user = userEvent.setup()

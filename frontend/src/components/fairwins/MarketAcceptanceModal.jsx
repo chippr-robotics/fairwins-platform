@@ -7,6 +7,8 @@ import { useWallet, useWeb3 } from '../../hooks'
 import { useActiveAccount } from '../../hooks/useActiveAccount'
 import { useGaslessWrite } from '../../lib/relay/useGaslessWrite'
 import { revertReasonFrom, sanctionedAddressFrom, screenedPartyMessage } from '../../lib/wagers/sanctionsRevert'
+import { NATIVE_CAPABILITIES, passkeyKeyGap } from '../../lib/native/runtime'
+import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import { useEncryption } from '../../hooks/useEncryption'
 import { fetchEncryptedEnvelope } from '../../utils/ipfsService'
 import {
@@ -739,6 +741,8 @@ function MarketAcceptanceModal({
                     </div>
                     {decryptedDescription ? (
                       <h3 className="ma-description">{decryptedDescription}</h3>
+                    ) : passkeyKeyGap(loginMethod) ? (
+                      <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />
                     ) : isDecrypting || encryptionInitializing || envelopeLoading ? (
                       <div className="ma-decrypting">
                         <span className="ma-spinner-small"></span>

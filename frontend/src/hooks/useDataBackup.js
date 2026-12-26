@@ -10,7 +10,7 @@
  *
  * No backend: encryption is client-side, storage is IPFS, the locator is on-chain. Strictly per-wallet.
  */
-import { nativeCapability, NATIVE_CAPABILITIES } from '../lib/native/runtime'
+import { passkeyKeyGap } from '../lib/native/runtime'
 import { useCallback, useEffect, useState } from 'react'
 import { useWallet } from './useWalletManagement'
 import { useNotification } from './useUI'
@@ -335,7 +335,7 @@ export function useDataBackup() {
   return {
     available,
     /** This app build cannot open the key a passkey's backup is locked with (spec 102). */
-    passkeyGap: isPasskey && nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state !== 'available',
+    passkeyGap: passkeyKeyGap(loginMethod),
     isConnected,
     onCanonical,
     canonicalChainId: CANONICAL_CHAIN_ID,

@@ -142,7 +142,10 @@ a setting are absent for the same reason; that is not a passkey fault.
    A build without settings has no Bitcoin; use Recovery ▸ Encryption key phrase there.
    On Android it must open what the same passkey opens on the web. **On iOS it cannot
    work with `@capgo/capacitor-passkey` 8.5.1**: its Swift side neither sends nor
-   returns PRF. Sign-up, Recovery and Bitcoin must say so, and offer no button for it.
+   returns PRF. Sign-up, Recovery, Bitcoin and
+   the direct wager form must say so before you act, and offer no button for it. Making an
+   open challenge must still work there (not on a CI artifact), and must tell you to keep the
+   four words yourself.
 
 Known risk for iOS 17.4 and later, not settled by reading: there the plugin builds the
 request with `ASPublicKeyCredentialClientData`, the interface Apple provides for web

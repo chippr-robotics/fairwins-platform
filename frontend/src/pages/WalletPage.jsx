@@ -50,7 +50,7 @@ import {
   TAB_ALIASES,
 } from '../config/appNav'
 import { accordionSectionForHash } from '../config/navSearchIndex'
-import { nativeCapability, NATIVE_CAPABILITIES } from '../lib/native/runtime'
+import { NATIVE_CAPABILITIES, passkeyKeyGap } from '../lib/native/runtime'
 import NativeCapabilityNotice from '../components/native/NativeCapabilityNotice'
 import { collectiblesGatewayUrl } from '../lib/collectibles/gatewayClient'
 import { predictGatewayUrl } from '../lib/predict/predictClient'
@@ -148,7 +148,7 @@ function WalletPage() {
   const { address, isConnected, provider, signer, loginMethod, openConnectModal } = useWallet()
   const isPasskey = loginMethod === 'passkey'
   // This app build cannot open the encryption key of a passkey account (spec 102).
-  const passkeyGap = isPasskey && nativeCapability(NATIVE_CAPABILITIES.PASSKEY_PRF).state !== 'available'
+  const passkeyGap = passkeyKeyGap(loginMethod)
   const { showModal, hideModal } = useModal()
   const { roles, hasRole } = useWalletRoles()
   /*
@@ -583,14 +583,16 @@ function WalletPage() {
                             ? 'Registered on-chain'
                             : isInitialized
                               ? 'Derived on this device'
-                              : 'Not initialized'
+                              : passkeyGap
+                                ? 'Not available in this app'
+                                : 'Not initialized'
                         }
-                        badge={keyRegistered === false ? 'Not registered' : null}
+                        badge={keyRegistered === false && !passkeyGap ? 'Not registered' : null}
                         badgeTone="warn"
                       >
                         <p className="section-description">
-                          Your encryption key allows you to send and receive encrypted wagers. It is derived from
-                          {isPasskey ? ' your passkey' : ' your wallet signature'} and registered on-chain.
+                          Your encryption key allows you to send and receive encrypted wagers.
+                          {!passkeyGap && ` It is derived from your ${isPasskey ? 'passkey' : 'wallet signature'} and registered on-chain.`}
                         </p>
 
                         <div className="key-status-card">
