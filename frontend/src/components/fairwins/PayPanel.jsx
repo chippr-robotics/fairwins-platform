@@ -530,7 +530,7 @@ function PayPanel({ onSuccess, initialChainId = null, initialToken = null }) {
               {selectedAsset && isConnected && (
                 <div className="pay-asset-meta">
                   <span>{gasless ? 'Sponsored — no network fee' : selfPaidFee}</span>
-                  <button type="button" className="pay-max" onClick={() => setAmount(maxAmount)} disabled={busy || !maxAmount}>
+                  <button type="button" className="pay-max" onClick={() => handleAmountChange(maxAmount)} disabled={busy || !maxAmount}>
                     Max
                   </button>
                 </div>

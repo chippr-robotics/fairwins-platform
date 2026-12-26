@@ -216,7 +216,7 @@ describe('Dashboard', () => {
     // The feed gates itself: markets, a named error, or nothing on a network without Polymarket.
     // The wager actions around it must render whichever it is.
     cy.get('.quick-action-card', { timeout: 10000 }).should('have.length.gte', 7)
-    cy.get('.fm-pay-form').should('be.visible')
+    cy.get('.oc-create-embedded').should('be.visible')
   })
 
   // ---------------------------------------------------------------------------

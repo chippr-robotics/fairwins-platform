@@ -388,6 +388,15 @@ describe('PayPanel (spec 058 US1 + spec 064 US1)', () => {
       expect(currencyTrigger()).toHaveTextContent('USDC')
     })
 
+    it('does not change the asset under an amount filled by Max', () => {
+      selectableHolder.options = [stableOpt]
+      const { rerender } = render(<PayPanel initialChainId="1" initialToken="weth" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+      selectableHolder.options = [stableOpt, wethOpt]
+      rerender(<PayPanel initialChainId="1" initialToken="weth" />)
+      expect(currencyTrigger()).toHaveTextContent('USDC')
+    })
+
     it('ignores a link to an asset the account does not hold', () => {
       render(<PayPanel initialChainId="10" initialToken="OP" />)
       expect(currencyTrigger()).toHaveTextContent('USDC')
