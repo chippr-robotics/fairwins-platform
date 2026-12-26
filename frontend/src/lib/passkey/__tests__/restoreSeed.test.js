@@ -8,6 +8,8 @@ import { capability, heldSeedStore, initMasterSeed, unwrapMasterSeed } from '../
 import { seedToPhrase } from '../recoveryPhrase'
 import { seedId } from '../seedId'
 import { findSeedEvidence } from '../seedEvidence'
+import { markNewAccount } from '../newAccount'
+import { onSeedChange } from '../seedChange'
 
 const ACCOUNT = '0x00000000000000000000000000000000000000aa'
 const CRED = 'cred-A'
@@ -27,13 +29,16 @@ const deps = (over = {}) => ({
 const restore = (d = deps()) => restoreSeedPhrase({ account: ACCOUNT, credentialId: CRED, phrase, deps: d })
 const resolve = (d = deps()) => resolveMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: d })
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
 
 describe('restoreSeedPhrase', () => {
   it('becomes the active key when this browser holds none, with one prompt', async () => {
     const d = deps()
     await expect(resolve(d)).rejects.toMatchObject({ code: 'exists-elsewhere' })
-    expect(await restore(d)).toBe('active')
+    expect(await restore(d)).toEqual({ outcome: 'active', otherKey: false })
     expect(d.getAssertion).toHaveBeenCalledTimes(1)
     expect(await resolve()).toEqual(RESTORED)
     expect(localStorage.getItem(HELD)).toBe(null)
@@ -42,15 +47,15 @@ describe('restoreSeedPhrase', () => {
   it('is a no-op when it is the key already in use', async () => {
     await restore()
     const before = localStorage.getItem(BLOBS)
-    expect(await restore()).toBe('already-active')
+    expect((await restore()).outcome).toBe('already-active')
     expect(localStorage.getItem(BLOBS)).toBe(before)
   })
 
   it('keeps a different key in use untouched, and adds this one beside it once', async () => {
     const mine = await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps() })
     const before = localStorage.getItem(BLOBS)
-    expect(await restore()).toBe('held')
-    expect(await restore()).toBe('already-held')
+    expect((await restore()).outcome).toBe('held')
+    expect((await restore()).outcome).toBe('already-held')
     expect(localStorage.getItem(BLOBS)).toBe(before)
     expect(await resolve()).toEqual(mine)
 
@@ -69,7 +74,7 @@ describe('restoreSeedPhrase', () => {
       await restoreSeedPhrase({ account: ACCOUNT, credentialId: CRED, phrase: otherPhrase, deps: deps() })
       return { prfOutput: new Uint8Array(32).fill(5) }
     })
-    expect(await restore(deps({ getAssertion }))).toBe('held')
+    expect((await restore(deps({ getAssertion }))).outcome).toBe('held')
     expect(await resolve()).toEqual(other)
   })
 
@@ -107,6 +112,43 @@ describe('restoreSeedPhrase', () => {
     for (const word of ['breeze', 'thought', 'asthma']) expect(stored).not.toContain(word)
   })
 
+  it('says when another passkey here holds a different key, or one that does not say which it is', async () => {
+    const other = (seed) =>
+      restoreSeedPhrase({ account: ACCOUNT, credentialId: 'cred-B', phrase: seedToPhrase({ account: ACCOUNT, seed }).join(' '), deps: deps() })
+    await other(RESTORED)
+    expect((await restore()).otherKey).toBe(false)
+
+    localStorage.clear()
+    await other(new Uint8Array(32).fill(9))
+    expect(await restore()).toEqual({ outcome: 'active', otherKey: true })
+
+    localStorage.clear()
+    await other(RESTORED)
+    const all = JSON.parse(localStorage.getItem(BLOBS))
+    for (const blob of Object.values(all)) delete blob.seedId
+    localStorage.setItem(BLOBS, JSON.stringify(all))
+    expect((await restore()).otherKey).toBe(true)
+  })
+
+  it('ends the "just created here" claim, so losing the copy again cannot make a second key', async () => {
+    markNewAccount(ACCOUNT, CRED)
+    await restore()
+    localStorage.clear()
+    const d = { getAssertion: assertion(), findSeedEvidence: async () => 'not-found' }
+    await expect(resolve(d)).rejects.toMatchObject({ code: 'not-found' })
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('tells holders of derived keys, but only when the key in use changed', async () => {
+    const changed = vi.fn()
+    const stop = onSeedChange(changed)
+    await restore()
+    expect(changed).toHaveBeenCalledTimes(1)
+    await restore()
+    stop()
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
   it('a held key is evidence that the account has one', async () => {
     heldSeedStore().append(ACCOUNT, CRED, { seedId: 'x' })
     expect(await findSeedEvidence(ACCOUNT, { hasVault: () => false, sources: [] })).toBe('exists-elsewhere')
@@ -121,6 +163,27 @@ describe('readSeedPhrase', () => {
     expect((await read()).join(' ')).toBe(phrase)
     await read()
     expect(d.getAssertion).toHaveBeenCalledTimes(2)
+  })
+
+  it('wipes the seed it opened and the one it restored', async () => {
+    const seen = []
+    const subtle = {
+      importKey: (...a) => crypto.subtle.importKey(...a),
+      deriveKey: (...a) => crypto.subtle.deriveKey(...a),
+      encrypt: (alg, key, data) => {
+        seen.push(data)
+        return crypto.subtle.encrypt(alg, key, data)
+      },
+      decrypt: async (...a) => {
+        const plain = await crypto.subtle.decrypt(...a)
+        seen.push(new Uint8Array(plain))
+        return plain
+      },
+    }
+    await restore(deps({ subtle }))
+    await readSeedPhrase({ account: ACCOUNT, credentialId: CRED, deps: deps({ subtle }) })
+    expect(seen).toHaveLength(2)
+    for (const seed of seen) expect(Array.from(seed)).toEqual(Array(32).fill(0))
   })
 
   it('never makes a key, even for an account created in this tab', async () => {

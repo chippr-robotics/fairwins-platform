@@ -39,24 +39,27 @@ function hasLocalTrace(account, deps) {
   return (deps.heldSeeds ?? heldSeedStore()).any(account)
 }
 
+/** The shipped chains with a key registry. One only a developer's machine can reach is not a source. */
+export function keyRegistryChains() {
+  return cohortChainIds()
+    .filter((id) => !isLocalOnlyChain(id))
+    .map((id) => ({ id, address: getContractAddressForChain('keyRegistry', id) }))
+    .filter(({ address }) => Boolean(address))
+}
+
+/** The account's published X25519 key as hex, `0x` for none. Rejects when it cannot be read. */
+export async function readRegisteredKey(account, id, address) {
+  const key = await readContract(id, { address, abi: KEY_REGISTRY_ABI, functionName: 'getPublicKey', args: [account] })
+  if (typeof key !== 'string') throw new Error('unreadable key registry answer')
+  return key
+}
+
 /** One entry per place a seed leaves a public trace. Each resolves true/false or rejects. */
 function remoteSources(account, deps) {
   if (deps.sources) return deps.sources
-  const sources = cohortChainIds()
-    // A chain only a developer's machine can reach is not a source for a shipped build.
-    .filter((id) => !isLocalOnlyChain(id))
-    .map((id) => [id, getContractAddressForChain('keyRegistry', id)])
-    .filter(([, address]) => Boolean(address))
-    .map(([id, address]) => async () => {
-      const key = await readContract(id, {
-        address,
-        abi: KEY_REGISTRY_ABI,
-        functionName: 'getPublicKey',
-        args: [account],
-      })
-      if (typeof key !== 'string') throw new Error('unreadable key registry answer')
-      return key.length > 2
-    })
+  const sources = keyRegistryChains().map(
+    ({ id, address }) => async () => (await readRegisteredKey(account, id, address)).length > 2
+  )
   // `readPointer` answers '' for "not configured" as well as for "none", so ask that first.
   if (isBackupAvailable()) {
     sources.push(async () => {

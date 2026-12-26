@@ -28,6 +28,11 @@
   color: var(--text-secondary);
 }
 
+.encryption-phrase__words:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
 .encryption-phrase__label {
   display: block;
   margin-bottom: 4px;

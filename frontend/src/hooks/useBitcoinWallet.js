@@ -32,6 +32,7 @@ import { getNetwork } from '../config/networks'
 import { getActiveBitcoinNetworkId } from '../config/bitcoinNetworks'
 import { capability } from '../lib/passkey/prfKeys'
 import { sessionCredential } from '../lib/passkey/sessionCredential'
+import { onSeedChange } from '../lib/passkey/seedChange'
 import { seedId } from '../lib/passkey/seedId'
 import { resolveMasterSeed } from '../lib/passkey/encryption'
 import { deriveAccount, receivePubkey, receivePrivkey } from '../lib/bitcoin/derivation'
@@ -142,6 +143,9 @@ function lockSession() {
   internals.sessionCurrent.clear()
   setView({ ...EMPTY_VIEW })
 }
+
+// Unlocked with a seed this browser has stopped using, the wallet would keep showing its addresses.
+onSeedChange(lockSession)
 
 /** Test-only: reset the shared session between test cases. */
 export function __resetBitcoinWalletForTests() {
@@ -433,8 +437,11 @@ export function useBitcoinWallet(deps = {}) {
       if (internals.wallet) {
         internals.wallet.setPreferredType(type)
       } else if (address) {
-        const state = store.get(address, networkId)
-        store.set(address, networkId, { ...state, preferredType: type })
+        try {
+          store.set(address, networkId, { ...store.get(address, networkId), preferredType: type })
+        } catch {
+          /* An unreadable ledger is left alone; unlocking says why. The choice lasts this session. */
+        }
       }
       setView({ preferredType: type })
     },

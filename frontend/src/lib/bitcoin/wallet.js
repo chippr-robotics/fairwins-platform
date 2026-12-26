@@ -31,12 +31,22 @@ const UNATTRIBUTED = 'unattributed'
  * could not sign for.
  */
 export function ledgerStore(storage = globalThis.localStorage) {
+  // Unreadable is not empty. Read as `{}`, the next write would replace every issued address, and
+  // an address already given to someone could be issued again.
   const read = () => {
+    let map
     try {
-      return JSON.parse(storage.getItem(LEDGER_KEY) || '{}')
+      map = JSON.parse(storage.getItem(LEDGER_KEY) || '{}')
     } catch {
-      return {}
+      map = null
     }
+    if (!map || typeof map !== 'object' || Array.isArray(map)) {
+      throw new Error(
+        'The Bitcoin addresses saved in this browser could not be read, so the wallet was not opened. ' +
+          'Nothing was changed. You can open it in another browser that holds your encryption key.'
+      )
+    }
+    return map
   }
   const keyOf = (account, networkId) => `${String(account).toLowerCase()}:${networkId}`
   return {

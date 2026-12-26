@@ -306,6 +306,7 @@ export const NAV_DESTINATIONS = [
     id: 'encryption-phrase',
     navId: 'security',
     section: true,
+    passkeyOnly: true, // the card renders for passkey sessions only, so search offers it to them only
     label: 'Encryption key phrase',
     summary: 'Write down or restore the key to your Bitcoin wallet, backup and private terms.',
     path: '/wallet?tab=security',

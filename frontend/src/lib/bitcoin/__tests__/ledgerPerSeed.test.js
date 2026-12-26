@@ -65,6 +65,14 @@ describe('ledgerStore.forSeed', () => {
     expect(ledgerStore().hasTrace(ACCOUNT, NET)).toBe(true)
   })
 
+  it.each(['{broken', '[]', 'null'])('an unreadable ledger (%s) is refused everywhere and never overwritten', (raw) => {
+    localStorage.setItem('fairwins.bitcoin.ledger.v1', raw)
+    expect(() => open('A')).toThrow(/could not be read/)
+    expect(() => ledgerStore().get(ACCOUNT, NET)).toThrow(/could not be read/)
+    expect(() => legacy([entry('A', 0)])).toThrow(/could not be read/)
+    expect(localStorage.getItem('fairwins.bitcoin.ledger.v1')).toBe(raw)
+  })
+
   it('a lone address-type preference is not a trace, and networks do not answer for each other', () => {
     legacy([])
     expect(ledgerStore().hasTrace(ACCOUNT, NET)).toBe(false)

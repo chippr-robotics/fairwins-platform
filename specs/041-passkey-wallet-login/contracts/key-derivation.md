@@ -38,7 +38,8 @@ masterSeed (random 32 bytes, generated once per account, in memory only)
 > **Amended 2026-12-25 (B-038).** Blobs are held in local storage only; the sync channel this
 > contract assumed was never built. "No blob here" therefore does not mean "no seed exists", and
 > `initMasterSeed` runs only for an account created in the current tab or after the member confirms
-> first use. `revokeController` runs only after the removal is on chain, and never deletes the last blob.
+> first use. `revokeController` runs only after the removal is on chain, and never deletes a
+> seed's last copy (amended by B-041 below).
 
 - masterSeed is never persisted, logged, or transmitted — wrapped blobs only.
 - Same account ⇒ same masterSeed ⇒ same derived keys on every device and
@@ -77,5 +78,11 @@ public and names a seed in local storage (held seeds, Bitcoin ledgers).
 - Checked offline, before any passkey prompt: word count, unknown word, version, account, checksum.
 - Restore never replaces a wrapped seed. No copy for this credential ⇒ it becomes the active one.
   A different one ⇒ appended to `fairwins.passkey.heldSeeds.v1`, wrapped under the same KEK.
+- Before a restore is saved, the seed's X25519 key is compared with the published one on every chain
+  that has a registry, and the current backup is trial-opened. Each check is `match`, `differs`,
+  `none` or `unreadable`. None blocks; the member decides, and `unreadable` is never shown as a match.
+- Every wrapped copy carries its `seedId`, written with it or when it is next opened. `revokeController`
+  deletes a copy only when a remaining controller passkey holds a copy, active or held, of the SAME
+  `seedId`. A copy with no `seedId` counts as a different seed.
 - The phrase is shown after a fresh ceremony and is never persisted, transmitted, copied to the
   clipboard by the app, or included in an error.

@@ -11,6 +11,8 @@ import {
   unwrapMasterSeed,
   wrapForController,
   revokeController,
+  restoreMasterSeed,
+  holdsOnlyCopy,
   capability,
   blobStore,
   EncryptionUnavailable,
@@ -87,6 +89,65 @@ describe('master seed lifecycle', () => {
     expect(d.store.listCredentials(ACCOUNT)).toEqual(['cred-1'])
   })
 
+  // B-041 review. Copies are compared by the seed they hold, not counted.
+  describe('revokeController keeps a seed no remaining passkey holds', () => {
+    const BLOBS = 'fairwins.passkey.wrappedSeeds.v1'
+    const S2 = new Uint8Array(32).fill(2)
+    const revoke = (d, remaining) => revokeController({ account: ACCOUNT, credentialId: 'cred-1', remaining, deps: d })
+    const unlabel = () => {
+      const all = JSON.parse(localStorage.getItem(BLOBS))
+      for (const blob of Object.values(all)) delete blob.seedId
+      localStorage.setItem(BLOBS, JSON.stringify(all))
+    }
+
+    it('another passkey holds a DIFFERENT seed', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      await wrapForController({ account: ACCOUNT, seed: S2, credentialId: 'cred-2', deps: d })
+      expect(revoke(d, ['cred-2'])).toBe(false)
+      expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).toEqual(seed)
+    })
+
+    it('copies from before seeds were named count as different until each is opened', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+      unlabel()
+      expect(revoke(d, ['cred-2'])).toBe(false)
+      await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      expect(revoke(d, ['cred-2'])).toBe(false)
+      await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', deps: d })
+      expect(revoke(d, ['cred-2'])).toBe(true)
+    })
+
+    it('the same seed under a passkey that is not a controller is no spare, nor is an unnamed one', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+      expect(revoke(d, ['cred-3'])).toBe(false)
+      expect(revoke(d, undefined)).toBe(false)
+    })
+
+    it('a held copy counts only when a remaining controller can open it', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      await wrapForController({ account: ACCOUNT, seed: S2, credentialId: 'cred-2', deps: d })
+      expect((await restoreMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', seed, deps: d })).outcome).toBe('held')
+      expect(revoke(d, [])).toBe(false)
+      expect(revoke(d, ['cred-2'])).toBe(true)
+    })
+
+    it('a seed the removed passkey only HOLDS is warned about too', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
+      const only = () => holdsOnlyCopy({ account: ACCOUNT, credentialId: 'cred-1', remaining: ['cred-2'], deps: d })
+      expect(only()).toBe(false)
+      await restoreMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', seed: S2, deps: d })
+      expect(only()).toBe(true)
+    })
+  })
+
   it('wrapForController grants a SECOND credential the SAME seed (FR-012)', async () => {
     const d = deps()
     const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
@@ -118,7 +179,7 @@ describe('master seed lifecycle', () => {
     const d = deps()
     const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
     await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-2', deps: d })
-    revokeController({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+    expect(revokeController({ account: ACCOUNT, credentialId: 'cred-1', remaining: ['cred-2'], deps: d })).toBe(true)
     await expect(unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).rejects.toBeInstanceOf(
       EncryptionUnavailable
     )

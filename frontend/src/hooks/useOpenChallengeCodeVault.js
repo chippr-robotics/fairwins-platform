@@ -1,4 +1,4 @@
-import { useCallback, useContext, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { WalletContext } from '../contexts/WalletContext'
 import {
   CODE_VAULT_SIGN_MESSAGE,
@@ -10,6 +10,7 @@ import {
   hasVault,
 } from '../lib/openChallenge/codeVault'
 import { resolveMasterSeed } from '../lib/passkey/encryption'
+import { onSeedChange } from '../lib/passkey/seedChange'
 import { readSession } from '../connectors/passkey'
 
 /**
@@ -29,6 +30,7 @@ export function useOpenChallengeCodeVault() {
   const loginMethod = ctx?.loginMethod || null
   const keyRef = useRef(null)
   const [busy, setBusy] = useState(false)
+  useEffect(() => onSeedChange(() => { keyRef.current = null }), [])
 
   // Derive (and cache) the vault key with one ceremony the first time, login-method agnostic:
   //  - classic wallet: a signature over the fixed unlock message;

@@ -88,8 +88,18 @@ accepts the contract-account authorization.
   Restoring **replaces nothing**: with no copy for this passkey the seed becomes
   the one in use; with a different one in use it is appended to
   `fairwins.passkey.heldSeeds.v1` and the member is told. Nothing reads a held
-  seed back yet: switching to one is a separate decision. The words are never
+  seed back yet: switching to one is B-042. `checkSeedPhrase` (`seedChecks.js`)
+  runs first and saves nothing: it compares the seed with the registered key on
+  each chain and trial-opens the backup, four-state per check, and the member
+  decides. What the app says afterwards is those checks, no more. The words are never
   logged, stored, copied or put in an error. An error names a position.
+- **Copies are compared by `seedId`, never counted** (`holdsOnlyCopy`). Two
+  passkeys in one browser can hold different seeds, so a second copy is a spare
+  only if it names the same seed and its passkey stays a controller. A copy
+  written before B-041 names none until it is next opened, and counts as
+  different. `revokeController` enforces this itself.
+- **`seedChange.js`**: anything that keeps a key derived from the seed in memory
+  must subscribe with `onSeedChange` and drop it.
 - **`prfCapable`** is recorded only by the browser that created the passkey.
   `undefined` means nobody has asked, so try; only `false` means it cannot.
 - **`sendBatch.js`** — fulfills `WalletContext.sendCalls` for passkey

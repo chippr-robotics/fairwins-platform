@@ -21,7 +21,9 @@ vi.mock('../../../config/contracts', () => ({
 
 import ControllersPanel from '../ControllersPanel'
 import { writeSession } from '../../../connectors/passkey'
-import { blobStore, initMasterSeed } from '../../../lib/passkey/prfKeys'
+import { blobStore, initMasterSeed, unwrapMasterSeed, wrapForController } from '../../../lib/passkey/prfKeys'
+import { restoreSeedPhrase } from '../../../lib/passkey/encryption'
+import { seedToPhrase } from '../../../lib/passkey/recoveryPhrase'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
 const WALLET = '0x' + 'c'.repeat(40)
@@ -200,6 +202,46 @@ describe('ControllersPanel', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
     await waitFor(() => expect(accountState.refresh).toHaveBeenCalled())
     expect(blobStore().listCredentials(ACCOUNT)).toContain('cred-1')
+  })
+
+  // The review's scenario for B-041: two passkeys, two different seeds, one of them restored here.
+  it('restoring another key under cred-1 does not make it a spare of the one cred-0 holds', async () => {
+    const getAssertion = async ({ credentialId }) => ({ prfOutput: new Uint8Array(32).fill(credentialId === 'cred-0' ? 7 : 8).buffer })
+    const deps = { getAssertion }
+    const s1 = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps })
+    const phrase = seedToPhrase({ account: ACCOUNT, seed: new Uint8Array(32).fill(2) }).join(' ')
+    expect(await restoreSeedPhrase({ account: ACCOUNT, credentialId: 'cred-1', phrase, deps })).toEqual({
+      outcome: 'active',
+      otherKey: true,
+    })
+
+    walletState.sendCalls.mockResolvedValueOnce({ state: 'included' })
+    renderPanel({ deps })
+    fireEvent.click(screen.getAllByRole('button', { name: /remove key 0/i })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/only copy of your encryption key/i)
+    fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
+    await waitFor(() => expect(accountState.refresh).toHaveBeenCalled())
+    expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps })).toEqual(s1)
+  })
+
+  it('removes the copy, with no warning, when the other passkey holds the same key', async () => {
+    const deps = { getAssertion: async () => ({ prfOutput: new Uint8Array(32).fill(7).buffer }) }
+    const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps })
+    await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-1', deps })
+    renderPanel({ deps })
+    fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).not.toHaveTextContent(/only copy/i)
+    fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
+    await waitFor(() => expect(blobStore().listCredentials(ACCOUNT)).toEqual(['cred-0']))
+  })
+
+  it('warns when the saved keys cannot be read', () => {
+    localStorage.setItem('fairwins.passkey.wrappedSeeds.v1', '{broken')
+    renderPanel()
+    fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
+    expect(screen.getByRole('dialog')).toHaveTextContent(/only copy of your encryption key/i)
   })
 
   it.each(['stalled', 'failed'])('a %s removal keeps the wrapped encryption key and says so (B-038)', async (state) => {

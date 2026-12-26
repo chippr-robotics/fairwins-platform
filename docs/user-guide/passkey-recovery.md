@@ -48,9 +48,16 @@ warning until a second controller exists.
    cannot show them to you on a device that does not hold the key.
 
 To use them, sign in to the **same account** on the new device, go to
-*Recovery → Encryption key phrase → Restore from a phrase*, type the words and
-confirm with your passkey. Your Bitcoin wallet, backup and private terms open
-there from then on.
+*Recovery → Encryption key phrase → Restore from a phrase*, and type
+the words. Before saving anything, FairWins compares the key with the one
+registered for your account and with your current backup, and tells you what
+matched, what did not, and what it could not check. You then decide, and
+confirm with your passkey. It cannot check your Bitcoin wallet, so compare its
+addresses with ones you know.
+
+If something did not match, your account has also used another encryption key.
+The one you typed can still open an older Bitcoin wallet, but not what the other
+key locked.
 
 - Anyone with the words can take your Bitcoin. FairWins never asks for them.
 - They are not a wallet seed phrase. Other wallets cannot open them, and a word
@@ -60,4 +67,6 @@ there from then on.
 - If the new device already uses a different encryption key, that key stays in
   use and the restored one is saved beside it. The app cannot switch between
   them yet, so keep the words and the device they came from.
+- Before you remove a passkey, read the warning. Two passkeys in one browser can
+  hold different encryption keys, and removing one can lose the only copy.
 - Some passkeys cannot hold an encryption key. The app says so.

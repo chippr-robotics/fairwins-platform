@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useNavDrawer } from '../../contexts/NavDrawerContext.js'
 import { useIsMobile } from '../../hooks/useMediaQuery'
@@ -21,6 +21,7 @@ import { collectiblesGatewayUrl } from '../../lib/collectibles/gatewayClient'
 import { predictGatewayUrl } from '../../lib/predict/predictClient'
 import { loadFavoriteApps, subscribeFavoriteApps } from '../../lib/miniapps/favorites'
 import { adminAppIdFromFavoriteId, adminToolGlyph } from '../admin/adminToolCatalog'
+import { WalletContext } from '../../contexts/WalletContext.js'
 import { filterNavGroups, filterNavItems } from '../../lib/nav/filterNav'
 import {
   NAV_ITEM_TERMS,
@@ -201,6 +202,7 @@ export default function AppNavDrawer() {
   const navigate = useNavigate()
   const location = useLocation()
   const { capabilities } = useChainTokens()
+  const isPasskey = useContext(WalletContext)?.loginMethod === 'passkey'
   const isMobile = useIsMobile()
   const drawerRef = useRef(null)
 
@@ -265,9 +267,9 @@ export default function AppNavDrawer() {
   const searchOptions = useMemo(
     () => ({
       termsFor: (item) => NAV_ITEM_TERMS[item.id],
-      destinationsFor: (item) => destinationsForNavItem(item.id),
+      destinationsFor: (item) => destinationsForNavItem(item.id).filter((d) => isPasskey || !d.passkeyOnly),
     }),
-    [],
+    [isPasskey],
   )
 
   const drawerGroups = useMemo(

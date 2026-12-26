@@ -23,6 +23,8 @@
 
 import { blobStore, initMasterSeed, restoreMasterSeed, unwrapMasterSeed, EncryptionUnavailable } from './prfKeys'
 import { phraseToSeed, seedToPhrase } from './recoveryPhrase'
+import { announceSeedChange } from './seedChange'
+import { checkSeed } from './seedChecks'
 import { findSeedEvidence, SEED_STATES } from './seedEvidence'
 import { clearNewAccount, isNewAccount } from './newAccount'
 import { deriveKeyPairFromSeed, deriveXWingKeyPairFromSeed } from '../../utils/crypto/envelopeEncryption'
@@ -127,15 +129,25 @@ export async function readSeedPhrase({ account, credentialId, deps = {} }) {
   }
 }
 
-/** Check the words offline, then save the seed. See `restoreMasterSeed` for the outcomes. */
+/**
+ * Read the words offline, then compare the seed with what this account has published. Writes
+ * nothing and asks for no passkey: the member sees the answer before anything is saved.
+ */
+export async function checkSeedPhrase({ account, phrase, deps = {} }) {
+  const seed = phraseToSeed({ account, phrase })
+  return (deps.checkSeed ?? checkSeed)({ account, seed })
+}
+
+/** Save the seed a phrase holds. See `restoreMasterSeed` for the outcomes. */
 export async function restoreSeedPhrase({ account, credentialId, phrase, deps = {} }) {
   requireCredential(account, credentialId)
   const seed = phraseToSeed({ account, phrase })
   try {
-    const outcome = await restoreMasterSeed({ account, credentialId, seed, deps })
+    const result = await restoreMasterSeed({ account, credentialId, seed, deps })
+    if (result.outcome === 'active') announceSeedChange()
     // The account has a seed now, so "just created here" must not make another.
     ;(deps.clearNewAccount ?? clearNewAccount)()
-    return outcome
+    return result
   } finally {
     seed.fill(0)
   }

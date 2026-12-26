@@ -214,12 +214,10 @@ function addressAfterChange(prev) {
     cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
     shownAddress().as('original')
 
-    const openCard = () => {
-      cy.visit('/wallet?tab=security#encryption-phrase')
-      cy.get('#encryption-phrase-region', { timeout: 40000 }).should('be.visible')
-    }
+    const card = () => cy.get('#encryption-phrase-region', { timeout: 40000 }).should('be.visible')
     let phrase
-    openCard()
+    cy.visit('/wallet?tab=security#encryption-phrase')
+    card()
     cy.contains('button', /show my phrase/i).click()
     cy.contains('button', /show with my passkey/i).click()
     cy.get('.encryption-phrase__words li', { timeout: 20000 }).should('have.length', 28)
@@ -234,11 +232,17 @@ function addressAfterChange(prev) {
       win.sessionStorage.clear()
     })
 
-    openCard()
+    // Visiting the URL we are already on is only a hash change and keeps the page, with its keys in
+    // memory. A reload is what a new device would be.
+    cy.reload()
+    card()
     cy.contains('button', /restore from a phrase/i).click()
     cy.get('#encryption-phrase-input').then(($input) => cy.wrap($input, { log: false }).type(phrase, { log: false, delay: 0 }))
-    cy.contains('button', /restore with my passkey/i).click()
-    cy.contains('button', /finish and reload/i, { timeout: 20000 }).click()
+    cy.contains('button', /check these words/i).click()
+    // The checks are bounded at 10 s each and run together. Any of their answers lets a restore go on.
+    cy.contains('button', /restore (with my passkey|it anyway)/i, { timeout: 20000 }).click()
+    cy.contains(/this browser now uses this key/i, { timeout: 20000 }).should('be.visible')
+    cy.contains('[role="dialog"] button', /^done$/i).click()
 
     cy.visit('/wallet?tab=settings')
     cy.get('#wallet-display-header', { timeout: 40000 }).should('exist').click()

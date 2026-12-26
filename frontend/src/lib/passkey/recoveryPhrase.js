@@ -55,9 +55,7 @@ function digest(domain, ...parts) {
     all.set(c, at)
     at += c.length
   }
-  const out = sha256(all)
-  all.fill(0)
-  return out
+  return sha256(all)
 }
 
 const accountTag = (address) => toBig(digest(TAG_DOMAIN, address).slice(0, 2))
@@ -115,7 +113,6 @@ export function phraseToSeed({ account, phrase }) {
   }
   const seed = fromBig((bits >> 32n) & ((1n << 256n) - 1n), 32)
   if ((bits & 0xffffffffn) !== checksum(address, seed)) {
-    seed.fill(0)
     throw new RecoveryPhraseError('These words do not add up. One is wrong, or two are swapped.', 'checksum')
   }
   return seed

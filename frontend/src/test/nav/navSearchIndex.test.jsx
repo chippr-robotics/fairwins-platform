@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import AppNavDrawer from '../../components/nav/AppNavDrawer'
+import { WalletContext } from '../../contexts/WalletContext.js'
 import { NavDrawerProvider } from '../../contexts/NavDrawerContext.jsx'
 import { useNavDrawer } from '../../contexts/NavDrawerContext.js'
 import { __resetFavoriteAppsForTests } from '../../lib/miniapps/favorites'
@@ -38,14 +39,16 @@ function LocationProbe() {
   return <div data-testid="loc">{location.pathname}{location.search}{location.hash}</div>
 }
 
-function renderDrawer(route = '/app') {
+function renderDrawer(route = '/app', loginMethod = 'injected') {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <NavDrawerProvider>
-        <OpenOnMount />
-        <AppNavDrawer />
-        <LocationProbe />
-      </NavDrawerProvider>
+      <WalletContext.Provider value={{ loginMethod }}>
+        <NavDrawerProvider>
+          <OpenOnMount />
+          <AppNavDrawer />
+          <LocationProbe />
+        </NavDrawerProvider>
+      </WalletContext.Provider>
     </MemoryRouter>
   )
 }
@@ -308,5 +311,13 @@ describe('AppNavDrawer — searching protocols and services', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Earn$/ }))
     expect(screen.getByTestId('loc')).toHaveTextContent(pathForNavItem('earn'))
     expect(destinationById('earn')).toBeNull()
+  })
+})
+
+describe('nav search — a card only passkey sessions have', () => {
+  it.each([['passkey', true], ['injected', false]])('%s sessions are offered the encryption key phrase: %s', (loginMethod, offered) => {
+    renderDrawer('/app', loginMethod)
+    type('28 words')
+    expect(shortcuts().includes('Encryption key phrase')).toBe(offered)
   })
 })

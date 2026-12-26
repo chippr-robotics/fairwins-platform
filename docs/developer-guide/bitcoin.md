@@ -49,7 +49,8 @@ Normative contracts live in `specs/061-bitcoin-transactions/contracts/`:
   `account:network:<seedId>`. `ledgerStore().forSeed` swaps them on unlock. An
   entry from before this is carried over only when the open seed derives the
   same address at the same index; the rest waits under `unattributed` for the
-  seed that owns it, so nothing is dropped and no address is issued twice.
+  seed that owns it, so nothing is dropped and no address is issued twice. A
+  ledger that cannot be read is refused and left alone, and the wallet does not open.
 - **Stamps fail-safe.** A coin is spendable only when positively verified
   stamp-free. Degraded/unavailable Stamps recognition ⇒ coins classify
   `unverified` and are protected (excluded from sends and spendable balance,

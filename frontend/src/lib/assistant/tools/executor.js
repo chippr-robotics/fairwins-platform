@@ -35,6 +35,7 @@ import {
   OFF_MENU_ITEMS,
   pathForDestination,
 } from '../../../config/navSearchIndex'
+import { readSession } from '../../../connectors/passkey'
 import { HOME_ITEM, NAV_GROUPS, PORTFOLIO_ITEM, pathForNavItem } from '../../../config/appNav'
 
 /**
@@ -154,7 +155,8 @@ function navEntries() {
     summary: null,
     keywords: NAV_ITEM_TERMS[item.id] || [],
   }))
-  const destinationEntries = NAV_DESTINATIONS.map((d) => ({ kind: 'destination', ...d }))
+  const isPasskey = Boolean(readSession())
+  const destinationEntries = NAV_DESTINATIONS.filter((d) => isPasskey || !d.passkeyOnly).map((d) => ({ kind: 'destination', ...d }))
   return [...itemEntries, ...destinationEntries]
 }
 
