@@ -42,6 +42,7 @@ import AmountKeypad from '../ui/AmountKeypad'
 import { getTransactionUrl } from '../../config/blockExplorer'
 import TransactionProgress from './TransactionProgress'
 import './FriendMarketsModal.css'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 // Stake token options derived from the active chain's tokens. The token
 // metadata is sourced from useDex() at render time so the Testnet/Mainnet
@@ -1060,7 +1061,13 @@ function FriendMarketsModal({
       // Reset step to 'idle' so the error banner is visible
       // (TransactionProgress unmounts when submitting=false, and
       // the error banner only shows when txProgress.step === 'idle')
-      setTxProgress({ step: 'idle', message: '', txHash: null, error: errorMessage })
+      setTxProgress({
+        step: 'idle',
+        message: '',
+        txHash: null,
+        error: errorMessage,
+        incompleteOutcome: isIncompleteOutcome(error),
+      })
     } finally {
       setSubmitting(false)
     }
@@ -1841,6 +1848,7 @@ function FriendMarketsModal({
                       type="friend_market"
                       currentStep={submitting ? txProgress.step : 'idle'}
                       error={txProgress.error}
+                      incompleteOutcome={txProgress.incompleteOutcome}
                       txHash={txProgress.txHash}
                       isNativeToken={formData.stakeTokenId === 'NATIVE'}
                       pendingState={!submitting && pendingTransaction ? {

@@ -123,6 +123,7 @@ import { formatApy } from '../../lib/earn/format'
 import { FEE_SERVICES, bpsToPercent, fetchFeeQuote, maxFeeBpsFor } from '../../lib/fees/feeQuote'
 import { LIQUIDITY_ACTION, captureLiquidityAction } from '../../data/ledger/sources/liquidityLedgerSource'
 import './SupplySheet.css'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 /** Uniswap's deadline: long enough for a slow inclusion, short enough to expire honestly. */
 const DEADLINE_SECONDS = 30 * 60
@@ -629,6 +630,16 @@ export default function SupplySheet({
       setTxState({ step: 'done', txUrl, error: null, note: doneNote || null })
       onActionComplete?.()
     } catch (err) {
+      // Spec 126 — part of a frame transaction may have taken effect. The amounts are cleared so
+      // one tap cannot send it again.
+      const incomplete = incompleteOutcomeMessage(err)
+      if (incomplete) {
+        setAmount0Text('')
+        setAmount1Text('')
+        setWithdrawText('')
+        setTxState({ step: 'error', txUrl: null, note: null, error: incomplete })
+        return
+      }
       const rejected = /rejected|denied|cancelled|not allowed|abort/i.test(err?.message || '')
       setTxState({
         step: 'error',

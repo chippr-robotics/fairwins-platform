@@ -4081,12 +4081,14 @@
         {
           "id": "frame-reads.partial-result",
           "name": "A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
           "risk": "information",
-          "tests": [],
+          "tests": [
+            "frontend/cypress/e2e/fast/54-frame-reads.cy.js::FR-01",
+            "frontend/cypress/e2e/fast/54-frame-reads.cy.js::FR-02"
+          ],
           "issue": "#1786"
         }
       ]

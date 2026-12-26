@@ -38,6 +38,7 @@ function TransactionProgress({
   txHash,
   isNativeToken = false,
   onRetry,
+  incompleteOutcome = false,
   onCancel,
   pendingState = null  // For resuming: { step, txHash, timestamp }
 }) {
@@ -137,16 +138,18 @@ function TransactionProgress({
         <div className="tp-error">
           <div className="tp-error-icon">&times;</div>
           <div className="tp-error-content">
-            <strong>Transaction Failed</strong>
+            <strong>{incompleteOutcome ? 'Check this transaction' : 'Transaction Failed'}</strong>
             <p>{error}</p>
           </div>
           <div className="tp-error-actions">
             <button className="tp-btn-secondary" onClick={onCancel}>
               Cancel
             </button>
-            <button className="tp-btn-primary" onClick={onRetry}>
-              Try Again
-            </button>
+            {!incompleteOutcome && (
+              <button className="tp-btn-primary" onClick={onRetry}>
+                Try Again
+              </button>
+            )}
           </div>
         </div>
       )}

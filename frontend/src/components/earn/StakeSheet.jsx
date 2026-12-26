@@ -26,6 +26,7 @@ import { queueStakingAction } from '../../lib/staking/stakingActivityBuffer'
 import { captureStakingAction } from '../../data/ledger'
 import { validateStakeAmount, maxStakeable, optionIsNative } from '../../lib/staking/stakingActions'
 import { splitFee, bpsToPercent } from '../../lib/fees/feeQuote'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 function fmt(raw, decimals, symbol) {
   if (raw == null) return '—'
@@ -141,6 +142,14 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
       setTxState({ step: 'done', txUrl: res.txUrl, error: null, doneKind })
       onActionComplete?.()
     } catch (err) {
+      // Spec 126 — part of a frame transaction may have taken effect, so "nothing was moved" would
+      // be false. The amount is cleared so one tap cannot send it again.
+      const incomplete = incompleteOutcomeMessage(err)
+      if (incomplete) {
+        setAmountText('')
+        setTxState({ step: 'error', txUrl: null, doneKind: null, error: incomplete })
+        return
+      }
       const rejected = /rejected|denied|cancelled|not allowed|abort/i.test(err?.message || '')
       setTxState({
         step: 'error',

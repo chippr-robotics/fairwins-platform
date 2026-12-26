@@ -1,4 +1,5 @@
 const { ethers } = require('hardhat');
+const { num, isFrameTx, rawReceipt, rawTransaction, describeStatus, describeFrames } = require('./raw-chain-reads');
 
 async function main() {
   // Latest failed transaction
@@ -6,27 +7,36 @@ async function main() {
   
   console.log('Analyzing transaction:', txHash);
   
-  // Get transaction receipt
-  const receipt = await ethers.provider.getTransactionReceipt(txHash);
+  // Get transaction receipt (raw: ethers cannot format every transaction type)
+  const receipt = await rawReceipt(ethers.provider, txHash);
+  if (!receipt) throw new Error('No receipt for this transaction: it is not mined, or the node does not know it.');
   console.log('\n--- Receipt ---');
-  console.log('Status:', receipt.status);
-  console.log('Gas used:', receipt.gasUsed.toString());
-  console.log('Block:', receipt.blockNumber);
-  console.log('Logs:', receipt.logs.length);
-  
+  console.log('Status:', describeStatus(receipt));
+  console.log('Gas used:', String(num(receipt.gasUsed) ?? 'unknown'));
+  console.log('Block:', String(num(receipt.blockNumber) ?? 'unknown'));
+  console.log('Logs:', receipt.logs?.length ?? 'unknown');
+
   // Get transaction details
-  const tx = await ethers.provider.getTransaction(txHash);
+  const tx = await rawTransaction(ethers.provider, txHash);
+  if (!tx) throw new Error('The node returned a receipt but not the transaction.');
   console.log('\n--- Transaction ---');
   console.log('From:', tx.from);
+  if (isFrameTx(receipt) || isFrameTx(tx)) {
+    // A frame transaction has no to, data, value or gas limit of its own, so there is nothing to replay.
+    console.log('Type: 6 (frame transaction)');
+    console.log('Payer:', receipt.payer ?? 'unknown');
+    for (const line of describeFrames(receipt, tx)) console.log(line);
+    return;
+  }
   console.log('To:', tx.to);
-  console.log('Data:', tx.data);
-  console.log('Data length:', tx.data?.length || 0);
-  console.log('Value:', tx.value.toString());
-  console.log('Gas limit:', tx.gasLimit.toString());
-  
+  console.log('Data:', tx.input);
+  console.log('Data length:', tx.input?.length || 0);
+  console.log('Value:', String(num(tx.value) ?? 'unknown'));
+  console.log('Gas limit:', String(num(tx.gas) ?? 'unknown'));
+
   // Decode the function call
-  if (tx.data && tx.data.length > 10) {
-    const selector = tx.data.slice(0, 10);
+  if (tx.input && tx.input.length > 10) {
+    const selector = tx.input.slice(0, 10);
     console.log('\nFunction selector:', selector);
     
     // acceptMarket(uint256) selector should be keccak256("acceptMarket(uint256)").slice(0,10)
@@ -42,11 +52,11 @@ async function main() {
       {
         to: tx.to,
         from: tx.from,
-        data: tx.data,
-        value: tx.value,
-        gasLimit: tx.gasLimit
+        data: tx.input,
+        value: num(tx.value),
+        gasLimit: num(tx.gas)
       },
-      receipt.blockNumber - 1
+      Number(receipt.blockNumber) - 1
     );
     console.log('Simulation at block-1 result:', result);
   } catch (e) {

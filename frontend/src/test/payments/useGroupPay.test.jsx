@@ -428,3 +428,21 @@ describe('refusals', () => {
     expect(wallet.sendCalls).not.toHaveBeenCalled()
   })
 })
+
+describe('a payment that may have taken effect (spec 126)', () => {
+  const incomplete = () => Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED' })
+
+  it('is uncertain, never failed, and the others still go', async () => {
+    transfer.isPasskey = false
+    transfer.send = vi.fn().mockRejectedValueOnce(incomplete()).mockResolvedValue({ txHash: TX, route: 'direct' })
+    const { out } = await run({ asset: STABLE, recipients: three })
+    expect(out.summary).toMatchObject({ uncertain: 1, failed: 0, sent: 2 })
+    expect(out.outcomes[0].status).toBe('uncertain')
+  })
+
+  it('marks every leg of a batch uncertain rather than "nothing was sent"', async () => {
+    wallet.sendCalls = vi.fn().mockRejectedValue(incomplete())
+    const { out } = await run({ asset: STABLE, recipients: three })
+    expect(out.summary).toMatchObject({ uncertain: 3, failed: 0 })
+  })
+})

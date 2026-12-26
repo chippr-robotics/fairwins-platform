@@ -8,6 +8,7 @@ import { useActiveAccount } from '../../hooks/useActiveAccount'
 import { useNotification } from '../../hooks/useUI'
 import { getNetwork } from '../../config/networks'
 import { formatUnitsForDisplay } from '../../lib/format/amount'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 // The view is built on the Transfer section's `pt-*` vocabulary. It used to inherit this
 // stylesheet from PayTransferPanel; now that it also mounts under Trade (release 1.14.0) it
 // carries its own import so its styles never depend on which section mounted first.
@@ -148,6 +149,8 @@ export default function WrapView() {
       }
     } catch (err) {
       setFormError(err?.shortMessage || err?.message || 'The transaction failed.')
+      // Spec 126 — part of it may have taken effect: one tap must not send it again.
+      if (isIncompleteOutcome(err)) setAmount('')
     }
   }, [wrapping, wrapper, amount, fromSymbol, toSymbol, showNotification])
 

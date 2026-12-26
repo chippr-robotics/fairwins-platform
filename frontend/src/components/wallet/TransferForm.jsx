@@ -27,6 +27,7 @@ import { useBitcoinWallet } from '../../hooks/useBitcoinWallet'
 import { getBitcoinNetwork } from '../../config/bitcoinNetworks'
 import BitcoinSendPanel from './BitcoinSendPanel'
 import { formatDecimalForDisplay } from '../../lib/format/amount'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '')
 const toNum = (v) => (v == null || v === '' ? null : Number(v))
@@ -42,6 +43,7 @@ function groupNotice(summary) {
   if (summary?.pending) parts.push(`${summary.pending} still confirming`)
   if (summary?.failed) parts.push(`${summary.failed} failed`)
   if (summary?.skipped) parts.push(`${summary.skipped} skipped`)
+  if (summary?.uncertain) parts.push(`${summary.uncertain} to check`)
   return `Group payment: ${parts.join(', ') || 'nothing was sent'}.`
 }
 
@@ -394,6 +396,11 @@ export default function TransferForm({ onSent }) {
       onSent?.(res)
     } catch (err) {
       setFormError(err?.shortMessage || err?.message || 'Transfer failed.')
+      // Spec 126 — part of it may have taken effect: one tap must not send it again.
+      if (isIncompleteOutcome(err)) {
+        setAmount('')
+        setPreviewing(false)
+      }
     }
   }, [send, selectedAsset, toResolved, amount, symbol, showNotification, resetForm, onSent])
 
@@ -407,7 +414,7 @@ export default function TransferForm({ onSent }) {
     try {
       const res = await groupPay.submitGroup({ asset: selectedAsset, recipients: allRecipients })
       setGroupResult(res)
-      const clean = !res.summary?.failed && !res.summary?.skipped
+      const clean = !res.summary?.failed && !res.summary?.skipped && !res.summary?.uncertain
       showNotification(groupNotice(res.summary), clean ? 'success' : 'info')
       onSent?.(res)
     } catch (err) {

@@ -19,6 +19,8 @@ import {
 import { getFeeOverrides } from '../utils/feeOverrides'
 import { getCurrentDocument } from '../utils/legalDocs'
 import { revertReasonFrom, screenedActorMessage } from '../lib/wagers/sanctionsRevert'
+import { assertCompleteOutcome } from '../lib/chains/receiptOutcome'
+import { getPublicClient } from '../lib/chains/publicClient'
 
 const ERC20_ABI = [
   'function balanceOf(address owner) view returns (uint256)',
@@ -654,6 +656,7 @@ export function useFriendMarketCreation({ onMarketCreated } = {}) {
       // Only the self-submit leg guarantees a mined receipt in hand; treat a missing/failed one as a
       // revert exactly as before. A relayed intent may still be pending (no receipt yet) — not a failure.
       const selfSubmitted = runResult?.via === 'self-submit'
+      if (selfSubmitted) await assertCompleteOutcome(minedReceipt, () => getPublicClient(executionChainId))
       if (selfSubmitted && (!minedReceipt || minedReceipt.status === 0)) {
         clearPendingTransaction()
         throw new Error('Transaction reverted on-chain. The wager was not created.')
@@ -667,6 +670,8 @@ export function useFriendMarketCreation({ onMarketCreated } = {}) {
         try {
           receipt = await (activeSigner?.provider || provider).getTransactionReceipt(runResult.txHash)
         } catch { /* relayer/bundler still landing it; wager id resolves once mined */ }
+        // Spec 126: a partial result must not go on to say "Wager created!".
+        await assertCompleteOutcome(receipt, () => getPublicClient(executionChainId))
       }
 
       // Parse WagerCreated event

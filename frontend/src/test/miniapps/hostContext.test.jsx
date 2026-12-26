@@ -1031,3 +1031,22 @@ describe('readProvider', () => {
     expect(() => provider.provider.destroy()).toThrow(MiniAppHostError)
   })
 })
+
+describe('wait() and a frame transaction (spec 126)', () => {
+  it('rejects a result it cannot read and tells the member itself', async () => {
+    const { ref } = mountHost()
+    state.provider.waitForTransaction = vi.fn(async () => ({ type: 6, status: 0, hash: '0xdead' }))
+    const result = await ref.current.wallet.submit({ to: TARGET, chainId: CHAIN })
+    await expect(result.wait()).rejects.toMatchObject({ code: 'OUTCOME_UNRESOLVED' })
+    expect(state.showNotification).toHaveBeenCalledWith(expect.stringMatching(/could not tell/), 'warning')
+  })
+
+  it('hands back every other receipt as it was', async () => {
+    const { ref } = mountHost()
+    const receipt = { type: 2, status: 0, hash: '0xdead' }
+    state.provider.waitForTransaction = vi.fn(async () => receipt)
+    const result = await ref.current.wallet.submit({ to: TARGET, chainId: CHAIN })
+    await expect(result.wait()).resolves.toBe(receipt)
+    expect(state.showNotification).not.toHaveBeenCalled()
+  })
+})

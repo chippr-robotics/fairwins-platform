@@ -101,6 +101,7 @@ export default function WagerTable({
   onRefund,
   refundingId,
   refundError,
+  incompleteById,
   onDecrypt,
   isDecrypting,
   statusFilter,
@@ -136,7 +137,7 @@ export default function WagerTable({
     showActions, showOutcome, showResolveCountdown,
     canResolve, canAccept, isCreatorOfPending,
     onResolve, onAccept, onClearExpired, onClaim, onRefund,
-    claimingId, claimError, refundingId, refundError,
+    claimingId, claimError, refundingId, refundError, incompleteById,
     actionNeededByWagerId,
   }
 

@@ -11,6 +11,8 @@
  * block/receipt lookups are memoized within a single call.
  */
 
+import { isFrameType } from '../../lib/chains/receiptOutcome'
+
 const WEI_PER_NATIVE = 1e18
 
 function eq(a, b) {
@@ -28,6 +30,35 @@ function feeFromReceipt(receipt) {
   } catch {
     return null
   }
+}
+
+/**
+ * The network fee the report subject paid for one receipt. Shared by both report paths.
+ *
+ * A frame transaction (type 6, spec 126) names its `payer`, which need not be the sender, and
+ * gas used × price is only a lower bound of what it cost, so no figure is ever stated for one.
+ * `feeNotKnown` marks a fee the member may have paid and the report therefore leaves out of its
+ * totals; it is absent everywhere else.
+ */
+export function readNetworkFee(receipt, userAddress) {
+  const unavailable = (feeUnavailableReason, extra) => ({ feeNative: null, feeUnavailableReason, ...extra })
+  if (receipt && isFrameType(receipt)) {
+    if (!receipt.payer) {
+      return unavailable('Fee unavailable: who paid could not be read.', { feeNotKnown: true })
+    }
+    if (!eq(receipt.payer, userAddress)) return unavailable('Paid by another account — you paid no gas fee.')
+    return unavailable(
+      'Fee unavailable: for this transaction type the chain reports only a minimum, not the fee paid.',
+      { feeNotKnown: true },
+    )
+  }
+  if (receipt && eq(receipt.from, userAddress)) {
+    const feeNative = feeFromReceipt(receipt)
+    return { feeNative, feeUnavailableReason: feeNative == null ? 'Fee data unavailable for this transaction.' : null }
+  }
+  // The user did not send this transaction (e.g. a counterparty-settled
+  // refund/payout), so they paid no gas for it.
+  return unavailable('Not sent by you — no gas fee paid.')
 }
 
 /**
@@ -63,23 +94,13 @@ export async function enrichTransfers(preItems, { reader, userAddress, nativeSym
       timestamp = block?.timestamp != null ? Number(block.timestamp) * 1000 : null
     }
 
-    let feeNative = null
-    let feeUnavailableReason = null
-    if (receipt && eq(receipt.from, userAddress)) {
-      feeNative = feeFromReceipt(receipt)
-      if (feeNative == null) feeUnavailableReason = 'Fee data unavailable for this transaction.'
-    } else {
-      // The user did not send this transaction (e.g. a counterparty-settled
-      // refund/payout), so they paid no gas for it.
-      feeUnavailableReason = 'Not sent by you — no gas fee paid.'
-    }
+    const fee = readNetworkFee(receipt, userAddress)
 
     out.push({
       ...item,
       timestamp,
-      feeNative,
+      ...fee,
       feeNativeSymbol: nativeSymbol,
-      feeUnavailableReason,
     })
   }
   return out

@@ -18,6 +18,7 @@
  * on the on-chain tier (spec 110, divergence 27b).
  */
 import { estimateFeeData } from './feeData'
+import { assertCompleteOutcome } from './receiptOutcome'
 
 /**
  * DIVERGENCE 29 — **`tx.wait()` RESOLVES on a reverted transaction where ethers THREW**, and the
@@ -37,10 +38,13 @@ import { estimateFeeData } from './feeData'
  * because ethers' own provider methods returned a status-0 receipt; only `wait()` asserted.
  */
 export async function waitForReceipt(publicClient, hash, confirmations = 1) {
-  const receipt = toEthersReceipt(
-    await publicClient.waitForTransactionReceipt({ hash, confirmations }),
-  )
+  const raw = await publicClient.waitForTransactionReceipt({ hash, confirmations })
+  const receipt = toEthersReceipt(raw)
   if (receipt.status === 0) {
+    // Spec 126: a frame transaction (type 6) can fail after part of it took effect. This throws
+    // PARTIAL_EXECUTION or OUTCOME_UNRESOLVED for those, and returns for every other receipt. It
+    // is given `raw`, whose status still says whether the node stated one at all.
+    await assertCompleteOutcome({ ...raw, hash: receipt.hash }, publicClient)
     const error = new Error('transaction execution reverted')
     error.code = 'CALL_EXCEPTION'
     error.shortMessage = 'transaction execution reverted'

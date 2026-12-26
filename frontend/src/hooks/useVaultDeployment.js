@@ -26,6 +26,7 @@ import {
 import { saveCreationRecord, getCreationRecord } from '../lib/custody/vaultCreationRecords'
 import { upsertVaultReference } from '../lib/custody/vaultReferences'
 import { ensureVaultContact } from '../lib/custody/vaultAddressBook'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 export default function useVaultDeployment() {
   const wallet = useWallet()
@@ -164,6 +165,7 @@ export default function useVaultDeployment() {
                   chainId: target,
                   stage: stages[Math.min(i, 1)],
                   reason: err?.shortMessage || err?.message || 'Rule installation failed',
+                  incomplete: isIncompleteOutcome(err),
                 })
                 recordReference(target, predicted, label)
                 return
@@ -188,6 +190,7 @@ export default function useVaultDeployment() {
           chainId: target,
           stage: DEPLOY_STAGE.DEPLOY,
           reason: err?.shortMessage || err?.message || 'Deployment failed',
+          incomplete: isIncompleteOutcome(err),
         })
       }
     },

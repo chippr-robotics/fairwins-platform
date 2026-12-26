@@ -84,3 +84,17 @@ describe('StakeSheet stake mode (spec 065 US1)', () => {
     expect(stakeFn.mock.calls[0][1]).toBe(ETH)
   })
 })
+
+describe('StakeSheet and an incomplete outcome (spec 126)', () => {
+  it('never says nothing was moved, and clears the amount', async () => {
+    stakeFn.mockRejectedValue(
+      Object.assign(new Error('Part of this transaction went through.'), { code: 'PARTIAL_EXECUTION' }),
+    )
+    render(<StakeSheet option={LIDO} userState={{ walletBalanceRaw: 10n * ETH }} onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Stake ETH/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Part of this transaction went through.')
+    expect(document.body.textContent).not.toMatch(/nothing was moved|try again/i)
+    expect(screen.getByLabelText(/Amount/)).toHaveValue('')
+  })
+})

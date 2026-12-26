@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useMemo } from 'react'
 import { purchaseRoleWithStablecoin, checkApprovalNeeded, checkApprovalNeededForAddress, resolveMembershipIntentParams } from '../utils/blockchainService'
 import { ensureKeyRegistered } from '../utils/keyRegistryService'
 import { useGaslessWrite } from '../lib/relay/useGaslessWrite'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 
 /**
  * Spec 022 — Membership Purchase Progress Indicator.
@@ -84,6 +85,9 @@ export function usePurchaseFlow(deps = {}) {
   const [steps, setSteps] = useState([])
   const [status, setStatus] = useState('idle') // idle | running | succeeded | proposed | failed
   const [keyRegOutcome, setKeyRegOutcome] = useState(null) // null | success | skipped | failed | unavailable
+  // Spec 126: a step's frame transaction may have taken effect in part. No retry from here.
+  const [incompleteOutcome, setIncompleteOutcome] = useState(false)
+  const incompleteRef = useRef(false)
 
   const paramsRef = useRef(null)
   const [purchaseReceipt, setPurchaseReceipt] = useState(null)
@@ -278,6 +282,8 @@ export function usePurchaseFlow(deps = {}) {
       setKeyRegOutcome(wasNew ? 'success' : 'skipped')
       setStatus('succeeded')
     } catch (err) {
+      incompleteRef.current = isIncompleteOutcome(err)
+      setIncompleteOutcome(incompleteRef.current)
       markFailed(err?.message || 'Step failed')
       setStatus('failed')
     }
@@ -295,6 +301,8 @@ export function usePurchaseFlow(deps = {}) {
     // A fresh run binds a fresh identity: no signer carried over, no stale invalidation.
     actingSignerRef.current = null
     invalidatedRef.current = null
+    incompleteRef.current = false
+    setIncompleteOutcome(false)
     setStatus('running')
 
     // Vault rail: the approve leg lives INSIDE the proposed batch, so there is no separate
@@ -329,7 +337,7 @@ export function usePurchaseFlow(deps = {}) {
   const retry = useCallback(async () => {
     // FR-013: once the bound identity is gone, no later step may run — not under the old account
     // (whose ceremony was cancelled) and certainly not under the new one.
-    if (invalidatedRef.current) return
+    if (invalidatedRef.current || incompleteRef.current) return
     const failedIdx = steps.findIndex((s) => s.state === 'failed')
     if (failedIdx === -1) return
     const failedId = steps[failedIdx].id
@@ -374,6 +382,8 @@ export function usePurchaseFlow(deps = {}) {
     publicKeyRef.current = null
     actingSignerRef.current = null
     invalidatedRef.current = null
+    incompleteRef.current = false
+    setIncompleteOutcome(false)
     setSteps([])
     setStatus('idle')
     setKeyRegOutcome(null)
@@ -403,6 +413,7 @@ export function usePurchaseFlow(deps = {}) {
     progressFraction,
     keyRegOutcome,
     canContinueAnyway,
+    incompleteOutcome,
     purchaseReceipt,
     start,
     retry,

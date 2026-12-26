@@ -39,6 +39,7 @@ import { fetchFeeQuote, splitFee, bpsToPercent, FEE_SERVICES } from '../../lib/f
 import { queueEarnAction } from '../../lib/earn/earnActivityBuffer'
 import { captureEarnAction } from '../../data/ledger'
 import { formatApy } from '../../lib/earn/format'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 function fmt(amountBig, decimals, symbol) {
   if (amountBig == null) return '—'
@@ -248,6 +249,14 @@ export default function VaultSheet({ vault, userState, onClose, onActionComplete
       setTxState({ step: 'done', txUrl, error: null })
       onActionComplete?.()
     } catch (err) {
+      // Spec 126 — part of a frame transaction may have taken effect, so "nothing was moved" would
+      // be false. The amount is cleared so one tap cannot send it again.
+      const incomplete = incompleteOutcomeMessage(err)
+      if (incomplete) {
+        setAmountText('')
+        setTxState({ step: 'error', txUrl: null, error: incomplete })
+        return
+      }
       const rejected = /rejected|denied|cancelled|not allowed|abort/i.test(err?.message || '')
       setTxState({
         step: 'error',

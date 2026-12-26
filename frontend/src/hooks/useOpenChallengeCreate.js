@@ -14,6 +14,8 @@ import { deriveFromCode } from '../utils/claimCode/deriveFromCode.js'
 import { encryptEnvelopeCode } from '../utils/crypto/envelopeEncryption.js'
 import { getCurrentDocument } from '../utils/legalDocs'
 import { revertReasonFrom, screenedActorMessage } from '../lib/wagers/sanctionsRevert'
+import { assertCompleteOutcome } from '../lib/chains/receiptOutcome'
+import { getPublicClient } from '../lib/chains/publicClient'
 
 // Honest passkey-UserOp lifecycle states as returned by sendCalls (mirrors LIFECYCLE in
 // lib/passkey/submission.js — kept as literals here to avoid pulling the relay graph into this hook).
@@ -219,6 +221,7 @@ export function useOpenChallengeCreate() {
         }
         if (!receipt) return { code: normalizeCode(code), wagerId: null, txHash }
       }
+      await assertCompleteOutcome(receipt, () => getPublicClient(chainId))
       if (!receipt || receipt.status === 0) throw new Error('Creation reverted on-chain.')
 
       const ev = (receipt.logs || [])

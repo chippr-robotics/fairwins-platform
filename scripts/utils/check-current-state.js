@@ -1,4 +1,5 @@
 const { ethers } = require('hardhat');
+const { num, isFrameTx, rawReceipt, describeStatus, describeFrames, scanRecentBlocks } = require('./raw-chain-reads');
 
 async function main() {
   const USDC = '0xDE093684c796204224BC081f937aa059D903c52a';
@@ -24,23 +25,38 @@ async function main() {
   const block = await ethers.provider.getBlockNumber();
   
   // Look at last few blocks for transactions from Tester1 to the factory
-  for (let i = block; i > block - 20 && i > 0; i--) {
-    try {
-      const blockData = await ethers.provider.getBlock(i, true);
-      if (blockData && blockData.transactions) {
-        for (const tx of blockData.transactions) {
-          if (tx.from && tx.from.toLowerCase() === TESTER1.toLowerCase() &&
-              tx.to && tx.to.toLowerCase() === FRIEND_FACTORY.toLowerCase()) {
-            console.log('\nBlock', i, '- TX:', tx.hash);
-            const receipt = await ethers.provider.getTransactionReceipt(tx.hash);
-            console.log('  Status:', receipt.status === 1 ? 'SUCCESS' : 'REVERTED');
-            console.log('  Gas used:', receipt.gasUsed.toString());
-          }
-        }
+  const unreadReceipts = [];
+  const { unread } = await scanRecentBlocks(ethers.provider, {
+    head: block,
+    count: 20,
+    visit: async (tx, i) => {
+      if (tx.from?.toLowerCase() !== TESTER1.toLowerCase()) return;
+      // A frame transaction has no `to`: whether it called the factory is in its frames.
+      const targets = isFrameTx(tx) ? (tx.frames ?? []).map((f) => f.target) : [tx.to];
+      if (!targets.some((to) => to?.toLowerCase() === FRIEND_FACTORY.toLowerCase())) return;
+      console.log('\nBlock', i, '- TX:', tx.hash);
+      let receipt = null;
+      try {
+        receipt = await rawReceipt(ethers.provider, tx.hash);
+      } catch {
+        receipt = null;
       }
-    } catch (e) {
-      // Skip blocks that can't be fetched
-    }
+      if (!receipt) {
+        unreadReceipts.push(tx.hash);
+        console.log('  Receipt could not be read');
+        return;
+      }
+      console.log('  Status:', describeStatus(receipt));
+      if (isFrameTx(receipt)) {
+        for (const line of describeFrames(receipt, tx)) console.log('  ' + line);
+      }
+      console.log('  Gas used:', String(num(receipt.gasUsed) ?? 'unknown'));
+    },
+  });
+  if (unread.length > 0 || unreadReceipts.length > 0) {
+    console.log('\nINCOMPLETE: this list may be missing transactions.');
+    if (unread.length > 0) console.log('  Blocks that could not be read:', unread.join(', '));
+    if (unreadReceipts.length > 0) console.log('  Receipts that could not be read:', unreadReceipts.join(', '));
   }
 
   // Check market acceptance status

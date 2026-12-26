@@ -37,6 +37,8 @@ import { extractAddressFromScan } from '../../lib/addressBook/scanAddress'
 import ActionSheet from './ActionSheet'
 import AccordionSection from './AccordionSection'
 import './RecoverAccountPanel.css'
+import { assertCompleteOutcome, incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
+import { getPublicClient } from '../../lib/chains/publicClient'
 
 // Human-readable fragments for the vendored Coinbase Smart Wallet MultiOwnable
 // surface (ethers v6 signer path — the wallet talks to the account directly).
@@ -231,6 +233,7 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
         }),
       })
       const receipt = await tx.wait()
+      await assertCompleteOutcome(receipt, () => getPublicClient(chainId))
       if (receipt?.status !== 1) throw new Error('transaction reverted')
       // Only now is the credential a real controller — record it so passkey
       // sign-in works immediately (spec 045 FR-005).
@@ -239,7 +242,11 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
       setStep('done')
     } catch (e) {
       setPhase('idle')
-      setNotice({ kind: 'error', text: `Authorizing the new passkey failed: ${e.reason || e.shortMessage || e.message}` })
+      setNotice({
+        kind: 'error',
+        // Spec 126: "failed" would be untrue when part of it may have taken effect.
+        text: incompleteOutcomeMessage(e) ?? `Authorizing the new passkey failed: ${e.reason || e.shortMessage || e.message}`,
+      })
     }
   }, [target, signer, deps])
 

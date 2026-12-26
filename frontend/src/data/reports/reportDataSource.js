@@ -28,6 +28,7 @@ import { getDefaultWagerRepository } from '../wagers/WagerRepository'
 import { getSubgraphUrl, hasSubgraph } from '../../config/networks'
 import { getPublicClient } from '../../lib/chains/publicClient'
 import { eventScanHandle } from '../../lib/chains/eventScan'
+import { isFrameType } from '../../lib/chains/receiptOutcome'
 
 const INITIAL_CHUNK = 5000
 const MIN_CHUNK = 200
@@ -154,6 +155,7 @@ function getProvider(opts = {}) {
               gasPrice: r.effectiveGasPrice ?? r.gasPrice,
               effectiveGasPrice: r.effectiveGasPrice ?? r.gasPrice,
               blockNumber: Number(r.blockNumber),
+              ...frameFields(r),
             }
           : null
       } catch (err) {
@@ -163,6 +165,14 @@ function getProvider(opts = {}) {
       }
     },
   }
+}
+
+/**
+ * A frame transaction's type and payer (spec 126): who paid is not who sent. Nothing is added for
+ * any other type. ethers drops `payer`, so through that adapter it reads as unknown.
+ */
+function frameFields(receipt) {
+  return isFrameType(receipt) ? { type: receipt.type, payer: receipt.payer ?? null } : {}
 }
 
 /** Resolve the escrow contract (prefer v2 WagerRegistry, fall back to v1 factory). */
@@ -407,6 +417,7 @@ export function createReportDataSource(opts = {}) {
         gasUsed: r.gasUsed,
         effectiveGasPrice: r.gasPrice ?? r.effectiveGasPrice,
         blockNumber: r.blockNumber,
+        ...frameFields(r),
       }
     },
   }

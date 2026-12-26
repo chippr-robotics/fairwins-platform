@@ -302,3 +302,19 @@ describe('PayPanel (spec 058 US1 + spec 064 US1)', () => {
     })
   })
 })
+
+describe('PayPanel and an incomplete outcome (spec 126)', () => {
+  it('clears the amount, so one tap cannot send it again', async () => {
+    resetTransferHolder()
+    resetSelectable()
+    transferHolder.send = vi.fn().mockRejectedValue(Object.assign(new Error('We could not tell.'), { code: 'OUTCOME_UNRESOLVED' }))
+    render(<PayPanel />)
+    typeAmount(['5'])
+    setRecipient(RECIPIENT)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fireEvent.click(payButton())
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not tell.')
+    expect(payButton()).toBeDisabled()
+  })
+})

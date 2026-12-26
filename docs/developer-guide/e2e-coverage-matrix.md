@@ -29,9 +29,9 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 | Spec directories | 129 |
 | With a member-facing flow | 103 |
 | Member-facing flows | 258 |
-| 🟢 covered | 206 |
+| 🟢 covered | 207 |
 | 🟡 partial | 5 |
-| 🔴 absent | 38 |
+| 🔴 absent | 37 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -755,7 +755,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Information — read-only surfaces
 
-61 flows — 🟢 57 · 🟡 0 · 🔴 4 · ⚪ 0 · covered-but-not-proven 12
+61 flows — 🟢 58 · 🟡 0 · 🔴 3 · ⚪ 0 · covered-but-not-proven 12
 
 ### `005-multi-recipient-encryption` — Multi-recipient encryption
 
@@ -1026,7 +1026,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `frame-reads.partial-result` | A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `frame-reads.partial-result` | A frame transaction with one failed and one successful frame shows both results, as neither a full success nor a full failure | 🟢 covered | flow | `no-chain` | `54-frame-reads.cy.js` (FR-01, FR-02) |  |
 
 ## No member consequence
 

@@ -36,14 +36,14 @@
 
 ## Slice 3: type-6 reads (US3) — B-031
 
-- [ ] T018 Fixtures from #907 at the pinned revision: mined transaction, block, and receipts for
+- [x] T018 Fixtures from #907 at the pinned revision: mined transaction, block, and receipts for
   partial, fully failed, rolled-back batch, sponsored, and missing frame data.
-- [ ] T019 `receiptOutcome.js` with tests, including a failure whose only successes are `PROOF` and
+- [x] T019 `receiptOutcome.js` with tests, including a failure whose only successes are `PROOF` and
   `VERIFY` frames (must be `reverted`).
-- [ ] T020 `ethersCompat.waitForReceipt` and the callers listed in R7.
-- [ ] T021 [P] `bridgeStatus.js`: a surviving deposit log in a partial transaction is a deposit.
-- [ ] T022 [P] Reports: `payer`, and no fee figure for a type-6 fee (R6).
-- [ ] T023 [P] The two operator scripts, reading raw RPC; a block that cannot be read is named.
+- [x] T020 `ethersCompat.waitForReceipt` and the callers listed in R7.
+- [x] T021 [P] `bridgeStatus.js`: a surviving deposit log in a partial transaction is a deposit.
+- [x] T022 [P] Reports: `payer`, and no fee figure for a type-6 fee (R6).
+- [x] T023 [P] The two operator scripts, reading raw RPC; a block that cannot be read is named.
 - [ ] T024 Cypress `frame-reads.partial-result`; matrix row to `covered`; `witness`.
 
 ## Slice 4: Protect devnet run (US4) — B-032
