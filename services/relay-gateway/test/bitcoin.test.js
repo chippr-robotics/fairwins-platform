@@ -87,7 +87,9 @@ function mockBitcoinFetch(overrides = {}) {
     if (/\/address\/[^/]+\/utxo$/.test(url)) return jsonRes(UTXOS_BODY)
     if (url.includes('/address/')) return jsonRes(ADDRESS_BODY)
     if (url.endsWith('/fees/recommended')) return jsonRes(FEES_BODY)
-    if (/\/tx\/[0-9a-fA-F]{64}\/status$/.test(url)) return jsonRes(TX_STATUS_BODY)
+    // As Esplora is believed to behave: /status answers 200 even for a txid it has never seen.
+    if (url.endsWith('/status')) return jsonRes({ confirmed: false })
+    if (/\/tx\/[0-9a-fA-F]{64}$/.test(url)) return jsonRes({ txid: TXID, status: TX_STATUS_BODY })
     if (url.endsWith('/tx') && method === 'POST') return textRes(TXID)
     return textRes('not found', 404)
   }
@@ -417,11 +419,109 @@ describe('bitcoin tx status', () => {
     expect(res.body.error).toBe('invalid_txid')
   })
 
-  it('404s tx_not_found while the upstream does not know the tx', async () => {
-    const fetchImpl = mockBitcoinFetch({ '/status': () => textRes('Transaction not found', 404) })
+  const PENDING = { txid: TXID, confirmed: false, blockHeight: null, confirmations: 0 }
+  const TTL_S = 16 // the injected clock counts seconds; TX_STATUS_TTL_MS is 15s
+
+  /** An app whose upstream `/tx/:txid` answer the test can swap mid-way. */
+  function buildWithTx() {
+    const upstream = { tx: () => jsonRes({ txid: TXID, status: { confirmed: false } }) }
+    const fetchImpl = mockBitcoinFetch({ [`/tx/${TXID}`]: (url) => (url.endsWith('/status') ? jsonRes({ confirmed: false }) : upstream.tx()) })
+    const built = build({ bitcoinFetch: fetchImpl })
+    const txReads = () => fetchImpl.calls.filter((c) => c.url.includes(`/tx/${TXID}`)).length
+    return { ...built, upstream, txReads }
+  }
+  const unknownTx = () => textRes('Transaction not found', 404)
+
+  it('404s an unknown txid even though /status would answer 200', async () => {
+    const fetchImpl = mockBitcoinFetch({ [`/tx/${TXID}`]: (url) => (url.endsWith('/status') ? jsonRes({ confirmed: false }) : unknownTx()) })
     const { app } = build({ bitcoinFetch: fetchImpl })
     const res = await get(app, TX_STATUS_PATH).expect(404)
     expect(res.body.error).toBe('tx_not_found')
+  })
+
+  it('drops a cached pending answer once the upstream says 404, and stays 404', async () => {
+    const { app, clock, upstream } = buildWithTx()
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(PENDING)
+
+    upstream.tx = unknownTx
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(404)).body.error).toBe('tx_not_found')
+    await get(app, TX_STATUS_PATH).expect(404) // within the TTL
+    clock.t += TTL_S
+    await get(app, TX_STATUS_PATH).expect(404) // and after it
+  })
+
+  it('picks a transaction up once it propagates, one TTL after a 404', async () => {
+    const { app, clock, upstream } = buildWithTx()
+    const present = upstream.tx
+    upstream.tx = unknownTx
+    await get(app, TX_STATUS_PATH).expect(404)
+    upstream.tx = present
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(PENDING)
+  })
+
+  it.each([
+    ['a 5xx', () => textRes('bad gateway', 502)],
+    ['a 429', () => textRes('slow down', 429)],
+    ['a transport failure', () => Promise.reject(new Error('ECONNRESET'))],
+    ['a timeout', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))],
+    ['a body with no status', () => jsonRes({ txid: TXID })],
+  ])('serves the stale answer through %s', async (_label, failure) => {
+    const { app, clock, upstream } = buildWithTx()
+    await get(app, TX_STATUS_PATH).expect(200)
+    upstream.tx = failure
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(PENDING)
+  })
+
+  it('502s, never "unconfirmed" or "not found", on an outage with nothing cached', async () => {
+    const { app, upstream } = buildWithTx()
+    upstream.tx = () => jsonRes({ txid: TXID })
+    expect((await get(app, TX_STATUS_PATH).expect(502)).body.error).toBe('upstream_unavailable')
+  })
+
+  it('does not read a 404 on the tip height as an unknown transaction', async () => {
+    const fetchImpl = mockBitcoinFetch({ '/blocks/tip/height': () => textRes('not found', 404) })
+    const { app } = build({ bitcoinFetch: fetchImpl })
+    expect((await get(app, TX_STATUS_PATH).expect(502)).body.error).toBe('upstream_unavailable')
+  })
+
+  it('404s an unknown txid even when the tip height cannot be read', async () => {
+    const fetchImpl = mockBitcoinFetch({
+      [`/tx/${TXID}`]: unknownTx,
+      '/blocks/tip/height': () => textRes('down', 503),
+    })
+    const { app } = build({ bitcoinFetch: fetchImpl })
+    await get(app, TX_STATUS_PATH).expect(404)
+  })
+
+  it('keeps a confirmed answer confirmed, fresh or stale', async () => {
+    const { app, clock, upstream } = buildWithTx()
+    upstream.tx = () => jsonRes({ txid: TXID, status: TX_STATUS_BODY })
+    const confirmed = { txid: TXID, confirmed: true, blockHeight: 903_210, confirmations: 2 }
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(confirmed)
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(confirmed)
+    upstream.tx = () => textRes('down', 503)
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(confirmed)
+  })
+
+  it('coalesces concurrent reads and honours the TTL, for found and not-found alike', async () => {
+    for (const answer of [null, unknownTx]) {
+      const { app, clock, upstream, txReads } = buildWithTx()
+      const respond = answer ?? upstream.tx
+      upstream.tx = () => new Promise((resolve) => setTimeout(() => resolve(respond()), 50))
+      const status = answer ? 404 : 200
+      await Promise.all([1, 2, 3].map(() => get(app, TX_STATUS_PATH).expect(status)))
+      expect(txReads()).toBe(1)
+      await get(app, TX_STATUS_PATH).expect(status)
+      expect(txReads()).toBe(1)
+      clock.t += TTL_S
+      await get(app, TX_STATUS_PATH).expect(status)
+      expect(txReads()).toBe(2)
+    }
   })
 })
 

@@ -61,11 +61,11 @@ router** → module routers → engine webhook → error handler.
 | `GET /v1/perps/positions` | :347 | ANONYMOUS | same three venues | sync |
 | `GET /v1/perps/config` | :454 | ANONYMOUS | public attribution config + live HL builder bps | sync |
 | `GET /v1/news/:chainId/:asset` | news/routes.js:91 | ANONYMOUS | Alphaday (`api.alphaday.com/items/news/?tags=<slug>`) — **keyless** | sync |
-| `POST /v1/bitcoin/:network/addresses` | bitcoin/routes.js:122 | ANONYMOUS (a POST-shaped **read**) | Esplora (`mempool.space/api`, `/testnet4/api`) | sync |
-| `GET /v1/bitcoin/:network/fees` | :147 | ANONYMOUS | Esplora | sync |
-| `POST /v1/bitcoin/:network/tx` | :167 | **ADDRESS** (irreversible broadcast) | Esplora broadcast; 256 kb body cap | sync |
-| `GET /v1/bitcoin/:network/tx/:txid` | :196 | ANONYMOUS | Esplora | sync |
-| `GET /v1/bitcoin/:network/stamps` | :220 | ANONYMOUS | `BTC_STAMPS_URL` (optional; absent ⇒ fail-safe "protected") | sync |
+| `POST /v1/bitcoin/:network/addresses` | bitcoin/routes.js:128 | ANONYMOUS (a POST-shaped **read**) | Esplora (`mempool.space/api`, `/testnet4/api`) | sync |
+| `GET /v1/bitcoin/:network/fees` | :153 | ANONYMOUS | Esplora | sync |
+| `POST /v1/bitcoin/:network/tx` | :173 | **ADDRESS** (irreversible broadcast) | Esplora broadcast; 256 kb body cap | sync |
+| `GET /v1/bitcoin/:network/tx/:txid` | :202 | ANONYMOUS | Esplora | sync |
+| `GET /v1/bitcoin/:network/stamps` | :232 | ANONYMOUS | `BTC_STAMPS_URL` (optional; absent ⇒ fail-safe "protected") | sync |
 | `GET /v1/bridge/:chainId/quote` | bridge/routes.js:100 | ANONYMOUS | Across (`app.across.to/api/suggested-fees`) | sync |
 | `GET /v1/bridge/:chainId/status` | :153 | ANONYMOUS | Across deposit status | sync |
 | `GET /v1/member/openapi.json` | memberApi (contract id `openapi`) | **none** — never priced | serves the generated OpenAPI 3.1 doc | sync |

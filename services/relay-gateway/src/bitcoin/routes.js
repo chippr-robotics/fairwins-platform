@@ -29,6 +29,17 @@ import {
 } from './normalize.js'
 import { FEES_TTL_MS, ADDRESSES_TTL_MS, TX_STATUS_TTL_MS, fetchStampsThrough } from './cache.js'
 
+/**
+ * The upstream's definitive "no such transaction", as a CACHED VALUE rather than a thrown error.
+ * The shared cache serves the last good value whenever a loader throws, so a thrown 404 left a
+ * replaced or evicted transaction reading as pending until restart. Returned from the loader it
+ * replaces the old entry, and follows the same TTL and single-flight as any other answer.
+ */
+const TX_UNKNOWN = Object.freeze({ unknown: true })
+
+const txNotFound = (res) =>
+  res.status(404).json({ error: 'tx_not_found', message: 'the network does not know this transaction' })
+
 /** Stable cache key for an address SET: order-insensitive (contract: sorted address set hash). */
 const addressSetHash = (addresses) =>
   crypto.createHash('sha256').update([...addresses].sort().join(',')).digest('hex').slice(0, 32)
@@ -107,11 +118,6 @@ export function createBitcoinRouter(config, { esploraClients, stampsClient, cach
       if (err.retryAfterSec != null) res.set('Retry-After', String(err.retryAfterSec))
       // Flat body per the bitcoin contract (not GatewayError.toBody()'s nested shape).
       return res.status(err.status).json({ error: err.code, message: err.reason })
-    }
-    if (err instanceof BitcoinRequestError && err.status === 404) {
-      // Only the tx-status route can surface an upstream 404 here (address/utxo reads answer
-      // empty sets, never 404): unknown-to-upstream => the client keeps polling (contract).
-      return res.status(404).json({ error: 'tx_not_found', message: 'the network does not know this transaction yet' })
     }
     // BitcoinUnavailableError, unexpected upstream 4xx, shape surprises: degraded, cache had
     // nothing to serve. The client renders stale/degraded, never zero (contract).
@@ -201,12 +207,18 @@ export function createBitcoinRouter(config, { esploraClients, stampsClient, cach
       if (!isTxid(txid)) throw new GatewayError(400, 'invalid_txid', 'txid must be a 64-character hex string')
       guard(req)
 
-      // An upstream 404 (tx unknown) throws BitcoinRequestError from the loader; with nothing
-      // cached, fetchThrough propagates it and handleError maps it to 404 tx_not_found.
+      // A 404 for the transaction is an answer (TX_UNKNOWN). Everything else that fails, the tip
+      // read included, is an outage: the cache serves its last answer, or 502 when it has none.
       const result = await cache.fetchThrough(`tx:${req.params.network}:${txid.toLowerCase()}`, TX_STATUS_TTL_MS, async () => {
-        const [status, tipHeight] = await Promise.all([client.getTxStatus(txid), client.getTipHeight()])
-        return normalizeTxStatus(txid, status, tipHeight)
+        const [status, tip] = await Promise.allSettled([client.getTxStatus(txid), client.getTipHeight()])
+        if (status.status === 'rejected') {
+          if (status.reason instanceof BitcoinRequestError && status.reason.status === 404) return TX_UNKNOWN
+          throw status.reason
+        }
+        if (tip.status === 'rejected') throw tip.reason
+        return normalizeTxStatus(txid, status.value, tip.value)
       })
+      if (result.value === TX_UNKNOWN) return txNotFound(res)
       res.json(result.value)
     } catch (err) {
       handleError(res, err)
