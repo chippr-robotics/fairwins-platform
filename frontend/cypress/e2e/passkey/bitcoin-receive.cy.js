@@ -203,4 +203,48 @@ function addressAfterChange(prev) {
     // Its ledger was cleared, so the same seed issues its first address again.
     cy.get('@original').then((original) => shownAddress().should('equal', original))
   })
+
+  it('[BTC-05] bitcoin.restore-from-phrase — the written-down key brings back the same Bitcoin wallet', () => {
+    /*
+     * B-041. The authenticator stays the SAME and only storage is cleared: that is a synced passkey
+     * on a new device. The words are compared and typed, never logged: `log: false` keeps them out
+     * of the runner's command log, which is uploaded with a failed run.
+     */
+    openBitcoinReceive()
+    cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+    shownAddress().as('original')
+
+    const openCard = () => {
+      cy.visit('/wallet?tab=security#encryption-phrase')
+      cy.get('#encryption-phrase-region', { timeout: 40000 }).should('be.visible')
+    }
+    let phrase
+    openCard()
+    cy.contains('button', /show my phrase/i).click()
+    cy.contains('button', /show with my passkey/i).click()
+    cy.get('.encryption-phrase__words li', { timeout: 20000 }).should('have.length', 28)
+    cy.get('.encryption-phrase__words li', { log: false }).then(($li) => {
+      phrase = [...$li].map((li) => li.textContent).join(' ')
+    })
+    cy.contains('button', /i wrote it down/i).click()
+
+    cy.window().then((win) => {
+      win.localStorage.removeItem('fairwins.passkey.wrappedSeeds.v1')
+      win.localStorage.removeItem('fairwins.bitcoin.ledger.v1')
+      win.sessionStorage.clear()
+    })
+
+    openCard()
+    cy.contains('button', /restore from a phrase/i).click()
+    cy.get('#encryption-phrase-input').then(($input) => cy.wrap($input, { log: false }).type(phrase, { log: false, delay: 0 }))
+    cy.contains('button', /restore with my passkey/i).click()
+    cy.contains('button', /finish and reload/i, { timeout: 20000 }).click()
+
+    cy.visit('/wallet?tab=settings')
+    cy.get('#wallet-display-header', { timeout: 40000 }).should('exist').click()
+    cy.contains('button', /receive bitcoin/i, { timeout: 20000 }).click()
+    cy.contains('button', /unlock with your passkey/i, { timeout: 20000 }).click()
+    // Its ledger was cleared, so the same key issues its first address again.
+    cy.get('@original').then((original) => shownAddress().should('equal', original))
+  })
 })

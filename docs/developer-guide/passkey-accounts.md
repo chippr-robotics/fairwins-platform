@@ -82,6 +82,16 @@ accepts the contract-account authorization.
   a path that makes a seed without the member's answer: a second seed is a
   different Bitcoin wallet. `createMasterSeed` is the only other way, reached
   from Recovery ▸ Encryption key after that question.
+- **`recoveryPhrase.js` + `seedId.js`** (B-041) — the seed as 28 words, shown and
+  restored under Recovery ▸ Encryption key phrase. It uses the BIP-39 word list
+  but is not a BIP-39 mnemonic (layout in the spec 041 key-derivation contract).
+  Restoring **replaces nothing**: with no copy for this passkey the seed becomes
+  the one in use; with a different one in use it is appended to
+  `fairwins.passkey.heldSeeds.v1` and the member is told. Nothing reads a held
+  seed back yet: switching to one is a separate decision. The words are never
+  logged, stored, copied or put in an error. An error names a position.
+- **`prfCapable`** is recorded only by the browser that created the passkey.
+  `undefined` means nobody has asked, so try; only `false` means it cannot.
 - **`sendBatch.js`** — fulfills `WalletContext.sendCalls` for passkey
   sessions; counterfactual accounts activate automatically via initCode on
   the first action (FR-007).

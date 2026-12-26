@@ -19,6 +19,7 @@ import { isBackupAvailable, readPointer } from '../backup/backupRegistry'
 import { ledgerStore } from '../bitcoin/wallet'
 import { BITCOIN_NETWORKS } from '../../config/bitcoinNetworks'
 import { readContract } from '../chains/readContract'
+import { heldSeedStore } from './prfKeys'
 import { hasVault } from '../openChallenge/codeVault'
 
 /** Bound on the whole check. Expiry is `unverified`: the membership purchase waits on this. */
@@ -34,7 +35,8 @@ export const SEED_STATES = Object.freeze({
 function hasLocalTrace(account, deps) {
   if ((deps.hasVault ?? hasVault)(account)) return true
   const ledger = deps.bitcoinLedger ?? ledgerStore()
-  return Object.keys(BITCOIN_NETWORKS).some((id) => (ledger.get(account, id)?.issued ?? []).length > 0)
+  if (Object.keys(BITCOIN_NETWORKS).some((id) => ledger.hasTrace(account, id))) return true
+  return (deps.heldSeeds ?? heldSeedStore()).any(account)
 }
 
 /** One entry per place a seed leaves a public trace. Each resolves true/false or rejects. */
@@ -68,7 +70,7 @@ function remoteSources(account, deps) {
 
 /**
  * @param {string} account passkey account address
- * @param {object} [deps] { sources, hasVault, bitcoinLedger, deadlineMs } for tests
+ * @param {object} [deps] { sources, hasVault, bitcoinLedger, heldSeeds, deadlineMs } for tests
  * @returns {Promise<'exists-elsewhere'|'unverified'|'not-found'>} never rejects
  */
 export async function findSeedEvidence(account, deps = {}) {

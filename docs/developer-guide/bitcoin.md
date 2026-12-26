@@ -41,8 +41,15 @@ Normative contracts live in `specs/061-bitcoin-transactions/contracts/`:
 - **Address rotation.** Fresh receive address per request (never repeated);
   the persisted ledger is a cache — gap-limit-20 discovery rebuilds addresses
   and the never-decreasing cursor in any browser that holds the account's
-  master seed. The seed itself does **not** travel yet: its wrapped copy is in
-  one browser (see `passkey-accounts.md`, B-038).
+  master seed. The seed does not travel by itself: its wrapped copy is in one
+  browser until the member restores it from the 28-word phrase (see
+  `passkey-accounts.md`).
+- **One ledger per seed (B-041).** `account:network` is the ledger of the wallet
+  last opened here, stamped with its `seedId`; another seed's is parked at
+  `account:network:<seedId>`. `ledgerStore().forSeed` swaps them on unlock. An
+  entry from before this is carried over only when the open seed derives the
+  same address at the same index; the rest waits under `unattributed` for the
+  seed that owns it, so nothing is dropped and no address is issued twice.
 - **Stamps fail-safe.** A coin is spendable only when positively verified
   stamp-free. Degraded/unavailable Stamps recognition ⇒ coins classify
   `unverified` and are protected (excluded from sends and spendable balance,

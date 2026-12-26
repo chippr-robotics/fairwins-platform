@@ -1,0 +1,49 @@
+/* Recovery ▸ Encryption key phrase (B-041). Colours come from theme.css tokens only. */
+.encryption-phrase__note {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.encryption-phrase__words {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: phrase-word;
+}
+
+.encryption-phrase__words li {
+  counter-increment: phrase-word;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.encryption-phrase__words li::before {
+  content: counter(phrase-word) '. ';
+  color: var(--text-secondary);
+}
+
+.encryption-phrase__label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.encryption-phrase__input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 1rem;
+  resize: vertical;
+}

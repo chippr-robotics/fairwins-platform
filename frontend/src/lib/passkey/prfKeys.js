@@ -18,12 +18,14 @@
  */
 
 import { getAssertion } from './credentials'
+import { seedId } from './seedId'
 
 // Fixed, versioned PRF evaluation point — same governance as the existing
 // "FairWins Market Encryption Terms v2" constant (utils/crypto/constants.js).
 export const SALT_FAIRWINS_V1 = new TextEncoder().encode('fairwins.prf.salt.v1')
 const HKDF_INFO = new TextEncoder().encode('fairwins-kek-v1')
 const BLOBS_KEY = 'fairwins.passkey.wrappedSeeds.v1'
+const HELD_KEY = 'fairwins.passkey.heldSeeds.v1'
 
 export class EncryptionUnavailable extends Error {
   /**
@@ -59,29 +61,31 @@ async function kekFromPrfOutput(prfOutput, subtle = globalThis.crypto?.subtle) {
   )
 }
 
+// A map we cannot read is NOT an empty map. Treating it as `{}` let the next write replace every
+// account's wrapped seeds in this browser with one entry (B-038). Refuse, and leave it in place.
+function readMap(storage, key) {
+  let map
+  try {
+    map = JSON.parse(storage.getItem(key) || '{}')
+  } catch {
+    map = null
+  }
+  if (!map || typeof map !== 'object' || Array.isArray(map)) {
+    throw new EncryptionUnavailable(
+      'the encryption keys saved in this browser could not be read. Nothing was changed. ' +
+        'Do not clear this browser’s data',
+      'store-unreadable'
+    )
+  }
+  return map
+}
+
 /**
  * Blob store: this browser's localStorage. Nothing replicates it to another device today, and it
  * is absent from the spec-032 backup (which is itself encrypted under a key from this seed).
  */
 export function blobStore(storage = globalThis.localStorage) {
-  // A map we cannot read is NOT an empty map. Treating it as `{}` let the next write replace every
-  // account's wrapped seeds in this browser with one entry (B-038). Refuse, and leave it in place.
-  const read = () => {
-    let map
-    try {
-      map = JSON.parse(storage.getItem(BLOBS_KEY) || '{}')
-    } catch {
-      map = null
-    }
-    if (!map || typeof map !== 'object' || Array.isArray(map)) {
-      throw new EncryptionUnavailable(
-        'the encryption keys saved in this browser could not be read. Nothing was changed. ' +
-          'Do not clear this browser’s data',
-        'store-unreadable'
-      )
-    }
-    return map
-  }
+  const read = () => readMap(storage, BLOBS_KEY)
   return {
     get(account, credentialId) {
       return read()[`${account.toLowerCase()}:${credentialId}`] ?? null
@@ -101,6 +105,32 @@ export function blobStore(storage = globalThis.localStorage) {
       return Object.keys(read())
         .filter((k) => k.startsWith(prefix))
         .map((k) => k.slice(prefix.length))
+    },
+  }
+}
+
+/**
+ * Seeds restored while a DIFFERENT one was already in use here. Append-only, and in its own key:
+ * inside the blob map, `listCredentials` would count each entry as another passkey.
+ */
+export function heldSeedStore(storage = globalThis.localStorage) {
+  const read = () => readMap(storage, HELD_KEY)
+  const keyOf = (account, credentialId) => `${account.toLowerCase()}:${credentialId}`
+  return {
+    list(account, credentialId) {
+      const entries = read()[keyOf(account, credentialId)] ?? []
+      if (!Array.isArray(entries)) throw new EncryptionUnavailable('the saved encryption keys could not be read. Nothing was changed', 'store-unreadable')
+      return entries
+    },
+    /** Does any passkey here hold one for this account? Proof that a seed exists. */
+    any(account) {
+      return Object.keys(read()).some((k) => k.startsWith(`${account.toLowerCase()}:`))
+    },
+    append(account, credentialId, entry) {
+      const entries = this.list(account, credentialId)
+      if (entries.some((e) => e.seedId === entry.seedId)) return false
+      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: [...entries, entry] }))
+      return true
     },
   }
 }
@@ -194,6 +224,36 @@ export async function wrapForController({ account, seed, credentialId, deps = {}
 }
 
 /**
+ * Put a seed the member brought back (B-041) under this passkey. It REPLACES NOTHING: another seed
+ * already here may be the only copy of a funded wallet.
+ *
+ * @returns {Promise<'active'|'already-active'|'held'|'already-held'>} `active`: this browser had no
+ *   copy for this passkey, and this is now the one in use. `held`: a different one is in use and
+ *   stays in use; this one was added beside it.
+ */
+export async function restoreMasterSeed({ account, credentialId, seed, deps = {} }) {
+  const store = deps.store ?? blobStore()
+  const held = deps.held ?? heldSeedStore()
+  // An unreadable store refuses here, before the member is asked for their passkey.
+  store.get(account, credentialId)
+  held.list(account, credentialId)
+  const kek = await kekForCredential({ credentialId, deps })
+  const blob = await wrapSeed(kek, seed, deps.subtle)
+  // Read AFTER the last await before the write: another tab may have saved a copy meanwhile.
+  const existing = store.get(account, credentialId)
+  if (!existing) {
+    store.set(account, credentialId, blob)
+    return 'active'
+  }
+  const active = await openBlob(kek, existing, deps)
+  const same = active.every((byte, i) => byte === seed[i])
+  active.fill(0)
+  if (same) return 'already-active'
+  const entry = { ...blob, seedId: seedId(seed), addedAt: new Date().toISOString(), source: 'phrase' }
+  return held.append(account, credentialId, entry) ? 'held' : 'already-held'
+}
+
+/**
  * Revoke a controller's key access (paired with the on-chain owner removal — FR-020). Call it only
  * once that removal is on chain. The LAST wrapped copy is kept: it is unreadable without the
  * removed passkey, and deleting it could destroy the only copy of the seed.
@@ -215,7 +275,11 @@ export function revokeController({ account, credentialId, deps = {} }) {
  *     this credential; transactions unaffected, encrypted features gated off.
  */
 export function capability({ account, credentialId, prfCapable, deps = {} }) {
-  if (!prfCapable) {
+  if (!credentialId) {
+    return { state: 'unavailable', reason: 'No passkey is bound to this session. Sign in again.' }
+  }
+  // `undefined` is a passkey created on another device: nobody has asked it, so let the ceremony say.
+  if (prfCapable === false) {
     return {
       state: 'unavailable',
       reason: 'This device cannot derive deterministic key material (WebAuthn PRF unsupported).',
@@ -231,6 +295,6 @@ export function capability({ account, credentialId, prfCapable, deps = {} }) {
   }
   return {
     state: 'unavailable',
-    reason: 'This passkey does not hold this account’s encryption key in this browser. Use the device or passkey you first set it up with. See Recovery ▸ Encryption key.',
+    reason: 'This passkey does not hold this account’s encryption key in this browser. Sign in with the passkey you first set it up with, or restore the key under Recovery ▸ Encryption key phrase.',
   }
 }

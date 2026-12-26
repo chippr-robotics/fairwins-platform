@@ -31,8 +31,8 @@ import { useWallet } from './useWalletManagement'
 import { getNetwork } from '../config/networks'
 import { getActiveBitcoinNetworkId } from '../config/bitcoinNetworks'
 import { capability } from '../lib/passkey/prfKeys'
-import { knownCredentials } from '../lib/passkey/credentials'
-import { readSession } from '../connectors/passkey'
+import { sessionCredential } from '../lib/passkey/sessionCredential'
+import { seedId } from '../lib/passkey/seedId'
 import { resolveMasterSeed } from '../lib/passkey/encryption'
 import { deriveAccount, receivePubkey, receivePrivkey } from '../lib/bitcoin/derivation'
 import { encodeAddress, formatBip21 } from '../lib/bitcoin/addresses'
@@ -225,18 +225,21 @@ async function initializeSession({ account, networkId }) {
     segwit: deriveAccount(internals.seed, { network: networkId, type: 'segwit' }),
     taproot: deriveAccount(internals.seed, { network: networkId, type: 'taproot' }),
   }
+  // Same output as derivation.addressAt, but from the in-memory account
+  // nodes so discovery loops don't repeat the HKDF + full BIP32 walk. Bound to THESE nodes: a scan
+  // still running after a lock must not derive from the next wallet's.
+  const accounts = internals.accounts
+  const deriveAddress = (type, index) =>
+    encodeAddress(receivePubkey(accounts[type], index).pubkey, {
+      type,
+      network: networkId,
+    })
   internals.wallet = createBitcoinWallet({
     account,
     networkId,
-    // Same output as derivation.addressAt, but from the in-memory account
-    // nodes so discovery loops don't repeat the HKDF + full BIP32 walk.
-    deriveAddress: (type, index) =>
-      encodeAddress(receivePubkey(internals.accounts[type], index).pubkey, {
-        type,
-        network: networkId,
-      }),
+    deriveAddress,
     gateway: internals.gateway,
-    store: internals.store,
+    store: internals.store.forSeed(account, networkId, seedId(internals.seed), deriveAddress),
   })
   internals.sessionCurrent.clear()
   for (const timer of internals.timers.values()) clearTimeout(timer)
@@ -302,12 +305,9 @@ export function useBitcoinWallet(deps = {}) {
 
   const credentialInfo = useMemo(() => {
     if (loginMethod !== 'passkey' || !address) return null
-    const known =
-      knownCredentials().find((c) => c.address?.toLowerCase() === address.toLowerCase()) || null
     // Pin ceremonies to the credential this session signed in with (spec 045),
     // falling back to the account's known credential on this browser.
-    const credentialId = readSession()?.credentialId ?? known?.credentialId ?? null
-    return { credentialId, prfCapable: known?.prfCapable ?? false }
+    return sessionCredential(address)
   }, [loginMethod, address])
 
   const sessionMatches =
@@ -331,7 +331,7 @@ export function useBitcoinWallet(deps = {}) {
     const cap = capability({
       account: address,
       credentialId: credentialInfo?.credentialId,
-      prfCapable: credentialInfo?.prfCapable ?? false,
+      prfCapable: credentialInfo?.prfCapable,
     })
     if (cap.state === 'unavailable') {
       return { status: 'unavailable', reason: cap.reason }

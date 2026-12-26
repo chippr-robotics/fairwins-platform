@@ -54,3 +54,28 @@ masterSeed (random 32 bytes, generated once per account, in memory only)
 - Security review obligation: AEAD choice, HKDF info-strings, and salt
   versioning reviewed with the same rigor as the existing crypto utils
   (constitution I applies to key-handling code, not just Solidity).
+
+## Encryption key phrase (B-041)
+
+Provider: `frontend/src/lib/passkey/recoveryPhrase.js`. The master seed as 28 words of the BIP-39
+English list. It is **not** a BIP-39 mnemonic: 28 is not a BIP-39 length, so other wallets refuse it.
+
+308 bits, most significant first, as 28 × 11-bit indexes:
+
+| Bits | Field |
+|---|---|
+| 4 | version, `1` |
+| 16 | account tag: first 2 bytes of SHA-256(`fairwins-seed-phrase-account-v1` ‖ 20-byte address) |
+| 256 | master seed |
+| 32 | checksum: first 4 bytes of SHA-256(`fairwins-seed-phrase-checksum-v1` ‖ version byte ‖ address ‖ seed) |
+
+`seedId` = HKDF-SHA256(seed, salt = 32 zero bytes, info = `fairwins-seed-id-v1`), 8 bytes, hex. It is
+public and names a seed in local storage (held seeds, Bitcoin ledgers).
+
+- The layout, both domains and the `seedId` info string are permanent. Vectors are pinned in
+  `recoveryPhrase.test.js`; a change needs a new version number, and version 1 must stay readable.
+- Checked offline, before any passkey prompt: word count, unknown word, version, account, checksum.
+- Restore never replaces a wrapped seed. No copy for this credential ⇒ it becomes the active one.
+  A different one ⇒ appended to `fairwins.passkey.heldSeeds.v1`, wrapped under the same KEK.
+- The phrase is shown after a fresh ceremony and is never persisted, transmitted, copied to the
+  clipboard by the app, or included in an error.

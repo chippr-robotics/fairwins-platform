@@ -303,6 +303,16 @@ export const NAV_DESTINATIONS = [
     keywords: ['encryption', 'encryption key', 'key registry', 'register key', 'decrypt'],
   },
   {
+    id: 'encryption-phrase',
+    navId: 'security',
+    section: true,
+    label: 'Encryption key phrase',
+    summary: 'Write down or restore the key to your Bitcoin wallet, backup and private terms.',
+    path: '/wallet?tab=security',
+    hash: '#encryption-phrase',
+    keywords: ['recovery phrase', 'key phrase', '28 words', 'restore key', 'restore bitcoin', 'bitcoin backup', 'new device', 'encryption key'],
+  },
+  {
     id: 'recovery-codes',
     navId: 'security',
     section: true,

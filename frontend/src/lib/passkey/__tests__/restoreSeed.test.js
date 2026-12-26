@@ -1,0 +1,139 @@
+/**
+ * B-041: showing and restoring the seed. The property under test is that a restore never costs a
+ * seed: whatever this browser already holds is still there, byte for byte, afterwards.
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { readSeedPhrase, resolveMasterSeed, restoreSeedPhrase } from '../encryption'
+import { capability, heldSeedStore, initMasterSeed, unwrapMasterSeed } from '../prfKeys'
+import { seedToPhrase } from '../recoveryPhrase'
+import { seedId } from '../seedId'
+import { findSeedEvidence } from '../seedEvidence'
+
+const ACCOUNT = '0x00000000000000000000000000000000000000aa'
+const CRED = 'cred-A'
+const BLOBS = 'fairwins.passkey.wrappedSeeds.v1'
+const HELD = 'fairwins.passkey.heldSeeds.v1'
+const RESTORED = new Uint8Array(32).fill(7)
+const phrase = seedToPhrase({ account: ACCOUNT, seed: RESTORED }).join(' ')
+
+const assertion = (byte = 5) =>
+  vi.fn(async () => ({ prfOutput: byte == null ? undefined : new Uint8Array(32).fill(byte) }))
+const deps = (over = {}) => ({
+  getAssertion: assertion(),
+  isNewAccount: () => false,
+  findSeedEvidence: async () => 'exists-elsewhere',
+  ...over,
+})
+const restore = (d = deps()) => restoreSeedPhrase({ account: ACCOUNT, credentialId: CRED, phrase, deps: d })
+const resolve = (d = deps()) => resolveMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: d })
+
+beforeEach(() => localStorage.clear())
+
+describe('restoreSeedPhrase', () => {
+  it('becomes the active key when this browser holds none, with one prompt', async () => {
+    const d = deps()
+    await expect(resolve(d)).rejects.toMatchObject({ code: 'exists-elsewhere' })
+    expect(await restore(d)).toBe('active')
+    expect(d.getAssertion).toHaveBeenCalledTimes(1)
+    expect(await resolve()).toEqual(RESTORED)
+    expect(localStorage.getItem(HELD)).toBe(null)
+  })
+
+  it('is a no-op when it is the key already in use', async () => {
+    await restore()
+    const before = localStorage.getItem(BLOBS)
+    expect(await restore()).toBe('already-active')
+    expect(localStorage.getItem(BLOBS)).toBe(before)
+  })
+
+  it('keeps a different key in use untouched, and adds this one beside it once', async () => {
+    const mine = await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps() })
+    const before = localStorage.getItem(BLOBS)
+    expect(await restore()).toBe('held')
+    expect(await restore()).toBe('already-held')
+    expect(localStorage.getItem(BLOBS)).toBe(before)
+    expect(await resolve()).toEqual(mine)
+
+    const held = heldSeedStore().list(ACCOUNT, CRED)
+    expect(held).toHaveLength(1)
+    expect(held[0].seedId).toBe(seedId(RESTORED))
+    // The held copy opens with this passkey and is the seed that was typed.
+    const store = { get: () => held[0] }
+    expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps({ store }) })).toEqual(RESTORED)
+  })
+
+  it('does not replace a copy another tab saved while the prompt was open', async () => {
+    const other = new Uint8Array(32).fill(9)
+    const otherPhrase = seedToPhrase({ account: ACCOUNT, seed: other }).join(' ')
+    const getAssertion = vi.fn(async () => {
+      await restoreSeedPhrase({ account: ACCOUNT, credentialId: CRED, phrase: otherPhrase, deps: deps() })
+      return { prfOutput: new Uint8Array(32).fill(5) }
+    })
+    expect(await restore(deps({ getAssertion }))).toBe('held')
+    expect(await resolve()).toEqual(other)
+  })
+
+  it.each([BLOBS, HELD])('an unreadable %s refuses before any prompt and is left alone', async (key) => {
+    localStorage.setItem(key, '{broken')
+    const d = deps()
+    await expect(restore(d)).rejects.toMatchObject({ code: 'store-unreadable' })
+    expect(d.getAssertion).not.toHaveBeenCalled()
+    expect(localStorage.getItem(key)).toBe('{broken')
+  })
+
+  it('a copy this passkey cannot open is not replaced', async () => {
+    await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps({ getAssertion: assertion(1) }) })
+    const before = localStorage.getItem(BLOBS)
+    await expect(restore()).rejects.toMatchObject({ code: 'unlock-failed' })
+    expect(localStorage.getItem(BLOBS)).toBe(before)
+  })
+
+  it('a wrong phrase asks for no passkey; one without PRF writes nothing', async () => {
+    const d = deps()
+    await expect(
+      restoreSeedPhrase({ account: ACCOUNT, credentialId: CRED, phrase: `${phrase} zoo`, deps: d })
+    ).rejects.toMatchObject({ code: 'word-count' })
+    expect(d.getAssertion).not.toHaveBeenCalled()
+    await expect(restore(deps({ getAssertion: assertion(null) }))).rejects.toThrow(/PRF/)
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('writes neither the words nor the seed in the clear', async () => {
+    await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps() })
+    await restore()
+    const stored = Object.values({ ...localStorage }).join('\n')
+    expect(stored).not.toContain(btoa(String.fromCharCode(...RESTORED)))
+    expect(stored).not.toContain('07'.repeat(32))
+    for (const word of ['breeze', 'thought', 'asthma']) expect(stored).not.toContain(word)
+  })
+
+  it('a held key is evidence that the account has one', async () => {
+    heldSeedStore().append(ACCOUNT, CRED, { seedId: 'x' })
+    expect(await findSeedEvidence(ACCOUNT, { hasVault: () => false, sources: [] })).toBe('exists-elsewhere')
+  })
+})
+
+describe('readSeedPhrase', () => {
+  it('shows the key in use, prompting every time', async () => {
+    await restore()
+    const d = deps()
+    const read = () => readSeedPhrase({ account: ACCOUNT, credentialId: CRED, deps: d })
+    expect((await read()).join(' ')).toBe(phrase)
+    await read()
+    expect(d.getAssertion).toHaveBeenCalledTimes(2)
+  })
+
+  it('never makes a key, even for an account created in this tab', async () => {
+    const d = deps({ isNewAccount: () => true, findSeedEvidence: async () => 'not-found' })
+    await expect(readSeedPhrase({ account: ACCOUNT, credentialId: CRED, deps: d })).rejects.toMatchObject({ code: 'not-found' })
+    expect(localStorage.length).toBe(0)
+  })
+})
+
+describe('capability with an unasked passkey', () => {
+  const state = (prfCapable) => capability({ account: ACCOUNT, credentialId: CRED, prfCapable }).state
+  it('only an explicit false is unavailable', () => {
+    expect(state(undefined)).toBe('uninitialized')
+    expect(state(false)).toBe('unavailable')
+  })
+})

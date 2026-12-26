@@ -19,8 +19,17 @@
 
 export const GAP_LIMIT = 20
 const LEDGER_KEY = 'fairwins.bitcoin.ledger.v1'
+const UNATTRIBUTED = 'unattributed'
 
-/** Persistent issued-address ledger, keyed per (account, network). */
+/**
+ * Persistent issued-address ledger, per (account, network) and, since B-041, per SEED.
+ *
+ * `account:network` stays the ledger of the wallet last opened here, so everything that reads it
+ * without a key (portfolio, Stamps) is unchanged. `forSeed` parks another seed's ledger at
+ * `account:network:<seedId>` instead of mixing the two: with one shared list, a wallet opened
+ * with one seed scanned the OTHER seed's addresses, hiding its own coins and offering coins it
+ * could not sign for.
+ */
 export function ledgerStore(storage = globalThis.localStorage) {
   const read = () => {
     try {
@@ -33,6 +42,69 @@ export function ledgerStore(storage = globalThis.localStorage) {
   return {
     get(account, networkId) {
       return read()[keyOf(account, networkId)] ?? { issued: [], preferredType: 'segwit' }
+    },
+    /** Was anything derived from any seed for this account here? A lone type preference is not. */
+    hasTrace(account, networkId) {
+      const own = keyOf(account, networkId)
+      return Object.entries(read()).some(
+        ([key, value]) => (key === own || key.startsWith(`${own}:`)) && (value?.seedId || value?.issued?.length > 0)
+      )
+    },
+    /**
+     * Make `seedId`'s ledger the current one and return a store bound to it.
+     *
+     * Entries written before ledgers were per seed name no seed, and one list can mix two (B-038),
+     * so an entry is carried over only when THIS seed derives the same address at the same place.
+     * The rest is kept as `unattributed` for the seed that can claim it. Nothing is dropped, so no
+     * address is ever issued twice.
+     *
+     * The bound store finds its ledger by seed on every call: another tab may have opened a
+     * different seed since, and writing there would mix them again.
+     */
+    forSeed(account, networkId, seedId, deriveAddress) {
+      const own = keyOf(account, networkId)
+      const parked = (id) => `${own}:${id}`
+      const isMine = (a) => {
+        try {
+          return deriveAddress(a.type, a.index) === a.address
+        } catch {
+          return false
+        }
+      }
+      const all = read()
+      const current = all[own]
+      const orphans = all[parked(UNATTRIBUTED)]?.issued ?? []
+      const claimable = current && !current.seedId ? [...orphans, ...(current.issued ?? [])] : orphans
+      const mine = claimable.filter(isMine)
+      const others = claimable.filter((a) => !mine.includes(a))
+
+      if (current?.seedId && current.seedId !== seedId) all[parked(current.seedId)] = current
+      const base = current?.seedId === seedId ? current : all[parked(seedId)]
+      delete all[parked(seedId)]
+      const issued = [...(base?.issued ?? [])]
+      const have = new Set(issued.map((a) => `${a.type}:${a.index}`))
+      for (const a of mine) {
+        if (have.has(`${a.type}:${a.index}`)) continue
+        have.add(`${a.type}:${a.index}`)
+        issued.push(a)
+      }
+      all[own] = { issued, preferredType: base?.preferredType ?? current?.preferredType ?? 'segwit', seedId }
+      if (others.length > 0) all[parked(UNATTRIBUTED)] = { issued: others }
+      else delete all[parked(UNATTRIBUTED)]
+      storage.setItem(LEDGER_KEY, JSON.stringify(all))
+
+      const slot = (map) => (map[own]?.seedId === seedId ? own : parked(seedId))
+      return {
+        get() {
+          const map = read()
+          return map[slot(map)] ?? { issued: [], preferredType: 'segwit', seedId }
+        },
+        set(_account, _networkId, value) {
+          const map = read()
+          map[slot(map)] = { ...value, seedId }
+          storage.setItem(LEDGER_KEY, JSON.stringify(map))
+        },
+      }
     },
     set(account, networkId, value) {
       const all = read()
