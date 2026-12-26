@@ -52,20 +52,21 @@ const str = (text) => {
   return `0x${word(32)}${word(text.length)}${hex.padEnd(64, '0')}`
 }
 const sel = (signature) => keccakId(signature).slice(0, 10)
-const ANSWERS = {
-  [sel('balanceOf(address)')]: () => uint(1234n * 10n ** 6n),
-  [sel('decimals()')]: () => uint(6),
-  [sel('symbol()')]: () => str('USDC'),
-  [sel('name()')]: () => str('USD Coin'),
-  [sel('allowance(address,address)')]: () => uint(0),
-  [sel('getActiveTier(address,bytes32)')]: () => uint(2),
-  [sel('hasActiveRole(address,bytes32)')]: () => uint(1),
-  [sel('getThreshold()')]: () => uint(2),
-  [sel('nonce()')]: () => uint(3),
-  [sel('isOwner(address)')]: () => uint(1),
-  [sel('VERSION()')]: () => str('1.4.1'),
-  [sel('getOwners()')]: () => `0x${word(32)}${word(2)}${word(ACCOUNT)}${word(FRIEND)}`,
-}
+// A Map of values: the selector comes from the request, so it must never pick a function to call.
+const ANSWERS = new Map([
+  [sel('balanceOf(address)'), uint(1234n * 10n ** 6n)],
+  [sel('decimals()'), uint(6)],
+  [sel('symbol()'), str('USDC')],
+  [sel('name()'), str('USD Coin')],
+  [sel('allowance(address,address)'), uint(0)],
+  [sel('getActiveTier(address,bytes32)'), uint(2)],
+  [sel('hasActiveRole(address,bytes32)'), uint(1)],
+  [sel('getThreshold()'), uint(2)],
+  [sel('nonce()'), uint(3)],
+  [sel('isOwner(address)'), uint(1)],
+  [sel('VERSION()'), str('1.4.1')],
+  [sel('getOwners()'), `0x${word(32)}${word(2)}${word(ACCOUNT)}${word(FRIEND)}`],
+])
 function rpc(chainId, { id, method, params }) {
   const hex = (n) => `0x${BigInt(n).toString(16)}`
   const ok = (result) => ({ jsonrpc: '2.0', id, result })
@@ -82,8 +83,8 @@ function rpc(chainId, { id, method, params }) {
     case 'eth_getBlockByNumber':
       return ok({ number: hex(95_000_000), timestamp: hex(Math.floor(Date.now() / 1000)), gasLimit: '0x1c9c380', gasUsed: '0x0', baseFeePerGas: '0x6fc23ac00', hash: uint(1), parentHash: uint(2), miner: `0x${'0'.repeat(40)}`, extraData: '0x', difficulty: '0x0', nonce: '0x0000000000000000', transactions: [], uncles: [] })
     case 'eth_call': {
-      const reply = ANSWERS[String(params?.[0]?.data || '').slice(0, 10)]
-      return reply ? ok(reply()) : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted' } }
+      const reply = ANSWERS.get(String(params?.[0]?.data || '').slice(0, 10))
+      return reply ? ok(reply) : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted' } }
     }
     default: return { jsonrpc: '2.0', id, error: { code: -32601, message: `no answer for ${method}` } }
   }
