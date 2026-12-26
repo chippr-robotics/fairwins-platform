@@ -60,6 +60,7 @@ Response 200: `{ "txid": "…", "confirmed": true, "blockHeight": 903210, "confi
 unknown to upstream (client keeps it pending with retry/backoff). That covers a
 fresh broadcast that has not propagated yet and a transaction since replaced or
 evicted; a 404 replaces any earlier cached answer. TTL 15s, not-found included.
+After that TTL an outage answers 502, never an old not-found.
 An upstream outage (5xx, timeout, transport) serves the last answer, or 502 when
 there is none. Existence is read from upstream `GET /tx/:txid`, not
 `/tx/:txid/status`.

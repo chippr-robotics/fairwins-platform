@@ -475,6 +475,15 @@ describe('bitcoin tx status', () => {
     expect((await get(app, TX_STATUS_PATH).expect(200)).body).toEqual(PENDING)
   })
 
+  it('502s on an outage after a 404: an old "not found" is not a current one', async () => {
+    const { app, clock, upstream } = buildWithTx()
+    upstream.tx = unknownTx
+    await get(app, TX_STATUS_PATH).expect(404)
+    upstream.tx = () => textRes('bad gateway', 502)
+    clock.t += TTL_S
+    expect((await get(app, TX_STATUS_PATH).expect(502)).body.error).toBe('upstream_unavailable')
+  })
+
   it('502s, never "unconfirmed" or "not found", on an outage with nothing cached', async () => {
     const { app, upstream } = buildWithTx()
     upstream.tx = () => jsonRes({ txid: TXID })

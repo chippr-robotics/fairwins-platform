@@ -16,7 +16,7 @@ import crypto from 'node:crypto'
 import express from 'express'
 import { GatewayError } from '../errors.js'
 import { callerQuotaKey } from '../identity/quotaKey.js'
-import { BitcoinRequestError } from './client.js'
+import { BitcoinRequestError, BitcoinUnavailableError } from './client.js'
 import {
   MAX_ADDRESSES_PER_REQUEST,
   isValidBitcoinAddress,
@@ -218,7 +218,11 @@ export function createBitcoinRouter(config, { esploraClients, stampsClient, cach
         if (tip.status === 'rejected') throw tip.reason
         return normalizeTxStatus(txid, status.value, tip.value)
       })
-      if (result.value === TX_UNKNOWN) return txNotFound(res)
+      if (result.value === TX_UNKNOWN) {
+        // An old "not found" is no answer during an outage: the transaction may have arrived since.
+        if (result.stale) throw new BitcoinUnavailableError('no current answer for this transaction')
+        return txNotFound(res)
+      }
       res.json(result.value)
     } catch (err) {
       handleError(res, err)
