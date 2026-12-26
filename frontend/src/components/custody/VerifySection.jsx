@@ -25,14 +25,15 @@ import PropTypes from 'prop-types'
 import ActionSheet from '../account/ActionSheet'
 import { useMessageSigning } from '../../hooks/useMessageSigning'
 import { VERIFY_STATUS } from '../../lib/verify/verifyMessage'
+import { verdictSummary } from '../../lib/verify/verdictText'
 import SignMessageForm from './SignMessageForm'
 import VerifyMessageForm from './VerifyMessageForm'
 import './Verify.css'
 
-const VERDICT_SUMMARY = {
-  [VERIFY_STATUS.VALID]: { tone: 'ok', text: 'Last check: signature is valid' },
-  [VERIFY_STATUS.INVALID]: { tone: 'bad', text: 'Last check: signature does not match' },
-  [VERIFY_STATUS.UNVERIFIABLE]: { tone: 'unknown', text: 'Last check: could not be checked' },
+const VERDICT_TONE = {
+  [VERIFY_STATUS.VALID]: 'ok',
+  [VERIFY_STATUS.INVALID]: 'bad',
+  [VERIFY_STATUS.UNVERIFIABLE]: 'unknown',
 }
 
 /** One entry row: what it does, where it currently stands, and the control that opens it. */
@@ -111,8 +112,6 @@ export default function VerifySection({ deps }) {
     chainId: '',
   })
 
-  const checkSummary = verdict ? VERDICT_SUMMARY[verdict.status] : null
-
   return (
     <div className="verify-area">
       {/* Spec 085 (FR-010): no intro paragraph — the section's accordion summary carries the
@@ -120,8 +119,8 @@ export default function VerifySection({ deps }) {
           The entry rows below are self-describing. */}
       <VerifyEntry
         title="Check a signature"
-        summary={checkSummary?.text || 'Confirm an address signed a message'}
-        tone={checkSummary?.tone}
+        summary={verdict ? verdictSummary(verdict) : 'Confirm an address signed a message'}
+        tone={verdict ? VERDICT_TONE[verdict.status] : undefined}
         action="Check"
         actionLabel="Check a signature"
         onOpen={() => setOpenSheet('check')}

@@ -60,10 +60,9 @@ describe('verifyMessage is offline', () => {
   })
 
   it('ignores a provider even if one is passed — there is no parameter for it', () => {
-    const provider = { getCode: vi.fn(), call: vi.fn() }
+    const provider = { request: vi.fn() }
     verifyMessage({ message: MESSAGE, signature: ERC1271_SIGNATURE, address: CONTRACT_ACCOUNT, chainId: 137, provider })
-    expect(provider.getCode).not.toHaveBeenCalled()
-    expect(provider.call).not.toHaveBeenCalled()
+    expect(provider.request).not.toHaveBeenCalled()
   })
 })
 
@@ -273,7 +272,7 @@ describe('verifyMessage — unverifiable is not invalid', () => {
 describe('checkErc1271', () => {
   it('asks the account with the EIP-191 digest of the message', async () => {
     const call = vi.fn().mockResolvedValue(`${ERC1271_MAGIC}${'0'.repeat(56)}`)
-    const provider = { getCode: async () => '0x6000', call }
+    const provider = { request: async ({ method, params }) => (method === 'eth_getCode' ? '0x6000' : call(params[0])) }
     const out = await checkErc1271({
       message: MESSAGE,
       signature: ERC1271_SIGNATURE,

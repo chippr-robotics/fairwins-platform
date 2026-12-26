@@ -66,16 +66,47 @@ Measured figures are in `docs/developer-guide/gasless-intents.md`.
 
 ## Verify
 
-| Step | Situation | Status | Title |
-| :-- | :-- | :-- | :-- |
-| Offline | recovered address is the claimed one | `valid` | "Signed with this address's key" |
-| On-chain | `none` or `delegated` | `valid` | "Signature is valid" |
-| On-chain | `retired` | `invalid`, `code: 'key-retired'` | "This key has been retired" |
-| On-chain | `contract` | the account decides | as today |
-| On-chain | unreadable | `unverifiable` | "Could not be checked" |
+"Match" means ECDSA recovery produced the claimed address. The code is read only on a match.
 
-- The offline text says the match proves control of the key, and that the account may have stopped
-  using it. The offline check still makes no request.
-- The retired text says the signature *was* made with that key, and that the account no longer
+| Step | Situation | Status | `code` | Title |
+| :-- | :-- | :-- | :-- | :-- |
+| Offline | match | `valid`, `canCheckOnChain: true` | `key-match` | "Signed with this address's key" |
+| Offline | no address claimed, signer recovered | `valid` | `signer-found` | "Signer found" |
+| On-chain | match, `none` or `delegated` | `valid` | | "Signature is valid" |
+| On-chain | match, `retired` | `invalid` | `key-retired` | "This key has been retired" |
+| On-chain | match, `contract`, account accepts | `valid` | | "Signature is valid" |
+| On-chain | match, `contract`, account declines | `invalid` | `account-declined` | "Not accepted by the account" |
+| On-chain | match, code or account unreadable | `unverifiable`, `canCheckOnChain: true` | `key-unread` | "Could not be checked" |
+| On-chain | no match | as before this spec | | as before this spec |
+
+- The offline text says the message was signed with this address's key, and that only a network can
+  say whether the account still accepts that key. It calls the step optional and suggests no problem
+  with the proof. The offline check makes no request.
+- The retired text says the message *was* signed with that key, and that the account no longer
   accepts it on the network checked. It makes no claim about when the message was signed.
-- The verdict is for one network. The text names it, because the same address can differ elsewhere.
+- Every on-chain verdict is for one network. The verdict carries that network's name and the text
+  uses it, because the form's network choice can change after the answer arrives.
+- Only a `result` of hex bytes counts, and only `0x` is "no code". A reply with a missing, null or
+  malformed `result` is `unverifiable`, on the match and mismatch paths and for the ERC-1271 call.
+  viem's `getCode` hides this (it answers `undefined` for both), so the reads use raw `request`.
+- The code is read once per check. The ERC-1271 step uses the class that was already read.
+- An ERC-1271 call that throws is `unverifiable`, whether the node failed or the contract reverted.
+  This is the spec-084 rule and is wider than the gateway's: Verify never has to tell the two apart.
+  Only a value the account returned is an answer.
+
+### Review of this table (T012, 2026-12-26)
+
+Corrections made before the code was written:
+
+1. A match with an unreadable account had no text of its own. The existing unsettled title for a
+   recovered signer is "Signed by a different address", which would be false. Added `key-unread`.
+2. A match that a contract account declines would have read "Signature does not match", also false.
+   Added `account-declined`.
+3. "Who signed this?" (no address claimed) made the same claim as a match: "was signed by". It now
+   says whose key signed. It offers no on-chain step until an address is entered.
+4. The offline text was to say the account "may have stopped using" the key. No account can be in
+   that state on a live network today, so that reads as a doubt about a good proof. Reworded.
+5. The network's name comes from the verdict, not from the form.
+6. The gateway counts a reverted ERC-1271 call as a refusal and Verify does not. Now stated.
+7. Added after the first commit: a reply without a `result` read as "no code", so a retired key looked
+   live. It is now `unverifiable`. This also corrects the mismatch path, which called it settled.

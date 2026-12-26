@@ -34,6 +34,7 @@ Three consequences to preserve when changing this:
 | The portable document (build / serialize / parse) | `frontend/src/lib/verify/signedMessage.js` |
 | How the current identity signs | `frontend/src/lib/verify/signMessage.js` |
 | Whether a claim holds — **offline**, plus the on-chain escalation | `frontend/src/lib/verify/verifyMessage.js` |
+| Titles, shared by the sheet and the row | `frontend/src/lib/verify/verdictText.js` |
 | React wiring | `frontend/src/hooks/useMessageSigning.js` |
 | Surface | `frontend/src/components/custody/{VerifySection,SignMessageForm,VerifyMessageForm}.jsx` + `Verify.css` |
 | Shared fixtures | `frontend/src/test/fixtures/signedMessages.js` |
@@ -77,7 +78,8 @@ function that returns no promise cannot await a network. Checking a signature ag
 is arithmetic — recover the key, derive the address, compare — and that is the whole of what most
 callers need. No provider is built; nothing leaves the device.
 
-The on-chain leg is a separate function, `verifyOnChain`, and it exists for exactly one reason:
+The on-chain leg is a separate function, `verifyOnChain`. For a signature that matches, it answers
+whether the account still accepts the key (next section). For everything else it exists because
 **a contract account has no public key.** A passkey account or a Safe is a contract at an address;
 there is no private key whose signature recovers to it, and what it produces is an envelope its own
 code interprets. Nothing about those bytes is self-validating, so the only way to learn whether the
@@ -93,13 +95,40 @@ Consequences to preserve:
 
 - **Never add a chain or provider parameter to `verifyMessage`**, and never make it async. A test
   hands it a provider and asserts it is never called.
-- **The UI offers a network only on the outcome a network could settle.** The selector lives inside
+- **The UI offers a network only where one could add something**: an unsettled claim, or a match. The selector lives inside
   the verdict block, not the form body, so the surface reads as "offline by default" rather than
   "fill in a network to continue".
 - **Say what is established before offering to escalate.** "These bytes were produced by 0xB. That
   is certain." The unsettled half — whether the claimed address is a contract that accepts 0xB — is
   named separately, and never rendered as a contradiction. If the on-chain attempt then fails, the
   offline fact is repeated rather than lost.
+
+### A match is about the key, not the account
+
+A matching ECDSA signature proves control of a key. The account can stop honouring that key: code
+starting with `0xef0101` says it has (spec 126). No live network has such accounts today. The verdict
+table is in `specs/126-retired-key-verdicts-and-frame-reads/contracts/account-key-verdict.md`.
+
+- **Offline**, a match is still `valid`. The title is "Signed with this address's key", the text says
+  only a network can answer for the account, and the on-chain step is offered as optional. Keep it
+  calm: nothing may suggest a problem with the proof.
+- **On-chain**, the account's code is read first, with the shared rule in
+  `@fairwins/intent-types/account-code`. No code or an EIP-7702 delegation is `valid`. A retired key
+  is `invalid` with its own title, and the account is not asked. Other code goes to ERC-1271.
+- **"Signature does not match" is false for a match.** `VERDICT_CODE` names the outcomes whose title
+  the status alone would get wrong. Add a code there, not a special case in a component.
+- **An unreadable account is `unverifiable`.** Only a real `0x` means "no code": a
+  reply with a missing or malformed `result` is unreadable, for a match and a mismatch alike. That is
+  why both reads use the client's raw `request`. viem's `getCode` and `call` answer `undefined` for an
+  empty result and a missing one. An ERC-1271 call that throws is never a refusal: the client rejects
+  on rate limits and reverts alike, and this surface does not try to tell them apart.
+- **Failover covers errors, not bad replies.** The member's failover endpoint is tried when the first
+  one errors or stalls. A reply without a `result` does not trigger it, so the check is `unverifiable`.
+- **CCIP-Read is not followed.** `call` would let a contract send the browser to a URL it chose.
+- **Every on-chain answer is for one network**, and the verdict carries that network's name. Do not
+  take it from the form, whose network choice can change after the answer arrives.
+
+An answer that arrives after the member edited the claim is dropped (`useMessageSigning`).
 
 Where a record names a chain this build does not serve, the chain is **not** adopted (constitution
 III forbids the cross-cohort read) but it is **named** — saying nothing would leave the check

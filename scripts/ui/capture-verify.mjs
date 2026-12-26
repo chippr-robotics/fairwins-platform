@@ -8,7 +8,8 @@
  *   npm run dev --workspace frontend -- --port 5199        # terminal 1
  *   mkdir -p /tmp/pw && cd /tmp/pw && npm init -y && \
  *     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright  # once
- *   NODE_PATH=/tmp/pw/node_modules node scripts/ui/capture-verify.mjs [baseUrl]
+ *   NODE_PATH=/tmp/pw/node_modules node scripts/ui/capture-verify.mjs [baseUrl] [outDir]
+ * SHOTS=<regex> limits the run to matching shot names.
  *
  * Playwright is resolved from wherever the operator installed it, NEVER from a workspace manifest
  * — spec 075 documents why a screenshot harness does not justify lockfile exposure (see
@@ -49,7 +50,7 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
 const BASE = process.argv[2] || 'http://127.0.0.1:5199'
-const OUT = resolve(process.cwd(), 'specs/084-message-signing-verify/screenshots')
+const OUT = resolve(process.cwd(), process.argv[3] || 'specs/084-message-signing-verify/screenshots')
 const RPC_PORT = 9798
 const RPC_ORIGIN = `http://127.0.0.1:${RPC_PORT}`
 const CHAIN_ID = 137
@@ -76,6 +77,7 @@ function chromiumExecutable() {
  * three verdicts:
  *   'eoa'          no code → a mismatching recovery is a DEFINITE negative
  *   'contract-ok'  code + magic value → valid via ERC-1271
+ *   'retired'      code that says the account turned its original key off (spec 126)
  *   'down'         every read fails → unverifiable (and must NOT read as a forgery)
  */
 let chainMode = 'eoa'
@@ -92,6 +94,7 @@ function answer(method) {
     case 'eth_blockNumber':
       return '0x1'
     case 'eth_getCode':
+      if (chainMode === 'retired') return `0xef0101${'11'.repeat(20)}`
       return chainMode === 'contract-ok' ? '0x60806040' : '0x'
     case 'eth_call':
       return chainMode === 'contract-ok' ? `${ERC1271_MAGIC}${'0'.repeat(56)}` : '0x'
@@ -172,7 +175,34 @@ const SHOTS = [
     paste: EIP191_DOCUMENT_JSON,
     verify: true,
     chain: 'eoa',
-    note: 'Valid: document pasted, every field auto-filled, wallet signature confirmed',
+    note: 'Offline match: signed with this address\'s key, with the optional on-chain step',
+  },
+  {
+    name: 'check-key-accepted',
+    panel: 'check',
+    paste: EIP191_DOCUMENT_JSON,
+    verify: true,
+    escalate: true,
+    chain: 'eoa',
+    note: 'On-chain: the account accepts the key on the network named',
+  },
+  {
+    name: 'check-key-retired',
+    panel: 'check',
+    paste: EIP191_DOCUMENT_JSON,
+    verify: true,
+    escalate: true,
+    chain: 'retired',
+    note: 'On-chain: a good signature from a key the account has retired',
+  },
+  {
+    name: 'check-key-unread',
+    panel: 'check',
+    paste: EIP191_DOCUMENT_JSON,
+    verify: true,
+    escalate: true,
+    chain: 'down',
+    note: 'On-chain: the account could not be read, and the offline fact is kept',
   },
   {
     name: 'check-offline-unsettled',
@@ -352,6 +382,10 @@ async function captureOnce(browser, baseOrigin, shot) {
 
   try {
     await page.goto(`${BASE}/wallet?tab=custody`, { waitUntil: 'domcontentloaded' })
+    // Protect's sections are an accordion, and Verify arrives folded.
+    const header = page.locator('#custody-verify-header')
+    await header.waitFor({ timeout: 30_000 })
+    if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
     await page.waitForSelector('.verify-area', { timeout: 30_000 })
     // The dev build's banner and the activity engine's retry toast both sit over the panel; the
     // toast is a harness artifact (the isolation route aborts the subgraph), and neither belongs
@@ -396,6 +430,7 @@ async function captureOnce(browser, baseOrigin, shot) {
       await page.getByRole('button', { name: /check on-chain/i }).click()
       await page.waitForFunction(
         () => !document.querySelector('[data-testid="verify-result"]')?.textContent?.includes('Asking'),
+        null,
         { timeout: 20_000 },
       )
       await page.waitForTimeout(400)
@@ -423,7 +458,8 @@ async function main() {
   const chain = await startStubChain()
   const browser = await chromium.launch({ executablePath: chromiumExecutable() })
   try {
-    for (const shot of expand()) {
+    const only = new RegExp(process.env.SHOTS || '')
+    for (const shot of expand().filter(({ name }) => only.test(name))) {
       // ONE retry: a dev server under HMR occasionally re-mounts mid-wait, and losing a
       // twenty-shot run to that is a bad tool. A real failure fails twice and stops the run.
       try {
