@@ -29,9 +29,9 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 | Spec directories | 129 |
 | With a member-facing flow | 103 |
 | Member-facing flows | 258 |
-| 🟢 covered | 204 |
+| 🟢 covered | 206 |
 | 🟡 partial | 5 |
-| 🔴 absent | 40 |
+| 🔴 absent | 38 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -389,7 +389,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Disclosure — a member consents to a cost
 
-26 flows — 🟢 20 · 🟡 0 · 🔴 5 · ⚪ 1 · covered-but-not-proven 0
+26 flows — 🟢 21 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -505,11 +505,11 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `retired-key.verify-wording` | Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-04) |  |
 
 ## Access — gating, identity and permission
 
-67 flows — 🟢 49 · 🟡 0 · 🔴 18 · ⚪ 0 · covered-but-not-proven 1
+67 flows — 🟢 50 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -751,7 +751,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🔴 absent | none | — (proposed: no-chain) | #1786 |  |
+| `retired-key.verify-onchain` | Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable | 🟢 covered | flow | `no-chain` | `30-verify-message.cy.js` (VF-05) |  |
 
 ## Information — read-only surfaces
 

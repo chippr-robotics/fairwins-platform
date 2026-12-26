@@ -40,8 +40,13 @@ const RPC_PATTERN = /publicnode\.com|drpc\.org/
  *
  * `mode: 'unreachable'` fails the request outright — a node that cannot be asked. `mode: 'no-code'`
  * answers honestly that the address holds no contract, which IS a definite negative and the reason
- * the escalation is worth offering at all.
+ * the escalation is worth offering at all. `mode: 'retired'` answers with the code of an account that
+ * has turned its original key off (spec 126), and would accept the signature if it were ASKED — so a
+ * check that asks instead of refusing gets the wrong verdict here. `erc1271Asks` counts the asking.
  */
+const RETIRED_CODE = `0xef0101${'11'.repeat(20)}`
+let erc1271Asks = 0
+
 function stubEscalation(mode) {
   cy.intercept({ method: 'POST', url: RPC_PATTERN }, (req) => {
     if (mode === 'unreachable') {
@@ -49,15 +54,19 @@ function stubEscalation(mode) {
       return
     }
     const body = req.body
-    const one = ({ method, id }) => {
+    const one = ({ method, id, params }) => {
+      if (method === 'eth_call' && String(params?.[0]?.data ?? '').startsWith('0x1626ba7e')) {
+        erc1271Asks += 1
+        return { jsonrpc: '2.0', id, result: `0x1626ba7e${'0'.repeat(56)}` }
+      }
       switch (method) {
         case 'eth_chainId':
           return { jsonrpc: '2.0', id, result: '0x1' }
         case 'net_version':
           return { jsonrpc: '2.0', id, result: '1' }
         case 'eth_getCode':
-          // No contract at that address on this chain — a plain account.
-          return { jsonrpc: '2.0', id, result: '0x' }
+          // 'no-code': no contract at that address on this chain — a plain account.
+          return { jsonrpc: '2.0', id, result: mode === 'retired' ? RETIRED_CODE : '0x' }
         case 'eth_blockNumber':
           return { jsonrpc: '2.0', id, result: '0x1312d00' }
         default:
@@ -107,8 +116,18 @@ const fillCheck = ({ message, signature, address }) => {
   cy.get('button.verify-primary').should('not.be.disabled').click()
 }
 
+/** Scan the open sheet only: the page behind it is another surface. */
+const scanSheet = (label) =>
+  cy.get('.action-sheet--verify').then(($sheet) => cy.a11yScan({ context: $sheet[0], label }))
+
+const checkOnEthereum = () => {
+  cy.get('#verify-check-chain').select('1')
+  cy.contains('button', /^Check on-chain$/).click()
+}
+
 describe('Verify a signature (spec 084)', () => {
   beforeEach(() => {
+    erc1271Asks = 0
     cy.clearLocalStorage()
     cy.clearCookies()
   })
@@ -236,4 +255,59 @@ describe('Verify a signature (spec 084)', () => {
     cy.get('#verify-check-message', { timeout: 20000 }).should('be.visible').and('not.be.disabled')
   })
 
+  it('[VF-04] retired-key.verify-wording — a match is about the key, and points to the network for the account', () => {
+    openVerify()
+    fillCheck({ message: MESSAGE, signature: SIGNATURE, address: SIGNER_ADDRESS })
+
+    cy.get('[data-testid="verify-result"]', { timeout: 20000 })
+      .should('have.attr', 'data-status', 'valid')
+      .and('contain.text', "Signed with this address's key")
+      .and('contain.text', `signed with the key of ${SIGNER_ADDRESS}`)
+      .and('contain.text', 'only a network can answer')
+      .and('contain.text', 'Checking it is optional')
+      // The larger claim, and any doubt about the member's proof, are both absent.
+      .and('not.contain.text', 'signed this message')
+      .and('not.contain.text', 'retired')
+      .and('not.contain.text', 'not a failed check')
+
+    // The step is offered with no network chosen for the member, and says what it asks.
+    cy.get('label[for="verify-check-chain"]').should('have.text', 'Check the account on a network')
+    cy.get('#verify-check-chain').should('have.value', '')
+    cy.contains('button', /^Check on-chain$/).should('be.disabled')
+    scanSheet('verify — offline match')
+  })
+
+  it('[VF-05] retired-key.verify-onchain — retired, live and unreadable are three answers about one good signature', () => {
+    // ── RETIRED. The signature is good and the key is off. The stubbed account WOULD endorse it.
+    openVerify()
+    stubEscalation('retired')
+    fillCheck({ message: MESSAGE, signature: SIGNATURE, address: SIGNER_ADDRESS })
+    checkOnEthereum()
+    cy.get('[data-testid="verify-result"]', { timeout: 30000 })
+      .should('have.attr', 'data-status', 'invalid')
+      .and('contain.text', 'This key has been retired')
+      .and('contain.text', 'On Ethereum, that account has retired the key')
+      .and('not.contain.text', 'does not match')
+    cy.then(() => expect(erc1271Asks, 'the retired account is not asked').to.equal(0))
+    scanSheet('verify — retired key')
+
+    // ── LIVE. The same bytes on an account with no code.
+    stubEscalation('no-code')
+    fillCheck({ message: MESSAGE, signature: SIGNATURE, address: SIGNER_ADDRESS })
+    checkOnEthereum()
+    cy.get('[data-testid="verify-result"]', { timeout: 30000 })
+      .should('contain.text', 'the account accepts this key on Ethereum')
+      .and('have.attr', 'data-status', 'valid')
+
+    // ── UNREADABLE. Not a negative, and not somebody else's signature.
+    stubEscalation('unreachable')
+    fillCheck({ message: MESSAGE, signature: SIGNATURE, address: SIGNER_ADDRESS })
+    checkOnEthereum()
+    cy.get('[data-testid="verify-result"]', { timeout: 30000 })
+      .should('contain.text', 'Ethereum could not be reached')
+      .and('have.attr', 'data-status', 'unverifiable')
+      .and('contain.text', `signed with the key of ${SIGNER_ADDRESS}`)
+      .and('not.contain.text', 'different address')
+    scanSheet('verify — account unreadable')
+  })
 })

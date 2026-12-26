@@ -24,13 +24,13 @@
 
 ## Slice 2: Verify (US2)
 
-- [ ] T012 `latch` reviews the Verify table in the contract before any edit.
-- [ ] T013 Shared-case test for `verifyOnChain`; a test that `verifyMessage` returns a plain value
+- [x] T012 `latch` reviews the Verify table in the contract before any edit.
+- [x] T013 Shared-case test for `verifyOnChain`; a test that `verifyMessage` returns a plain value
   and makes no request.
-- [ ] T014 `verifyMessage.js`: `canCheckOnChain` on an offline match; code check in `verifyOnChain`.
-- [ ] T015 `VerifyMessageForm.jsx`, `VerifySection.jsx`: titles and text; correct the hint that says
+- [x] T014 `verifyMessage.js`: `canCheckOnChain` on an offline match; code check in `verifyOnChain`.
+- [x] T015 `VerifyMessageForm.jsx`, `VerifySection.jsx`: titles and text; correct the hint that says
   only contract accounts can answer.
-- [ ] T016 Cypress `retired-key.verify-wording` and `retired-key.verify-onchain`, both widths, with
+- [x] T016 Cypress `retired-key.verify-wording` and `retired-key.verify-onchain`, both widths, with
   `cy.a11yScan`; matrix rows to `covered`; `message-signing.md`.
 - [ ] T017 `witness`.
 

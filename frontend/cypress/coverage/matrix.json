@@ -4057,24 +4057,26 @@
         {
           "id": "retired-key.verify-wording",
           "name": "Verify says an offline ECDSA match proves control of the key, and points to the on-chain step for the account's own status",
-          "status": "absent",
-          "tier": "none",
+          "status": "covered",
+          "tier": "no-chain",
           "proposedTier": "no-chain",
-          "depth": "none",
+          "depth": "flow",
           "risk": "disclosure",
-          "tests": [],
-          "issue": "#1786"
+          "tests": [
+            "frontend/cypress/e2e/fast/30-verify-message.cy.js::VF-04"
+          ]
         },
         {
           "id": "retired-key.verify-onchain",
           "name": "Verify's on-chain step reports a retired key as retired, and an unreadable account as unverifiable",
-          "status": "absent",
-          "tier": "none",
+          "status": "covered",
+          "tier": "no-chain",
           "proposedTier": "no-chain",
-          "depth": "none",
+          "depth": "flow",
           "risk": "access",
-          "tests": [],
-          "issue": "#1786"
+          "tests": [
+            "frontend/cypress/e2e/fast/30-verify-message.cy.js::VF-05"
+          ]
         },
         {
           "id": "frame-reads.partial-result",

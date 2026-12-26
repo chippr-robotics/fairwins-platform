@@ -41,7 +41,7 @@ vi.mock('../../lib/chains/publicClient', async (orig) => ({
   getPublicClient: () => readProvider,
 }))
 
-import { cohortChainIds } from '../../config/networks'
+import { cohortChainIds, NETWORKS } from '../../config/networks'
 import VerifySection from '../../components/custody/VerifySection'
 import { CustodyContext } from '../../contexts/CustodyContext'
 import {
@@ -85,7 +85,7 @@ async function openSheet(user, name) {
 }
 
 describe('VerifySection — checking a signature', () => {
-  it('confirms a valid signature and names the method', async () => {
+  it('says an offline match is signed with this address\'s key, and names the method', async () => {
     const user = userEvent.setup()
     renderSection()
     await openSheet(user, 'Check a signature')
@@ -100,7 +100,8 @@ describe('VerifySection — checking a signature', () => {
 
     const result = await screen.findByTestId('verify-result')
     expect(result).toHaveAttribute('data-status', 'valid')
-    expect(within(result).getByText(/signature is valid/i)).toBeInTheDocument()
+    expect(within(result).getByRole('heading')).toHaveTextContent("Signed with this address's key")
+    expect(within(result).getByText(/no network was used/i)).toBeInTheDocument()
   })
 
   it('does not call a mismatching recovery a forgery when the chain cannot be read', async () => {
@@ -346,6 +347,111 @@ describe('VerifySection — checking a signature', () => {
     await user.paste(SIGNATURE)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /check signature/i })).toBeEnabled()
+  })
+})
+
+/*
+ * Spec 126: a matching signature proves control of the key. Whether the account still accepts that
+ * key is a separate, optional question that a network answers.
+ */
+describe('VerifySection — does the account still accept the key?', () => {
+  const RETIRED = `0xef0101${'11'.repeat(20)}`
+  const NETWORK = NETWORKS[Number(COHORT_CHAIN)].name
+
+  async function checkOwnSignature(user) {
+    await openSheet(user, 'Check a signature')
+    await user.click(screen.getByLabelText(/^Message$/i))
+    await user.paste(MESSAGE)
+    await user.click(screen.getByLabelText(/^Signature$/i))
+    await user.paste(SIGNATURE)
+    await user.click(screen.getByLabelText(/claims to have signed/i))
+    await user.paste(SIGNER_ADDRESS)
+    await user.click(screen.getByRole('button', { name: /check signature/i }))
+    return screen.findByTestId('verify-result')
+  }
+  async function escalate(user) {
+    await user.selectOptions(screen.getByLabelText(/check the account on a network/i), COHORT_CHAIN)
+    await user.click(screen.getByRole('button', { name: /check on-chain/i }))
+  }
+  const heading = () => within(screen.getByTestId('verify-result')).getByRole('heading')
+
+  it('offers the step on a match, without saying only contract accounts can answer', async () => {
+    const getCode = vi.fn()
+    readProvider = { getCode, call: getCode }
+    const user = userEvent.setup()
+    renderSection()
+    const result = await checkOwnSignature(user)
+
+    expect(result).toHaveAttribute('data-status', 'valid')
+    expect(result).toHaveTextContent(/checking it is optional/i)
+    expect(result).toHaveTextContent(/for that network only/i)
+    expect(result).not.toHaveTextContent(/contract account|not a failed check|signature is bad/i)
+    expect(getCode).not.toHaveBeenCalled()
+  })
+
+  it('confirms the account on the network named, and moves focus to the answer', async () => {
+    readProvider = stubProvider({ code: '0x' })
+    const user = userEvent.setup()
+    renderSection()
+    await checkOwnSignature(user)
+    await escalate(user)
+
+    await waitFor(() => expect(heading()).toHaveTextContent('Signature is valid'))
+    const result = screen.getByTestId('verify-result')
+    expect(result).toHaveAttribute('data-status', 'valid')
+    expect(result).toHaveTextContent(`the account accepts this key on ${NETWORK}`)
+    // The button that asked is gone, so focus must not fall out of the dialog.
+    expect(result).toHaveFocus()
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Signature is valid')
+  })
+
+  it('says a retired key is retired, in the sheet and on the row', async () => {
+    readProvider = stubProvider({ code: RETIRED })
+    const user = userEvent.setup()
+    const { container } = renderSection()
+    await checkOwnSignature(user)
+    await escalate(user)
+
+    await waitFor(() => expect(heading()).toHaveTextContent('This key has been retired'))
+    const result = screen.getByTestId('verify-result')
+    expect(result).toHaveAttribute('data-status', 'invalid')
+    expect(result).toHaveTextContent(`On ${NETWORK}, that account has retired the key`)
+    expect(screen.queryByText(/does not match/i)).not.toBeInTheDocument()
+    expect(screen.getByText(`Last check: this key has been retired on ${NETWORK}`)).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('says the account could not be read, not that somebody else signed', async () => {
+    readProvider = stubProvider({ failCode: true })
+    const user = userEvent.setup()
+    renderSection()
+    await checkOwnSignature(user)
+    await escalate(user)
+
+    await waitFor(() => expect(heading()).toHaveTextContent('Could not be checked'))
+    const result = screen.getByTestId('verify-result')
+    expect(result).toHaveAttribute('data-status', 'unverifiable')
+    expect(result).toHaveTextContent(`${NETWORK} could not be reached`)
+    expect(result).toHaveTextContent(`signed with the key of ${SIGNER_ADDRESS}`)
+    expect(result).toHaveTextContent(/not a failed check/i)
+    expect(result).not.toHaveTextContent(/different address/i)
+    // The step is still there, still asking about the key.
+    expect(screen.getByLabelText(/check the account on a network/i)).toBeInTheDocument()
+  })
+
+  // The verdict says "signed this message". Landing beside a message edited meanwhile, it would be
+  // about the wrong text.
+  it('drops an answer that arrives after the claim was edited', async () => {
+    let answer
+    readProvider = { getCode: () => new Promise((ok) => { answer = ok }), call: vi.fn() }
+    const user = userEvent.setup()
+    renderSection()
+    await checkOwnSignature(user)
+    await escalate(user)
+    await user.type(screen.getByLabelText(/^Message$/i), '!')
+    answer('0x')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^check signature$/i })).toBeEnabled())
+    expect(screen.queryByTestId('verify-result')).not.toBeInTheDocument()
   })
 })
 

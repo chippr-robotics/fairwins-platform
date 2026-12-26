@@ -20,8 +20,13 @@
  * the address, compare — and that is the whole of what most callers need. No provider is built, no
  * chain is named, nothing leaves the machine.
  *
- * The on-chain leg lives in `verifyOnChain`, and it exists for one reason: **a contract account
- * has no public key.** A passkey account (spec 041) or a Safe is a contract at an address; there
+ * A match proves control of the KEY. It proves control of the ACCOUNT only while the account still
+ * honours that key, and arithmetic cannot say that (spec 126). So an offline match is `valid` and
+ * also carries `canCheckOnChain`.
+ *
+ * The on-chain leg lives in `verifyOnChain`. For a match it reads the account's code: an account
+ * whose key was retired holds code that says so. For everything else it exists because **a contract
+ * account has no public key.** A passkey account (spec 041) or a Safe is a contract at an address; there
  * is no private key whose signature recovers to it, and what it produces is not a 65-byte ECDSA
  * signature but an envelope its own code interprets. Nothing about those bytes is self-validating,
  * so the only way to learn whether that account stands behind them is to ask it —
@@ -34,9 +39,11 @@
  * when the offline answer cannot settle the specific claim being made.
  */
 
+import { classifyAccountCode } from '@fairwins/intent-types/account-code'
 import { bytesToHex, encodeFunctionData, hashMessage } from 'viem'
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { keccak_256 } from '@noble/hashes/sha3.js'
+import { NETWORKS } from '../../config/networks'
 import { getPublicClient } from '../chains/publicClient'
 import { normalizeAbi } from '../chains/readContract'
 import { getAddress } from '../evm/address'
@@ -58,6 +65,24 @@ export const VERIFY_STATUS = Object.freeze({
   INVALID: 'invalid',
   UNVERIFIABLE: 'unverifiable',
 })
+
+/** Outcomes whose wording a status alone would get wrong. `verdictText.js` turns them into titles. */
+export const VERDICT_CODE = Object.freeze({
+  /** Offline: the claimed address's key made this signature. */
+  KEY_MATCH: 'key-match',
+  /** Offline, no address claimed: the key that made this signature is known. */
+  SIGNER_FOUND: 'signer-found',
+  /** On-chain: the key matches, and the account has retired it on that network. */
+  KEY_RETIRED: 'key-retired',
+  /** On-chain: the key matches, but the account could not be read. Not a negative. */
+  KEY_UNREAD: 'key-unread',
+  /** On-chain: the key matches, but the address is a contract account and it said no. */
+  ACCOUNT_DECLINED: 'account-declined',
+})
+
+/** Strict lookup: `getNetwork()` would caption an unknown chain with the default network's name. */
+const networkName = (chainId) =>
+  chainId == null ? null : NETWORKS[Number(chainId)]?.name || `Chain ${chainId}`
 
 /**
  * Valid `bytes`: 0x-prefixed hex of EVEN length.
@@ -106,6 +131,21 @@ export function recoverPersonalSigner(message, signature) {
   }
 }
 
+/** The read client for a chain, or why there is none. */
+function resolveNode(chainId, provider) {
+  if (chainId == null) return { node: null, reason: 'no-chain' }
+  if (provider) return { node: provider, reason: null }
+  try {
+    const node = getPublicClient(Number(chainId))
+    return node ? { node, reason: null } : { node: null, reason: 'no-provider' }
+  } catch {
+    return { node: null, reason: 'no-provider' }
+  }
+}
+
+const readCode = (node, address) =>
+  node.getCode ? node.getCode({ address }) : node.getBytecode({ address })
+
 /**
  * Ask a contract account whether it stands behind the signature.
  *
@@ -115,41 +155,11 @@ export function recoverPersonalSigner(message, signature) {
  * that is the whole point of the third state.
  */
 export async function checkErc1271({ message, signature, address, chainId, provider }) {
-  if (chainId == null) {
-    return { answered: false, reason: 'no-chain' }
-  }
-  let node = provider
-  if (!node) {
-    try {
-      node = getPublicClient(Number(chainId))
-    } catch {
-      node = null
-    }
-  }
-  if (!node) return { answered: false, reason: 'no-provider' }
+  const { node, reason: noRoute } = resolveNode(chainId, provider)
+  if (!node) return { answered: false, reason: noRoute }
 
-  // Encoding is inside the guarded region because this function is exported and can be called
-  // without going through verifyMessage's input check. A malformed signature is a verdict input,
-  // never a crash.
-  //
-  // THE SHAPE CHECK IS EXPLICIT, AND IT HAS TO BE (spec 110). ethers' encoder REFUSED a malformed
-  // `bytes` value — `0x123`, `0xZZ`, even `nothex` — and that refusal was what produced the
-  // `malformed-signature` answer. viem's `encodeFunctionData` accepts all three and encodes
-  // something, so without this guard the garbage would be put to the contract and whatever it
-  // answered would be reported as a verdict on the member's signature. That is the one divergence
-  // in this migration that fails toward a CONFIDENT WRONG ANSWER rather than toward reporting
-  // less, which is why it is checked here instead of relied on from the library.
-  let data
-  try {
-    if (!isHexBytes(signature)) throw new Error('signature is not a byte string')
-    data = encodeFunctionData({
-      abi: ERC1271_ABI,
-      functionName: 'isValidSignature',
-      args: [hashMessage(message), signature],
-    })
-  } catch {
-    return { answered: true, valid: false, reason: 'malformed-signature' }
-  }
+  const data = encodeErc1271({ message, signature })
+  if (!data) return { answered: true, valid: false, reason: 'malformed-signature' }
 
   /*
    * Deliberately raw `getCode` + `call` rather than `readContract`: each of the four outcomes
@@ -162,9 +172,7 @@ export async function checkErc1271({ message, signature, address, chainId, provi
    */
   let code
   try {
-    code = node.getCode
-      ? await node.getCode({ address })
-      : await node.getBytecode({ address })
+    code = await readCode(node, address)
   } catch {
     return { answered: false, reason: 'unreachable' }
   }
@@ -173,6 +181,35 @@ export async function checkErc1271({ message, signature, address, chainId, provi
   // report a real negative instead of hiding behind "couldn't check".
   if (!code || code === '0x') return { answered: true, valid: false, reason: 'no-code' }
 
+  return callIsValidSignature(node, address, data)
+}
+
+/** Calldata for `isValidSignature`, or null when the signature is not a byte string. */
+function encodeErc1271({ message, signature }) {
+  // Encoding is guarded because `checkErc1271` is exported and can be called without going
+  // through verifyMessage's input check. A malformed signature is a verdict input, never a crash.
+  //
+  // THE SHAPE CHECK IS EXPLICIT, AND IT HAS TO BE (spec 110). ethers' encoder REFUSED a malformed
+  // `bytes` value — `0x123`, `0xZZ`, even `nothex` — and that refusal was what produced the
+  // `malformed-signature` answer. viem's `encodeFunctionData` accepts all three and encodes
+  // something, so without this guard the garbage would be put to the contract and whatever it
+  // answered would be reported as a verdict on the member's signature. That is the one divergence
+  // in this migration that fails toward a CONFIDENT WRONG ANSWER rather than toward reporting
+  // less, which is why it is checked here instead of relied on from the library.
+  try {
+    if (!isHexBytes(signature)) return null
+    return encodeFunctionData({
+      abi: ERC1271_ABI,
+      functionName: 'isValidSignature',
+      args: [hashMessage(message), signature],
+    })
+  } catch {
+    return null
+  }
+}
+
+/** The ERC-1271 call itself, for an address already known to hold code. */
+async function callIsValidSignature(node, address, data) {
   let returned
   try {
     const answer = await node.call({ to: address, data })
@@ -189,14 +226,15 @@ export async function checkErc1271({ message, signature, address, chainId, provi
   return { answered: true, valid: returned.slice(0, 10).toLowerCase() === ERC1271_MAGIC }
 }
 
-const UNVERIFIABLE_REASON = {
-  'no-chain':
-    'This signature can only be checked on-chain, but the document does not say which network the account is on.',
-  'no-provider': 'No network route is configured for that chain, so the account could not be asked.',
-  unreachable: 'That network could not be reached, so the account could not be asked. Try again.',
-  'call-failed':
-    'That network could not answer for the account, so the signature could not be checked. Try again.',
-}
+/** Why nobody could answer. `network` is the name of the network the member chose. */
+const unverifiableReason = (reason, network) =>
+  ({
+    'no-chain': 'No network was named, so the account could not be asked.',
+    'no-provider': `No network route is configured for ${network}, so the account could not be asked.`,
+    unreachable: `${network} could not be reached, so the account could not be asked. Try again.`,
+    'bad-code': `${network} did not give a usable answer about this account. Try again.`,
+    'call-failed': `${network} could not answer for the account, so the signature could not be checked. Try again.`,
+  })[reason] ?? 'The signature could not be checked.'
 
 /**
  * Verify a claim — "`address` signed `message`, and here is the signature" — **entirely offline**.
@@ -209,13 +247,15 @@ const UNVERIFIABLE_REASON = {
  * @param {string} args.signature  0x-hex signature bytes
  * @param {string} [args.address]  the claimed signer; omit to just ask "who signed this?"
  * @returns {{status: string, method: string|null, signer: string|null, reason: string|null,
- *            canCheckOnChain?: boolean}}
+ *            code?: string, canCheckOnChain?: boolean}}
  *   `method` is how the verdict was reached ('eip191' | 'erc1271' | null).
  *   `signer` is the recovered address when ECDSA recovery worked — reported as FACT, including
  *   alongside outcomes that do not settle the claim, because "produced by 0xother" is the useful
  *   half of the answer.
- *   `canCheckOnChain` marks the one outcome that a network could still settle: pass the same
- *   inputs plus a chain to `verifyOnChain`.
+ *   `code` names an outcome that needs its own wording (`VERDICT_CODE`).
+ *   `canCheckOnChain` marks an outcome a network can add to: pass the same inputs plus a chain to
+ *   `verifyOnChain`. On a `valid` match the open question is only whether the account still honours
+ *   the key; the match itself is settled.
  */
 export function verifyMessage({ message, signature, address = null }) {
   if (typeof message !== 'string') {
@@ -249,7 +289,13 @@ export function verifyMessage({ message, signature, address = null }) {
   // No claimed address: this is the "who signed this?" question, not a verdict on anyone.
   if (!claimed) {
     if (recovered) {
-      return { status: VERIFY_STATUS.VALID, method: SIGN_SCHEMES.EIP191, signer: recovered, reason: null }
+      return {
+        status: VERIFY_STATUS.VALID,
+        code: VERDICT_CODE.SIGNER_FOUND,
+        method: SIGN_SCHEMES.EIP191,
+        signer: recovered,
+        reason: `This message was signed with the key of ${recovered}. To check that account on a network as well, enter its address above.`,
+      }
     }
     return {
       status: VERIFY_STATUS.UNVERIFIABLE,
@@ -261,11 +307,17 @@ export function verifyMessage({ message, signature, address = null }) {
   }
 
   if (recovered && sameAddress(recovered, claimed)) {
-    return { status: VERIFY_STATUS.VALID, method: SIGN_SCHEMES.EIP191, signer: recovered, reason: null }
+    return {
+      status: VERIFY_STATUS.VALID,
+      code: VERDICT_CODE.KEY_MATCH,
+      method: SIGN_SCHEMES.EIP191,
+      signer: recovered,
+      canCheckOnChain: true,
+      reason: `This message was signed with the key of ${recovered}. Whether the account still accepts that key is a separate question that only a network can answer. Checking it is optional.`,
+    }
   }
 
-  // The claim is not settled offline, and this is the ONE case where that is true. Two shapes
-  // reach here and they look identical from outside:
+  // The claim is not settled offline. Two shapes reach here and look identical from outside:
   //
   //   · the bytes recovered to somebody else — but the claimed address may be a CONTRACT whose
   //     owner is that somebody, and an owner's signature is an ordinary 65-byte ECDSA signature;
@@ -287,11 +339,80 @@ export function verifyMessage({ message, signature, address = null }) {
 }
 
 /**
- * The explicit escalation: ask a contract account whether it stands behind the signature.
+ * A signature the claimed address's own key made: does the account still honour that key?
+ *
+ * The code is read ONCE. A retired account is refused without being asked: the key is off whatever
+ * its code would say. Everything that stops us reading is `unverifiable`.
+ */
+async function verifyKeyOnChain({ message, signature, claimed, chainId, provider }) {
+  const network = networkName(chainId)
+  const base = { method: SIGN_SCHEMES.EIP191, signer: claimed, network }
+  const signedWith = `This message was signed with the key of ${claimed}.`
+  const unread = (reason) => ({
+    ...base,
+    status: VERIFY_STATUS.UNVERIFIABLE,
+    code: VERDICT_CODE.KEY_UNREAD,
+    method: null,
+    canCheckOnChain: true,
+    reason: `${unverifiableReason(reason, network)} What is still certain is that this message was signed with the key of ${claimed}.`,
+  })
+
+  const { node, reason: noRoute } = resolveNode(chainId, provider)
+  if (!node) return unread(noRoute)
+
+  let code
+  try {
+    code = await readCode(node, claimed)
+  } catch {
+    return unread('unreachable')
+  }
+  let codeClass
+  try {
+    // viem answers `undefined` for "no code". Mapped HERE, after the read resolved: the rule itself
+    // refuses a missing value, so a failed read can never be taken for a plain account.
+    codeClass = classifyAccountCode(code === undefined ? '0x' : code)
+  } catch {
+    return unread('bad-code')
+  }
+
+  if (codeClass === 'retired') {
+    return {
+      ...base,
+      status: VERIFY_STATUS.INVALID,
+      code: VERDICT_CODE.KEY_RETIRED,
+      reason: `${signedWith} On ${network}, that account has retired the key and no longer accepts signatures from it. Other networks can differ, and this check cannot tell when the message was signed.`,
+    }
+  }
+  if (codeClass === 'none' || codeClass === 'delegated') {
+    return {
+      ...base,
+      status: VERIFY_STATUS.VALID,
+      reason: `${claimed} signed this message, and the account accepts this key on ${network}.`,
+    }
+  }
+
+  // A contract account: the key does not count here, only what the account itself answers.
+  const answer = await callIsValidSignature(node, claimed, encodeErc1271({ message, signature }))
+  if (!answer.answered) return unread(answer.reason)
+  if (answer.valid) {
+    return { ...base, status: VERIFY_STATUS.VALID, method: SIGN_SCHEMES.ERC1271, reason: null }
+  }
+  return {
+    ...base,
+    status: VERIFY_STATUS.INVALID,
+    code: VERDICT_CODE.ACCOUNT_DECLINED,
+    method: SIGN_SCHEMES.ERC1271,
+    reason: `${signedWith} On ${network}, that address is a contract account, and the account does not accept this signature.`,
+  }
+}
+
+/**
+ * The explicit escalation: ask the network about the claimed account.
  *
  * Separate from `verifyMessage` and never called by it. Reaching a network is a decision, not a
  * fallback — the caller has already been told what is knowable offline and is choosing to ask the
- * one party that can settle the rest.
+ * one party that can settle the rest. The answer is for the one chain named; `network` on the result
+ * is that chain's name.
  *
  * @param {object} args  message, signature, address, chainId, and an optional provider seam
  */
@@ -308,6 +429,11 @@ export async function verifyOnChain({ message, signature, address, chainId, prov
     }
   }
   const recovered = recoverPersonalSigner(message, signature)
+  if (sameAddress(recovered, claimed)) {
+    return verifyKeyOnChain({ message, signature, claimed, chainId, provider })
+  }
+
+  const network = networkName(chainId)
   const onChain = await checkErc1271({ message, signature, address: claimed, chainId, provider })
 
   if (!onChain.answered) {
@@ -315,11 +441,12 @@ export async function verifyOnChain({ message, signature, address, chainId, prov
     // The offline fact is repeated rather than dropped: this result REPLACES the offline one on
     // screen, and losing "produced by 0xB" to a network error would leave the member with less
     // than they had before they asked.
-    const base = UNVERIFIABLE_REASON[onChain.reason] ?? 'The signature could not be checked.'
+    const base = unverifiableReason(onChain.reason, network)
     return {
       status: VERIFY_STATUS.UNVERIFIABLE,
       method: null,
       signer: recovered,
+      network,
       canCheckOnChain: true,
       reason: recovered
         ? `${base} What is still certain is that these bytes were produced by ${recovered}.`
@@ -327,7 +454,7 @@ export async function verifyOnChain({ message, signature, address, chainId, prov
     }
   }
   if (onChain.valid) {
-    return { status: VERIFY_STATUS.VALID, method: SIGN_SCHEMES.ERC1271, signer: recovered, reason: null }
+    return { status: VERIFY_STATUS.VALID, method: SIGN_SCHEMES.ERC1271, signer: recovered, network, reason: null }
   }
 
   // The account answered, so a definite negative is now available — which is exactly what the
@@ -335,17 +462,17 @@ export async function verifyOnChain({ message, signature, address, chainId, prov
   const plainAccount = onChain.reason === 'no-code'
   let reason
   if (plainAccount && recovered) {
-    reason = `That address holds no contract on this network, so it is a plain account — and these bytes were produced by ${recovered}, not by it.`
+    reason = `That address holds no contract on ${network}, so it is a plain account — and these bytes were produced by ${recovered}, not by it.`
   } else if (plainAccount) {
-    reason =
-      'These bytes are not a wallet signature, and that address holds no contract on this network — so nothing there could have signed this message.'
+    reason = `These bytes are not a wallet signature, and that address holds no contract on ${network} — so nothing there could have signed this message.`
   } else {
-    reason = 'That account was asked directly, and it does not accept this signature for this message.'
+    reason = `That account was asked directly on ${network}, and it does not accept this signature for this message.`
   }
   return {
     status: VERIFY_STATUS.INVALID,
     method: plainAccount ? SIGN_SCHEMES.EIP191 : SIGN_SCHEMES.ERC1271,
     signer: recovered,
+    network,
     reason,
   }
 }
