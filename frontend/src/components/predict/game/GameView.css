@@ -15,9 +15,7 @@
 .game-view h3 {
   color: var(--text-secondary);
   font-size: 0.75rem;
-  letter-spacing: 0.03em;
   margin: 0;
-  text-transform: uppercase;
 }
 
 .game-view .game-scoreboard {
@@ -33,7 +31,7 @@
   justify-content: space-between;
 }
 .game-view .game-status {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   margin: 0;
 }
@@ -49,7 +47,7 @@
   justify-content: space-between;
 }
 .game-view .game-team-name {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -174,7 +172,7 @@
   line-height: 1;
 }
 .game-view .game-field-text {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   margin: 0;
 }
@@ -220,7 +218,7 @@
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
   gap: 0.25rem 0.625rem;
   margin: 0;
@@ -246,7 +244,7 @@
   margin: 0;
 }
 .game-view .fight-result-detail {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .game-view .fight-figures {

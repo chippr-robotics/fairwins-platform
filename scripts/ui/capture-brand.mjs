@@ -190,22 +190,6 @@ const SHOTS = [
     note: 'The landing page as a signed-out visitor sees it. The connected `landing` shot redirects to the wallet, so without this the most-swept stylesheet in spec 091 (LandingPage.css, 55 literals) is never photographed at all.',
   },
   {
-    name: 'components',
-    url: '/ui-components',
-    wait: '.component-examples',
-    frame: null,
-    noConnect: true,
-    note: 'The component gallery — the widest single view of buttons, inputs, badges and cards in one frame.',
-  },
-  {
-    name: 'state-demo',
-    url: '/state-demo',
-    wait: '.demo-container',
-    frame: null,
-    noConnect: true,
-    note: 'StateManagementDemo — 34 literals swept, including the error/success/info notice blocks.',
-  },
-  {
     name: 'home',
     url: '/app',
     wait: '.app-shell',

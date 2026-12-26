@@ -5,7 +5,7 @@
   display: inline-block;
   background: #FFFFFF;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   line-height: 0; /* avoid extra inline whitespace under the svg */
 }
 

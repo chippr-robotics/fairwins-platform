@@ -4,6 +4,7 @@ import Footer from './Footer'
 import { tenantBrand, tenantLinks } from '../config/tenant'
 import { useIsMobile } from '../hooks/useMediaQuery'
 import { resolveLandingPath } from '../utils/landingViewPreference'
+import DeployedNetworks from './landing/DeployedNetworks'
 import RequestAccessForm from './landing/RequestAccessForm'
 import './LandingPage.css'
 
@@ -29,72 +30,68 @@ const CUSTODY = [
   {
     title: 'Policy-governed vaults',
     body:
-      'Multisig vaults on Safe, with an on-chain policy guard. Rules are evaluated in order and the first match governs; '
-      + 'a transaction that matches no rule is denied. Approvals are checked on chain against the current owner set, so '
-      + 'a departed signer stops counting the moment they are removed.',
+      'Multisig vaults on Safe with an on-chain policy guard. The first matching rule governs, and a transaction that '
+      + 'matches no rule is denied. Approvals are checked against the current owner set.',
   },
   {
     title: 'No upgrade key over policy',
     body:
-      'The policy guard is deliberately not upgradeable. Nobody, including the platform operator, can change what a '
-      + 'vault enforces. A vault adopts a new guard version only through its own threshold approval.',
+      'The policy guard cannot be upgraded. A vault adopts a new guard version only through its own threshold approval.',
   },
   {
     title: 'One vault, every network',
     body:
-      'A vault is created at the same address on each network it will live on, from one flow. Its approval queue reads '
-      + 'every network at once, and a network that cannot be read is named, never shown as empty.',
+      'Create a vault at the same address on every network you use, and approve from one queue.',
   },
   {
     title: 'Hardware cold storage',
     body:
-      'Ledger and Trezor accounts sit beside the vaults. Every signature is confirmed on the device screen, and the '
-      + 'platform stores only the public address and derivation path, never key material.',
+      'Use Ledger and Trezor accounts beside your vaults. Every signature is confirmed on the device, and the platform '
+      + 'stores only the public address and derivation path.',
   },
 ]
 
 const CONTROLS = [
   {
-    title: 'Screening before value moves',
+    title: 'Address screening',
     body:
-      'Every counterparty address is checked against the sanctions oracle and the stablecoin issuers’ own freeze lists '
-      + 'on each network where they are published. It shows as clear only when every list answered; a list that did not '
-      + 'answer is reported as such, not as a pass.',
+      'Counterparties are checked against the sanctions oracle and stablecoin issuers’ freeze lists. An address shows '
+      + 'as clear only when every list has answered.',
   },
   {
-    title: 'Fees disclosed, and capped',
+    title: 'Capped, disclosed fees',
     body:
-      'Each platform fee is set in one on-chain fee router with a hard cap per service. The live rate is shown before '
-      + 'signature and travels with the transaction as a ceiling, so a client is never charged more than they saw.',
+      'Each platform fee has a hard cap set on chain. The live rate is shown before signature and is the most a client '
+      + 'can be charged.',
   },
   {
-    title: 'A least-privilege operations console',
+    title: 'Role-gated administration',
     body:
-      'Administration is split into separate role-gated tools. Every write names one network and checks the authority '
-      + 'held on the contract that will enforce it. No control acts on several networks at once.',
+      'Administration is split into separate tools by role. Every write names one network and checks the authority held '
+      + 'on that contract.',
   },
   {
-    title: 'Readings you can rely on',
+    title: 'Reported data gaps',
     body:
-      'Balances and estate totals come from the chains themselves. A source that cannot be read shows as unreadable and '
-      + 'any total it is missing from is marked partial. A failed read never becomes a zero.',
+      'Balances and totals are read from the chains. A source that cannot be read is named, and any total it affects is '
+      + 'marked partial.',
   },
 ]
 
 const MODULES = [
   { title: 'Peer-to-peer wagers', body: 'Escrowed two-party agreements settled from external oracles.' },
-  { title: 'Group and funding pools', body: 'Shared escrows with member-approved payouts or pull-based refunds.' },
-  { title: 'Prediction markets', body: 'Order flow to Polymarket, signed by the client’s own wallet.' },
-  { title: 'Yield', body: 'Third-party lending vaults and liquid staking, withdrawable at any time.' },
-  { title: 'Swaps and bridging', body: 'Per-network DEX execution and Across bridging with no platform custody in flight.' },
+  { title: 'Group and funding pools', body: 'Shared escrows with member-approved payouts or refunds.' },
+  { title: 'Prediction markets', body: 'Polymarket orders, signed by the client’s own wallet.' },
+  { title: 'Yield', body: 'Third-party lending vaults and liquid staking.' },
+  { title: 'Swaps and bridging', body: 'DEX swaps and Across bridging, without platform custody.' },
   { title: 'Collectibles', body: 'NFT holdings with floor prices, listed through OpenSea.' },
 ]
 
 const ACCESS_STEPS = [
   { title: 'Request access', body: 'Tell us who you are and what you are evaluating.' },
-  { title: 'Conversation', body: 'We follow up by email to understand scope, networks and controls.' },
-  { title: 'Invitation', body: 'Access is by single-use invitation, tied to your organisation.' },
-  { title: 'Your deployment', body: 'A branded instance on its own isolated contract deployment.' },
+  { title: 'Conversation', body: 'We follow up by email about scope, networks and controls.' },
+  { title: 'Invitation', body: 'You receive a single-use invitation for your organisation.' },
+  { title: 'Your deployment', body: 'We set up a branded instance on its own contracts.' },
 ]
 
 function scrollToRequest() {
@@ -132,15 +129,12 @@ function LandingPage() {
         <section className="lp-hero" id="hero" aria-labelledby="lp-hero-title">
           <div className="lp-container lp-hero-inner">
             <div className="lp-hero-copy">
-              <p className="lp-eyebrow">Invite-only · Institutional digital asset platform</p>
               <h1 id="lp-hero-title" className="hero-headline">
-                Self-custody digital assets, with the controls your institution already requires.
+                Self-custody for institutional digital assets
               </h1>
               <p className="lp-lede">
-                {name} gives digital asset teams policy-governed custody, stablecoin payments and a
-                multi-network portfolio on keys your institution and your clients hold. {name} never
-                takes custody of funds. Deploy it under your own brand, on your own isolated
-                contracts, and integrate through the {name} API.
+                Vaults with enforced policy, stablecoin payments and a multi-network portfolio, on
+                keys your institution and your clients hold. Available by invitation.
               </p>
               <div className="lp-actions">
                 <button type="button" className="lp-btn-primary" onClick={scrollToRequest}>
@@ -179,11 +173,10 @@ function LandingPage() {
         <section className="lp-section" id="custody" aria-labelledby="lp-custody-title">
           <div className="lp-container">
             <header className="lp-section-head">
-              <p className="lp-eyebrow">Custody</p>
-              <h2 id="lp-custody-title">Custody-grade control, without handing over the keys</h2>
+              <h2 id="lp-custody-title">Custody</h2>
               <p>
-                Keys stay with your institution and your clients. What protects them is policy
-                enforced by contract, not a promise from an operator.
+                Keys stay with your institution and your clients. {name} never takes custody of
+                funds.
               </p>
             </header>
             <CardGrid items={CUSTODY} />
@@ -193,25 +186,21 @@ function LandingPage() {
         <section className="lp-section lp-section-alt" id="platform" aria-labelledby="lp-platform-title">
           <div className="lp-container">
             <header className="lp-section-head">
-              <p className="lp-eyebrow">Payments and portfolio</p>
-              <h2 id="lp-platform-title">Move and see every asset from one place</h2>
+              <h2 id="lp-platform-title">Payments and portfolio</h2>
             </header>
             <div className="lp-split">
               <article className="lp-card lp-card-wide">
                 <h3>Payments and settlement</h3>
                 <p>
-                  Stablecoin transfers and payment requests, with an address book shared across the
-                  platform. Where a network supports it, network fees can be sponsored, so a recipient
-                  settles in USDC without holding a gas token. When a client pays the fee themselves,
-                  the confirmation says so.
+                  Send and request stablecoins with a shared address book. Network fees can be
+                  sponsored on supported networks, and the confirmation always shows who pays.
                 </p>
               </article>
               <article className="lp-card lp-card-wide">
                 <h3>Multi-network portfolio</h3>
                 <p>
                   Ethereum, Optimism, Base, Arbitrum, Polygon, Ethereum Classic and Bitcoin in one
-                  view, with an activity ledger and exportable statements. Each network is read
-                  independently, so one outage is named rather than hiding the rest.
+                  view, with an activity ledger and exportable statements.
                 </p>
               </article>
             </div>
@@ -221,12 +210,7 @@ function LandingPage() {
         <section className="lp-section" id="controls" aria-labelledby="lp-controls-title">
           <div className="lp-container">
             <header className="lp-section-head">
-              <p className="lp-eyebrow">Institutional controls</p>
-              <h2 id="lp-controls-title">Built to be reviewed</h2>
-              <p>
-                Compliance and risk teams see the same facts the platform acts on, stated the same
-                way every time.
-              </p>
+              <h2 id="lp-controls-title">Compliance and risk controls</h2>
             </header>
             <CardGrid items={CONTROLS} />
           </div>
@@ -235,22 +219,17 @@ function LandingPage() {
         <section className="lp-section lp-section-alt" id="integrate" aria-labelledby="lp-integrate-title">
           <div className="lp-container lp-split">
             <div>
-              <p className="lp-eyebrow">Integration</p>
               <h2 id="lp-integrate-title">The {name} API</h2>
               <p>
-                Connect your own systems through the {name} API. Access is granted by a token the
-                account holder signs, scoped to what it may read and build, and limited in time.
-                Nothing on the API signs or moves value: a transaction it prepares still needs the
-                holder&apos;s own signature.
+                Connect your own systems with a scoped, time-limited token that the account holder
+                signs. The API prepares transactions; only the holder can sign them.
               </p>
             </div>
             <div>
-              <p className="lp-eyebrow">White-label</p>
-              <h2>Your brand, your deployment</h2>
+              <h2>White-label deployment</h2>
               <p>
-                Each institution runs a branded instance from one configuration: identity, theme,
-                domain, networks and feature set. Where assets and administration must be yours
-                alone, your instance runs on its own contract deployment, separate from every other.
+                Run it under your own brand and domain, with the networks and features you choose. An
+                instance can run on its own contracts, separate from every other.
               </p>
             </div>
           </div>
@@ -259,12 +238,8 @@ function LandingPage() {
         <section className="lp-section" id="modules" aria-labelledby="lp-modules-title">
           <div className="lp-container">
             <header className="lp-section-head">
-              <p className="lp-eyebrow">Optional modules</p>
-              <h2 id="lp-modules-title">Switch on what your product needs</h2>
-              <p>
-                Beyond custody, payments and portfolio, each of these can be turned on or off per
-                deployment.
-              </p>
+              <h2 id="lp-modules-title">Optional modules</h2>
+              <p>Turn each one on or off for your deployment.</p>
             </header>
             <CardGrid items={MODULES} className="lp-grid-compact" />
           </div>
@@ -273,14 +248,13 @@ function LandingPage() {
         <section className="lp-section lp-section-alt" id="diligence" aria-labelledby="lp-diligence-title">
           <div className="lp-container">
             <div className="lp-narrow">
-              <p className="lp-eyebrow">Due diligence</p>
               <h2 id="lp-diligence-title">What you can verify yourself</h2>
               <p>
                 The smart contracts and the application are open source, and every deployed address is
-                published, so your team can read exactly what runs.
-                The {name} contracts have not been audited by an external firm.
+                published. The {name} contracts have not been audited by an external firm.{' '}
                 Third-party components they build on, such as Safe and OpenZeppelin, carry their own audits.
               </p>
+              <DeployedNetworks />
             </div>
           </div>
         </section>
@@ -288,11 +262,9 @@ function LandingPage() {
         <section className="lp-section lp-request" id="request-access" aria-labelledby="lp-request-title">
           <div className="lp-container lp-split">
             <div>
-              <p className="lp-eyebrow">Access</p>
               <h2 id="lp-request-title">Request access</h2>
               <p>
-                {name} is available by invitation. Tell us about your organisation and we will be in
-                touch.
+                Tell us about your organisation and we will be in touch.
               </p>
               <ol className="lp-steps">
                 {ACCESS_STEPS.map((step, i) => (

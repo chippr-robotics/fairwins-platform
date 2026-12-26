@@ -111,7 +111,8 @@ describe('NetworkPanel — network selector', () => {
     render(<NetworkPanel />)
     const card = screen.getByText('Ethereum Classic').closest('.network-card')
     expect(card).toBeInTheDocument()
-    expect(within(card).getByText('Mainnet')).toBeInTheDocument()
+    // Only a test network is marked; a main network is the default and carries no badge.
+    expect(within(card).queryByText('Testnet')).toBeNull()
   })
 
   it('shows the ETCswap provider link on the Ethereum Classic card', () => {
@@ -141,7 +142,7 @@ describe('NetworkPanel — network selector', () => {
       const mainnetCard = screen.getByText('Bitcoin').closest('.network-card')
       const testnetCard = screen.getByText('Bitcoin Testnet4').closest('.network-card')
       expect(mainnetCard).toBeInTheDocument()
-      expect(within(mainnetCard).getByText('Mainnet')).toBeInTheDocument()
+      expect(within(mainnetCard).queryByText('Testnet')).toBeNull()
       expect(within(testnetCard).getByText('Testnet')).toBeInTheDocument()
       for (const card of [mainnetCard, testnetCard]) {
         expect(within(card).queryByRole('button', { name: /switch/i })).toBeNull()
@@ -198,7 +199,7 @@ describe('NetworkPanel — network selector', () => {
     it('discloses the wallet requirement and that members pay the Bitcoin network fee', () => {
       render(<NetworkPanel />)
       const card = screen.getByText('Bitcoin').closest('.network-card')
-      expect(within(card).getByText(/Requires a FairWins passkey on a PRF-capable device/)).toBeInTheDocument()
+      expect(within(card).getByText(/Needs a FairWins passkey/)).toBeInTheDocument()
       expect(within(card).getByText(/always pay the Bitcoin network fee/)).toBeInTheDocument()
     })
 
@@ -250,7 +251,7 @@ describe('NetworkPanel — member RPC endpoints (spec 069)', () => {
   // must survive is that switching is framed as the exception rather than the routine.
   it('frames switching as optional because reads span every network', () => {
     render(<NetworkPanel />)
-    expect(screen.getByText(/only need to switch when sending/i)).toBeInTheDocument()
+    expect(screen.getByText(/only need to switch when you send/i)).toBeInTheDocument()
   })
 
   it('shows which route a network is on before anything is configured', () => {

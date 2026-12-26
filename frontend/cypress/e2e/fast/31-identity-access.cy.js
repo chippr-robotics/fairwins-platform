@@ -72,6 +72,12 @@ function stubReads(answers) {
   }).as('identityRpc')
 }
 
+/** Open the first network's Details, then its endpoint editor. */
+function openEndpointEditor() {
+  cy.get('.network-details > summary', { timeout: 40000 }).first().click()
+  cy.contains('button', /^Edit endpoints$/).first().click()
+}
+
 describe('Endpoints, callsigns and compliance (specs 069 / 054 / 007)', () => {
   beforeEach(() => {
     cy.clearLocalStorage()
@@ -92,7 +98,7 @@ describe('Endpoints, callsigns and compliance (specs 069 / 054 / 007)', () => {
      * the text matches nothing. Which network this is does not matter to the claim: what is under
      * test is that a member endpoint is saved and disclosed as theirs.
      */
-    cy.contains('button', /^Edit endpoints$/).first().click()
+    openEndpointEditor()
     cy.get('.network-endpoint-form input[type="url"]').first().as('url')
     cy.get('@url').clear().type(MY_NODE)
     cy.get('.network-endpoint-form').contains('button', /^Save$/).click()
@@ -137,7 +143,7 @@ describe('Endpoints, callsigns and compliance (specs 069 / 054 / 007)', () => {
 
     cy.mockWeb3Provider({ account: ACCOUNT, preAuthorized: true })
     cy.visit(NETWORK_URL)
-    cy.contains('button', /^Edit endpoints$/, { timeout: 40000 }).first().click()
+    openEndpointEditor()
 
     cy.get('.network-endpoint-form input[type="url"]').first().clear().type(WRONG_CHAIN_NODE)
     cy.get('.network-endpoint-form').contains('button', /^Test$/).click()
@@ -167,7 +173,7 @@ describe('Endpoints, callsigns and compliance (specs 069 / 054 / 007)', () => {
 
     cy.mockWeb3Provider({ account: ACCOUNT, preAuthorized: true })
     cy.visit(NETWORK_URL)
-    cy.contains('button', /^Edit endpoints$/, { timeout: 40000 }).first().click()
+    openEndpointEditor()
 
     /*
      * Answer the endpoint the member is about to save.

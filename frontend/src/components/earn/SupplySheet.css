@@ -19,7 +19,7 @@
 }
 
 .supply-sheet .supply-label {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-secondary);
   display: inline-flex;
@@ -29,7 +29,7 @@
 
 .supply-sheet .supply-hint {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -38,8 +38,8 @@
 .supply-sheet .supply-unavailable {
   margin: 0.75rem 0;
   padding: 0.7rem 0.85rem;
-  border-radius: 0.6rem;
-  font-size: 0.88rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -56,7 +56,7 @@
 
 .supply-sheet .supply-switch-note {
   margin: 0.75rem 0;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -66,8 +66,8 @@
 .supply-sheet .supply-kind-badge {
   display: inline-block;
   padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   vertical-align: middle;
@@ -92,7 +92,7 @@
 
 .supply-sheet .supply-fee-basis {
   margin: 0.45rem 0 0;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -102,19 +102,19 @@
   margin: 1rem 0 0.6rem;
   padding: 0.85rem 0.95rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
 }
 
 .supply-sheet .supply-disclosure h4 {
   margin: 0 0 0.4rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
 .supply-sheet .supply-disclosure p {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   line-height: 1.55;
 }
 
@@ -123,7 +123,7 @@
   align-items: flex-start;
   gap: 0.55rem;
   margin: 0.4rem 0 0.9rem;
-  font-size: 0.87rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   cursor: pointer;
 }
@@ -156,7 +156,7 @@
 /* Every position figure moves with the market; the label says so next to the number rather
    than only in a tooltip (FR-020). */
 .supply-sheet .supply-estimate {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-secondary);
 }

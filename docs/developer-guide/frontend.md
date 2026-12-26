@@ -19,7 +19,7 @@ frontend/src/
 ├── pages/                   # route-level pages (WalletPage, MarketAcceptancePage, legal/)
 ├── components/
 │   ├── fairwins/            # Dashboard, FriendMarketsModal, MyMarketsModal,
-│   │                        #   MarketAcceptanceModal, ShareWagerModal
+│   │                        #   MarketAcceptanceModal
 │   ├── wallet/              # WalletButton (connect + network toggle)
 │   ├── compliance/          # EntryGate (eligibility notice)
 │   └── ui/                  # WagerQRCode, QRScanner, PremiumPurchaseModal, ...

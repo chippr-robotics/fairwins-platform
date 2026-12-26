@@ -44,7 +44,7 @@
 // the settlement note's "credited to … paid from …". Both tests assert that quoted
 // figure against the tier's ON-CHAIN price AND against what actually left the account,
 // which is what makes the quote falsifiable. The modal makes no statement about the
-// NETWORK fee at all — unlike the transfer surface, which badges "⚡ Gasless · sponsored"
+// NETWORK fee at all — unlike the transfer surface, which badges "Sponsored — no network fee"
 // vs "Network fee applies" (TransferForm.jsx:424-427). That is honest on the sponsored
 // path (nothing is charged beyond the price) and under-disclosed on the self-funded
 // one; the gap is reported rather than asserted here, because a test that pinned the

@@ -48,7 +48,7 @@ import {
   it('[PM-01] paymaster.fallback-disclosed — with no paymaster configured, nothing claims to be sponsored', () => {
     /*
      * The failure this rules out is a badge that reads the FEATURE rather than the DEPLOYMENT.
-     * "⚡ Gasless · sponsored" is derived from `pairNetwork.passkey.sponsorPaymasterUrl`, and a
+     * "Sponsored — no network fee" is derived from `pairNetwork.passkey.sponsorPaymasterUrl`, and a
      * surface that instead derived it from "this is a passkey account" would tell every member of
      * every deployment that their gas is covered — right up until they were asked to fund it.
      *
@@ -65,13 +65,13 @@ import {
     cy.get('.trade-panel', { timeout: 40000 }).should('exist')
 
     // The rail is stated up front, before any amount is entered.
-    cy.get('.trade-badge', { timeout: 20000 }).should('be.visible')
+    cy.get('.trade-terms', { timeout: 20000 }).should('be.visible')
     cy.get('.trade-panel').should(($p) => {
       const text = $p.text()
       expect(
         text,
         `no sponsor paymaster is configured, so nothing may claim sponsorship. Rendered: ${text.slice(0, 300)}`,
-      ).to.not.match(/gasless|sponsored/i)
+      ).to.not.match(/no network fee|gasless|sponsored/i)
     })
 
     /*
@@ -86,11 +86,11 @@ import {
      *
      * The badge is the disclosure, it is computed independently of `passkeyReady`
      * (TradePanel.jsx:437-443), and for a passkey session that is neither a vault nor a recovered
-     * account its only two possible values are "⚡ Gasless · sponsored" and "Network fee applies".
+     * account its only two possible values are "Sponsored — no network fee" and "Network fee applies".
      * Asserting the exact one therefore states the whole claim in the flow's name: sponsorship is
      * unavailable, and the member is told they pay.
      */
-    cy.get('.trade-panel .trade-badge')
+    cy.get('.trade-panel .trade-terms')
       .invoke('text')
       .invoke('trim')
       .should('equal', 'Network fee applies')
@@ -117,17 +117,17 @@ import {
     cy.visit('/wallet?tab=trade')
     cy.get('.trade-panel', { timeout: 40000 }).should('exist')
 
-    cy.get('.trade-badge', { timeout: 20000 }).should('be.visible')
+    cy.get('.trade-terms', { timeout: 20000 }).should('be.visible')
     cy.get('.trade-panel').should(($p) => {
       expect($p.text(), 'a classic wallet is never told its gas is sponsored').to.not.match(
-        /gasless|sponsored/i,
+        /no network fee|gasless|sponsored/i,
       )
     })
 
     // The SAME disclosure, word for word, as the passkey session gets in PM-01. That equality is
     // the point: it is what makes PM-01's badge a statement about this deployment's paymaster
     // rather than a side effect of the passkey rail being unavailable in this build.
-    cy.get('.trade-panel .trade-badge')
+    cy.get('.trade-panel .trade-terms')
       .invoke('text')
       .invoke('trim')
       .should('equal', 'Network fee applies')

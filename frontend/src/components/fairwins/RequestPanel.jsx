@@ -193,7 +193,7 @@ function RequestPanel({ initialKind = 'once', kindNonce = 0 }) {
           type="text"
           maxLength={NOTE_MAX_LENGTH}
           className="fm-pay-memo-input"
-          placeholder="What's it for? — e.g. pizza night"
+          placeholder="What's it for?"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />

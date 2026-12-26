@@ -66,12 +66,12 @@ describe('UniversalAssetSelect', () => {
     expect(wbtcOption).not.toHaveTextContent('Balance: 0')
   })
 
-  it('marks only gasless options with ⚡', async () => {
+  it('marks only the options with no network fee', async () => {
     const user = userEvent.setup()
     const isGasless = (o) => Number(o.chainId) === 137
     render(<UniversalAssetSelect options={OPTIONS} value="137:native" onChange={() => {}} isGasless={isGasless} />)
     await user.click(screen.getByRole('button', { name: 'Asset' }))
-    expect(screen.getAllByLabelText('gasless')).toHaveLength(2) // MATIC + USDC on Polygon
+    expect(screen.getAllByText('No network fee')).toHaveLength(2) // MATIC + USDC on Polygon
   })
 
   it('fires onChange with the full option and closes on select', async () => {

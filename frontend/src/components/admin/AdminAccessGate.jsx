@@ -33,7 +33,6 @@ export default function AdminAccessGate({ access, children }) {
   return (
     <div className="admin-panel">
       <div className="admin-unauthorized">
-        <div className="unauthorized-icon" aria-hidden="true">🔒</div>
         <h2>{entryState === 'unverified' ? 'Could Not Verify Access' : 'Access Restricted'}</h2>
         {entryState === 'unverified' ? (
           <>

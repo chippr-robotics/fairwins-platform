@@ -9,18 +9,18 @@ import './RecentActivityFeed.css'
 
 /** kind → icon/label/tone for every ledger activity class (spec 051 US1). */
 const KIND_META = {
-  deposit: { icon: '↑', label: 'Deposit', tone: 'out' },
-  payout: { icon: '↓', label: 'Payout', tone: 'in' },
-  refund: { icon: '↩', label: 'Refund', tone: 'in' },
-  send: { icon: '➡', label: 'Transfer', tone: 'out' },
-  vault_deposit: { icon: '🌱', label: 'Earn deposit', tone: 'out' },
-  vault_withdraw: { icon: '🌾', label: 'Earn withdrawal', tone: 'in' },
-  reward_claim: { icon: '✦', label: 'Rewards claimed', tone: 'in' },
-  pool_join: { icon: '⛳', label: 'Pool join', tone: 'out' },
-  pool_claim: { icon: '🏆', label: 'Pool claim', tone: 'in' },
-  pool_refund: { icon: '↩', label: 'Pool refund', tone: 'in' },
-  voucher_purchase: { icon: '🎟', label: 'Voucher purchase', tone: 'out' },
-  voucher_redeem: { icon: '🎟', label: 'Voucher redeemed', tone: 'in' },
+  deposit: { icon: 'arrowOut', label: 'Deposit', tone: 'out' },
+  payout: { icon: 'arrowIn', label: 'Payout', tone: 'in' },
+  refund: { icon: 'arrowIn', label: 'Refund', tone: 'in' },
+  send: { icon: 'transfer', label: 'Transfer', tone: 'out' },
+  vault_deposit: { icon: 'sprout', label: 'Earn deposit', tone: 'out' },
+  vault_withdraw: { icon: 'sprout', label: 'Earn withdrawal', tone: 'in' },
+  reward_claim: { icon: 'gem', label: 'Rewards claimed', tone: 'in' },
+  pool_join: { icon: 'users', label: 'Pool join', tone: 'out' },
+  pool_claim: { icon: 'users', label: 'Pool claim', tone: 'in' },
+  pool_refund: { icon: 'users', label: 'Pool refund', tone: 'in' },
+  voucher_purchase: { icon: 'ticket', label: 'Voucher purchase', tone: 'out' },
+  voucher_redeem: { icon: 'ticket', label: 'Voucher redeemed', tone: 'in' },
 }
 
 const CLASS_FILTERS = [
@@ -401,7 +401,7 @@ function RecentActivityFeed({
           )}
           <ul className="account-feed-group-items">
           {group.entries.map((e) => {
-            const meta = KIND_META[e.kind] || { icon: '•', label: e.kind, tone: 'out' }
+            const meta = KIND_META[e.kind] || { icon: 'list', label: e.kind, tone: 'out' }
             const url = explorerTxUrl(e.chainId ?? chainId, e.txHash)
             const relative = e.timestamp != null ? formatRelativeTime(e.timestamp) : null
             const amount = amountLine(e)
@@ -410,7 +410,7 @@ function RecentActivityFeed({
             return (
               <li className={`account-feed-row${failed ? ' failed' : ''}`} key={e.entryId}>
                 <span className={`account-feed-icon tone-${failed ? 'failed' : meta.tone}`} aria-hidden="true">
-                  {failed ? '✕' : meta.icon}
+                  <NavIcon name={failed ? 'close' : meta.icon} size={16} />
                 </span>
                 <span className="account-feed-main">
                   <span className="account-feed-label">

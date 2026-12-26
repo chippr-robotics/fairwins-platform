@@ -12,7 +12,7 @@ function WalletUtilitiesPanel({ onDisconnect }) {
     <section className="account-utilities" aria-label="Wallet utilities">
       <div className="account-utilities-actions">
         <button type="button" className="account-utilities-btn danger" onClick={onDisconnect}>
-          Disconnect Wallet
+          Disconnect wallet
         </button>
       </div>
     </section>

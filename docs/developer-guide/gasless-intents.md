@@ -162,7 +162,6 @@ cancel open / decline / declare winner (no-stake) · membership purchase / upgra
 - `useIntentAction.js` — the **never-stranded enforcement point**: relayer unset, unhealthy, 429,
   503, `payment_unsupported_on_chain`, or timeout ⇒ transparent fallback to the caller-supplied
   `selfSubmit()`. Status is honest: never `confirmed` before on-chain inclusion.
-- `components/intents/IntentStatus.jsx` — WCAG 2.1 AA status renderer.
 
 ## Relayer (spec 036)
 

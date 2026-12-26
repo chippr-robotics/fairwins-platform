@@ -7,7 +7,6 @@ import './EmptyState.css'
 function EmptyState({ title = 'No activity yet', message, ctaLabel, onCta, compact = false }) {
   return (
     <div className={`account-empty${compact ? ' compact' : ''}`} role="note">
-      <div className="account-empty-icon" aria-hidden="true">🍀</div>
       <p className="account-empty-title">{title}</p>
       {message && <p className="account-empty-message">{message}</p>}
       {ctaLabel && onCta && (

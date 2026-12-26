@@ -430,4 +430,4 @@ export function partialWithdrawalCopy(availableLabel) {
 
 /** Short section blurb for the Earn hub's Supply tile, matching STAKING_AREA_DESC. */
 export const LIQUIDITY_AREA_DESC =
-  'Supply assets to a trading or bridge pool and earn a share of the fees people pay to use it. Withdraw whenever you like — exits are never charged.'
+  'Add assets to a trading or bridge pool and earn a share of its fees. Withdrawing is free.'

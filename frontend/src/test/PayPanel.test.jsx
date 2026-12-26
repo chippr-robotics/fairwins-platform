@@ -207,7 +207,7 @@ describe('PayPanel (spec 058 US1 + spec 064 US1)', () => {
     const confirm = screen.getByTestId('pay-confirm')
     expect(confirm).toHaveTextContent('12.5 USDC')
     expect(confirm).toHaveTextContent('Polygon')
-    expect(confirm).toHaveTextContent(/gasless — no network fee/i)
+    expect(confirm).toHaveTextContent(/sponsored — no network fee/i)
     fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
     await waitFor(() =>
       expect(transferHolder.send).toHaveBeenCalledWith(

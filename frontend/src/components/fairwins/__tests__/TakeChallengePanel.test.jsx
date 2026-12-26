@@ -40,7 +40,7 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
     expect(screen.getByText(/Will it snow/)).toBeInTheDocument()
     expect(screen.getByText(/Approve the stake token/i)).toBeInTheDocument()
     expect(screen.getByText(/Sign to authorize acceptance/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /lock in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /accept wager/i }))
     await waitFor(() => expect(accept).toHaveBeenCalledWith('river tiger kite zoo', 4n, expect.any(Function)))
     expect(await screen.findByText(/taken the challenge/i)).toBeInTheDocument()
   })
@@ -60,9 +60,9 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
       <TakeChallengePanel code="river tiger kite zoo" match={matchOpen} onClose={() => {}} />,
       { address: null, account: null, openConnectModal }
     )
-    // No "Lock In!" accept button while disconnected — a connect prompt instead.
-    expect(screen.queryByRole('button', { name: /^lock in!$/i })).toBeNull()
-    const connectBtn = screen.getByRole('button', { name: /connect wallet to lock in/i })
+    // No "Accept wager" accept button while disconnected — a connect prompt instead.
+    expect(screen.queryByRole('button', { name: /^accept wager$/i })).toBeNull()
+    const connectBtn = screen.getByRole('button', { name: /connect wallet to accept/i })
     fireEvent.click(connectBtn)
     expect(openConnectModal).toHaveBeenCalled()
     // Never silently calls accept without a wallet.
@@ -82,7 +82,7 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
   it('prompts for membership when the taker is not a member (no accept button)', () => {
     const onBuyMembership = vi.fn()
     renderPanel(<TakeChallengePanel code="river tiger kite zoo" match={{ ...matchOpen, needsMembership: true }} onClose={() => {}} onBuyMembership={onBuyMembership} />)
-    expect(screen.queryByRole('button', { name: /lock in/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /accept wager/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /membership/i }))
     expect(onBuyMembership).toHaveBeenCalled()
   })
@@ -90,20 +90,20 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
   it('shows terms-unavailable but still allows accept', () => {
     renderPanel(<TakeChallengePanel code="river tiger kite zoo" match={{ ...matchOpen, terms: null, termsUnavailable: true }} onClose={() => {}} />)
     expect(screen.getByText(/terms unavailable/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /lock in/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /accept wager/i })).toBeInTheDocument()
   })
 
   it('surfaces a clean revert error without crashing (e.g. no-longer-open)', async () => {
     accept.mockRejectedValue(new Error('This challenge is no longer open — someone may have already taken it.'))
     renderPanel(<TakeChallengePanel code="river tiger kite zoo" match={matchOpen} onClose={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /lock in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /accept wager/i }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/no longer open/i))
   })
 
   it('auto-saves the code to the recovery vault on accept so re-reads are transparent', async () => {
     accept.mockResolvedValue({ txHash: '0xdef' })
     renderPanel(<TakeChallengePanel code="river tiger kite zoo" match={matchOpen} onClose={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /lock in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /accept wager/i }))
     await waitFor(() => expect(saveCode).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'river tiger kite zoo', wagerId: '4', description: 'Will it snow?' })
     ))
@@ -115,7 +115,7 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
     accept.mockResolvedValue({ txHash: '0xdef' })
     vaultCanUse = false
     renderPanel(<TakeChallengePanel code="river tiger kite zoo" match={matchOpen} onClose={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /lock in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /accept wager/i }))
     expect(await screen.findByText(/taken the challenge/i)).toBeInTheDocument()
     expect(saveCode).not.toHaveBeenCalled()
     // Falls back to the "keep your code" guidance rather than falsely claiming it was saved.
@@ -130,7 +130,7 @@ describe('TakeChallengePanel (spec 037, US1)', () => {
         <TakeChallengePanel code="river tiger kite zoo" match={matchOpen} onClose={() => {}} />
       </UIContext.Provider>
     )
-    fireEvent.click(screen.getByRole('button', { name: /lock in/i }))
+    fireEvent.click(screen.getByRole('button', { name: /accept wager/i }))
     await waitFor(() => expect(showNotification).toHaveBeenCalledWith(expect.stringMatching(/taken the challenge/i), 'success', expect.any(Number)))
   })
 })

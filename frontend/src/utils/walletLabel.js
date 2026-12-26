@@ -33,12 +33,10 @@ export function getWalletLabel(connector) {
   return connector?.name || 'Browser Wallet'
 }
 
-// Pick a vendor-neutral icon for a connector. WalletConnect keeps its link
-// glyph; everything else uses a generic wallet glyph so no single vendor is
-// visually privileged as the default.
-export function getWalletIcon(connector) {
+// NavIcon name for a connector that does not announce its own logo (EIP-6963).
+export function getWalletIconName(connector) {
   const label = getWalletLabel(connector)
-  if (label === 'Passkey') return '🔒' // device biometric / passkey
-  if (label === 'WalletConnect') return '🔗' // 🔗
-  return '👛' // 👛
+  if (label === 'Passkey') return 'key'
+  if (label === 'WalletConnect') return 'qrcode'
+  return 'coin'
 }

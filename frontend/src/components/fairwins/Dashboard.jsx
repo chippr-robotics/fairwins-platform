@@ -21,7 +21,6 @@ import { useEffectiveAccount } from '../../hooks/useEffectiveAccount'
 import PremiumPurchaseModal from '../ui/PremiumPurchaseModal'
 import Badge from '../ui/Badge'
 import { useFriendMarkets } from '../../contexts/FriendMarketsContext.js'
-import { NETWORK_CONFIG } from '../../config/contracts'
 import './Dashboard.css'
 
 // ============================================================================
@@ -38,22 +37,16 @@ const QA_ARROW = (
 )
 
 function QuickActionCard({ action, onAction }) {
-  // Every card uses the single site-green brand accent (set on
-  // .quick-action-card in CSS). Tiles are differentiated by icon, tag, and
-  // label — not color. The `qa-{category}` class only drives the subtle
-  // primary-group emphasis on the creation tiles.
   return (
     <button
-      className={`quick-action-card qa-${action.category}`}
+      className="quick-action-card"
       onClick={() => onAction(action.id)}
       aria-label={action.ariaLabel || action.title}
     >
-      <span className="qa-rail" aria-hidden="true" />
       <span className="quick-action-icon" aria-hidden="true">
         {action.icon}
       </span>
       <span className="quick-action-content">
-        {action.tag && <span className="qa-tag">{action.tag}</span>}
         <h4>{action.title}</h4>
         <p>{action.description}</p>
       </span>
@@ -86,17 +79,14 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
 
   // The actions split into two intents the user actually has: starting a wager
   // (several settlement styles) vs. tracking/handing one off. Grouping +
-  // labels/tags/icons make that split legible — all tiles share the site-green
-  // brand accent (no per-tile colors). Deliberately not stating a count here:
+  // icons make that split legible. Deliberately not stating a count here:
   // this said "six" while ten were declared, and one of those is filtered by
   // chain capability, so the number on screen is a function of the network.
   const createActions = [
     {
       id: 'create-1v1-friends',
-      category: 'create',
-      tag: 'People settle',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -108,10 +98,8 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
     },
     {
       id: 'create-1v1-oracle',
-      category: 'create',
-      tag: 'Oracle settles',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="10" />
           <line x1="2" y1="12" x2="22" y2="12" />
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
@@ -124,37 +112,31 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
     },
     {
       id: 'create-offer',
-      category: 'create',
-      tag: 'Set the odds',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <line x1="12" y1="1" x2="12" y2="23" />
           <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
         </svg>
       ),
       title: 'Make an Offer',
-      description: 'Offer odds and choose who settles — you or your friend'
+      description: 'Set the odds and choose who settles'
     },
     {
       id: 'open-challenge',
-      category: 'create',
-      tag: 'Code-gated',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
           <path d="M7 11V7a5 5 0 0 1 9.9-1" />
           <circle cx="12" cy="16" r="1" />
         </svg>
       ),
       title: 'Open Challenge',
-      description: 'Post without naming an opponent — share a four-word code to create or take'
+      description: 'Share a four-word code; anyone with it can take the other side'
     },
     {
       id: 'oracle-open-challenge',
-      category: 'create',
-      tag: 'Oracle settles',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
           <path d="M7 11V7a5 5 0 0 1 9.9-1" />
           <circle cx="12" cy="16" r="1" />
@@ -162,14 +144,12 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
         </svg>
       ),
       title: 'Open Oracle Challenge',
-      description: 'Pick a Polymarket market, share a code — Polymarket settles it automatically'
+      description: 'Pick a market and share a code. Polymarket settles it.'
     },
     {
       id: 'create-pool',
-      category: 'create',
-      tag: 'Group',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -177,30 +157,26 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
         </svg>
       ),
       title: 'Group Pool',
-      description: 'Open a larger pool — share four words so friends can join'
+      description: 'Share four words so friends can join'
     }
   ]
 
   const utilityActions = [
     {
       id: 'enter-phrase',
-      category: 'track',
-      tag: 'Enter',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="11" cy="11" r="7" />
           <line x1="21" y1="21" x2="16.5" y2="16.5" />
         </svg>
       ),
       title: 'Enter Words',
-      description: 'Enter four words to join a pool or take a challenge'
+      description: 'Join a pool or take a challenge'
     },
     {
       id: 'my-wagers',
-      category: 'track',
-      tag: 'Track',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
           <polyline points="14 2 14 8 20 8" />
           <line x1="16" y1="13" x2="8" y2="13" />
@@ -218,10 +194,8 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
     },
     {
       id: 'scan-qr',
-      category: 'qr',
-      tag: 'Scan',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="3" width="7" height="7" />
           <rect x="14" y="3" width="7" height="7" />
           <rect x="3" y="14" width="7" height="7" />
@@ -233,12 +207,8 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
     },
     {
       id: 'share-account',
-      category: 'qr',
-      tag: 'Share',
-      // QR grid with an outward arrow — keeps the QR vocabulary of the
-      // adjacent Scan card while staying visually distinct from it.
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="3" width="7" height="7" />
           <rect x="14" y="3" width="7" height="7" />
           <rect x="3" y="14" width="7" height="7" />
@@ -269,16 +239,7 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
     <div className="quick-actions-grid">
       {visibleCreateActions.length > 0 && (
         <>
-          <div className="qa-group-header" role="presentation">
-            <span className="qa-group-eyebrow">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              Start a wager
-            </span>
-            <span className="qa-group-sub">Pick who settles the outcome</span>
-          </div>
+          <h3 className="qa-group-title">Start a wager</h3>
           {visibleCreateActions.map(action => (
             <QuickActionCard key={action.id} action={action} onAction={onAction} />
           ))}
@@ -287,15 +248,7 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
 
       {visibleUtilityActions.length > 0 && (
         <>
-          <div className="qa-group-header qa-group-header--track" role="presentation">
-            <span className="qa-group-eyebrow">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              Track &amp; share
-            </span>
-            <span className="qa-group-sub">Track activity and in-person handoffs</span>
-          </div>
+          <h3 className="qa-group-title">Track &amp; share</h3>
           {visibleUtilityActions.map(action => (
             <QuickActionCard key={action.id} action={action} onAction={onAction} />
           ))}
@@ -309,147 +262,56 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
 // WELCOME VIEW (shown when wallet is not connected)
 // ============================================================================
 
+const HOW_IT_WORKS = [
+  { title: 'Create', text: 'Set the topic, the stake and who decides the result.' },
+  { title: 'Share', text: 'Send a link or QR code. Your friend reviews the terms and stakes their side.' },
+  { title: 'Settle', text: 'The result is reported and the winner claims the pot.' },
+]
+
+// The registry resolves a wager on the first authorised report: there is no challenge window, so
+// never write copy that implies one (WagerRegistryCore._declareWinner).
+const WHO_DECIDES = [
+  { title: 'Either party', text: 'Either side can report the result. The first report is final.' },
+  { title: 'Creator', text: 'The creator reports the result, and it is final.' },
+  { title: 'Opponent', text: 'The opponent reports the result, and it is final.' },
+  { title: 'Third party', text: 'An address you both trust reports the result, and it is final.' },
+]
+
 function WelcomeView({ onConnect }) {
   return (
     <div className="welcome-view">
-      {/* Hero prompt */}
       <section className="welcome-hero">
-        <div className="welcome-hero-badge">
-          <span className="welcome-hero-badge-dot" />
-          {NETWORK_CONFIG.name}
-        </div>
-        <h1 className="welcome-hero-title">
-          Create a wager<br />with a friend
-        </h1>
+        <h1 className="welcome-hero-title">Create a wager with a friend</h1>
         <p className="welcome-hero-subtitle">
-          Connect your wallet to create trustless P2P bets. Pick a topic, set the stakes, choose a resolution method, and share the invite.
+          Agree the terms, stake the same token, and the contract pays the winner.
         </p>
-        <button className="welcome-connect-btn" onClick={onConnect}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="2" y="6" width="20" height="14" rx="2" />
-            <path d="M22 10H2" />
-            <path d="M6 2v4" />
-            <path d="M18 2v4" />
-          </svg>
-          <span>Connect Wallet</span>
+        <button type="button" className="welcome-connect-btn" onClick={onConnect}>
+          Connect Wallet
         </button>
       </section>
 
-      {/* How it works - visual steps */}
       <section className="welcome-steps">
         <h2 className="welcome-section-label">How it works</h2>
-        <div className="welcome-steps-grid">
-          <div className="welcome-step-card">
-            <div className="welcome-step-number">1</div>
-            <div className="welcome-step-icon" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-            </div>
-            <h3>Create</h3>
-            <p>Pick a topic, set the stake amount, and choose how the outcome gets decided.</p>
-          </div>
-          <div className="welcome-step-card">
-            <div className="welcome-step-number">2</div>
-            <div className="welcome-step-icon" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <rect x="3" y="3" width="7" height="7" />
-                <rect x="14" y="3" width="7" height="7" />
-                <rect x="3" y="14" width="7" height="7" />
-                <rect x="14" y="14" width="7" height="7" />
-              </svg>
-            </div>
-            <h3>Share</h3>
-            <p>Send a QR code or link to your friend. They review the terms and stake their side.</p>
-          </div>
-          <div className="welcome-step-card">
-            <div className="welcome-step-number">3</div>
-            <div className="welcome-step-icon" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <h3>Settle</h3>
-            <p>The result is proposed and verified through a challenge period. The winner claims the pot.</p>
-          </div>
-        </div>
+        <ol className="welcome-list welcome-list--steps">
+          {HOW_IT_WORKS.map((step) => (
+            <li key={step.title}>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Resolution methods */}
       <section className="welcome-resolution">
-        <h2 className="welcome-section-label">Resolution methods</h2>
-        <div className="welcome-resolution-grid">
-          <div className="welcome-resolution-card">
-            <div className="welcome-resolution-accent welcome-resolution-accent-either" />
-            <h3>Either Party</h3>
-            <p>Either side can propose the outcome. 24-hour challenge period for disputes.</p>
-            <span className="welcome-resolution-tag">Most flexible</span>
-          </div>
-          <div className="welcome-resolution-card">
-            <div className="welcome-resolution-accent welcome-resolution-accent-initiator" />
-            <h3>Initiator Resolves</h3>
-            <p>The wager creator reports the result. The opponent can challenge.</p>
-            <span className="welcome-resolution-tag">Creator decides</span>
-          </div>
-          <div className="welcome-resolution-card">
-            <div className="welcome-resolution-accent welcome-resolution-accent-receiver" />
-            <h3>Receiver Resolves</h3>
-            <p>The accepting party reports the result. The creator can challenge.</p>
-            <span className="welcome-resolution-tag">Opponent decides</span>
-          </div>
-          <div className="welcome-resolution-card">
-            <div className="welcome-resolution-accent welcome-resolution-accent-thirdparty" />
-            <h3>Third Party</h3>
-            <p>A mutually trusted address resolves the wager. No challenge needed.</p>
-            <span className="welcome-resolution-tag">Trusted arbiter</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Example wager preview */}
-      <section className="welcome-preview">
-        <h2 className="welcome-section-label">What a wager looks like</h2>
-        <div className="welcome-preview-card">
-          <div className="welcome-preview-header">
-            <span className="welcome-preview-live" />
-            <span className="welcome-preview-label">Example Wager</span>
-            <span className="welcome-preview-type">1v1</span>
-          </div>
-          <div className="welcome-preview-question">Will BTC close above $100k on March 1?</div>
-          <div className="welcome-preview-stakes">
-            <div className="welcome-preview-side">
-              <span className="welcome-preview-side-label">You stake</span>
-              <span className="welcome-preview-side-value">50 USDC</span>
-            </div>
-            <div className="welcome-preview-vs">VS</div>
-            <div className="welcome-preview-side">
-              <span className="welcome-preview-side-label">They stake</span>
-              <span className="welcome-preview-side-value">50 USDC</span>
-            </div>
-          </div>
-          <div className="welcome-preview-footer">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            Resolves by either party with challenge period
-          </div>
-        </div>
-      </section>
-
-      {/* Bottom CTA */}
-      <section className="welcome-bottom-cta">
-        <p>Ready to make your first wager?</p>
-        <button className="welcome-connect-btn" onClick={onConnect}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="2" y="6" width="20" height="14" rx="2" />
-            <path d="M22 10H2" />
-            <path d="M6 2v4" />
-            <path d="M18 2v4" />
-          </svg>
-          <span>Connect Wallet to Start</span>
-        </button>
+        <h2 className="welcome-section-label">Who decides the result</h2>
+        <ul className="welcome-list">
+          {WHO_DECIDES.map((method) => (
+            <li key={method.title}>
+              <h3>{method.title}</h3>
+              <p>{method.text}</p>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )

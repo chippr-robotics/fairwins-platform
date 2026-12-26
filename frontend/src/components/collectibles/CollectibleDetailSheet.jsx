@@ -5,6 +5,7 @@ import { fetchCollectibleDetail } from '../../lib/collectibles/gatewayClient'
 import { useCollectibleSell } from '../../hooks/useCollectibleSell'
 import SellConfirm from './SellConfirm'
 import './CollectibleDetailSheet.css'
+import NavIcon from '../nav/NavIcon'
 
 /**
  * Sell-side actions (spec 056) — List / Accept offer / Cancel for an owned collectible. Read-only
@@ -209,7 +210,7 @@ export default function CollectibleDetailSheet({ item, onClose }) {
             <img src={imageUrl} alt={item.name} loading="lazy" onError={() => setImageFailed(true)} />
           ) : (
             <div className="collectible-sheet-media-placeholder" role="img" aria-label={`${item.name} (image unavailable)`}>
-              <span aria-hidden="true">🖼</span>
+              <NavIcon name="image" size={40} />
             </div>
           )}
           {item.quantity > 1 && <span className="collectible-sheet-quantity">×{item.quantity} owned</span>}

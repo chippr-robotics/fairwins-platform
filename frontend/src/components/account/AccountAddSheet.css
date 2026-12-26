@@ -4,7 +4,7 @@
 
 .account-add-sheet__intro {
   margin: 0 0 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -23,7 +23,7 @@
   padding: 0.85rem 1rem;
   text-align: left;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   background: var(--bg-secondary);
   color: var(--text-primary);
   cursor: pointer;
@@ -39,6 +39,6 @@
 }
 
 .account-add-sheet__option-desc {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }

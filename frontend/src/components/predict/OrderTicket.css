@@ -24,7 +24,7 @@
 .order-ticket {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
@@ -60,7 +60,7 @@
   z-index: 1;
 }
 .order-ticket .order-ticket-header h3 {
-  font-size: 1.02rem;
+  font-size: 1rem;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -70,7 +70,7 @@
   gap: 0.75rem;
 }
 .order-ticket .order-ticket-step-title {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0;
 }
 .order-ticket .order-ticket-step-title:focus {
@@ -92,9 +92,9 @@
 .order-ticket .order-ticket-chip,
 .order-ticket .order-ticket-outcome,
 .order-ticket .order-ticket-link-button {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   min-height: 44px;
   min-width: 44px;
@@ -208,10 +208,10 @@
 .order-ticket .order-ticket-input-row input {
   background: var(--input-bg);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   flex: 1;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
   min-height: 44px;
   padding: 0.4rem 0.6rem;
@@ -254,7 +254,7 @@
 .order-ticket .order-ticket-total {
   border-top: 1px solid var(--border-color);
   color: var(--text-primary) !important;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   margin-top: 0.2rem;
   padding-top: 0.4rem;
@@ -263,7 +263,7 @@
 /* Words */
 .order-ticket .order-ticket-note {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .order-ticket .order-ticket-risk,
@@ -272,7 +272,7 @@
 }
 .order-ticket .order-ticket-limit {
   background: var(--bg-tertiary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   padding: 0.6rem 0.75rem;
 }
@@ -285,9 +285,9 @@
 .order-ticket .order-ticket-alert,
 .order-ticket .order-ticket-warn {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
   padding: 0.5rem 0.7rem;
 }

@@ -396,7 +396,7 @@ export function describeRail(rail, { count = 0, gasless = false, nativeSymbol = 
         shape: 'batch',
         submissionLine: `One transaction carrying all ${count} payments — a single confirmation.`,
         feeLine: gasless
-          ? 'Gasless — no network fee.'
+          ? 'Sponsored — no network fee.'
           : `You pay the ${nativeSymbol || 'network'} fee for the batch.`,
         outcomeLine: `All ${count} go through together, or none of them do.`,
       }
@@ -436,7 +436,7 @@ export function describeRail(rail, { count = 0, gasless = false, nativeSymbol = 
         shape: 'sequential',
         submissionLine: `${count} separate transactions — one confirmation each.`,
         feeLine: gasless
-          ? `Gasless — no network fee for any of the ${count} payments.`
+          ? `Sponsored — no network fee for any of the ${count} payments.`
           : `You pay the ${nativeSymbol || 'network'} fee for each of the ${count} payments.`,
         outcomeLine: "If one payment fails the rest still go through, and you'll see the outcome for each.",
       }

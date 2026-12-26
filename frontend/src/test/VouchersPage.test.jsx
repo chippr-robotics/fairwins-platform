@@ -55,7 +55,7 @@ describe('VouchersPage (spec 026)', () => {
     renderPage()
     expect(screen.getByRole('heading', { name: /Membership Vouchers/i })).toBeInTheDocument()
     expect(screen.getByRole('note', { name: /privacy/i })).toBeInTheDocument()
-    expect(screen.getByText(/pseudonymity, not cryptographic anonymity/i)).toBeInTheDocument()
+    expect(screen.getByText(/transfer stays visible/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Buy a voucher/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Redeem a voucher/i })).toBeInTheDocument()
     // All four tiers are offered.
@@ -214,7 +214,7 @@ describe('VouchersPage (spec 026)', () => {
   it('shows an honest "not available on this network" notice when the voucher is undeployed', () => {
     useVouchers.mockReturnValue({ ...baseVouchers, voucherAvailable: false })
     renderPage()
-    expect(screen.getByText(/aren’t available on this network yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/aren’t available on this network/i)).toBeInTheDocument()
   })
 
   it('keeps a disconnected visitor here with a connect prompt instead of bouncing them to landing', () => {

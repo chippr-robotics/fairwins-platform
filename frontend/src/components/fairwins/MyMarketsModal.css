@@ -35,7 +35,7 @@
 /* Modal Container */
 .my-markets-modal {
   background: var(--bg-secondary);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   width: 100%;
   max-width: 800px;
   height: auto;
@@ -94,7 +94,7 @@
 }
 
 .mm-subtitle {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   margin: 0.25rem 0 0 0;
 }
@@ -106,7 +106,7 @@
 .mm-close-btn {
   background: var(--bg-primary);
   border: 2px solid var(--text-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   width: 36px;
   height: 36px;
   display: flex;
@@ -158,7 +158,7 @@
   margin-bottom: 0.75rem;
   background: var(--bg-secondary);
   border: 1.5px solid var(--border-color);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 600;
@@ -179,12 +179,12 @@
 
 /* Count badge inside a pill tab */
 .mm-tab-count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   min-width: 18px;
   text-align: center;
   padding: 0.05rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: rgba(170, 182, 194, 0.18);
   color: var(--text-secondary);
 }
@@ -205,12 +205,6 @@
 
 .mm-tab svg {
   flex-shrink: 0;
-}
-
-/* Action-needed badge (spec 012 FR-007) — sits next to the row's status badge. */
-.mm-action-needed-badge {
-  margin-left: 0.5rem;
-  vertical-align: middle;
 }
 
 /* Filter Bar */
@@ -252,9 +246,9 @@
   padding: 0.375rem 0.75rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
   min-width: 140px;
 }
@@ -262,62 +256,6 @@
 .mm-filter-select:focus {
   outline: none;
   border-color: var(--brand-secondary);
-}
-
-/* View switch (spec 018) — leads the right-aligned toolbar cluster
-   (view toggle → density → refresh). */
-.mm-view-toggle {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.mm-view-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.mm-view-btn:hover { color: var(--text-primary); }
-
-.mm-view-btn.active {
-  background: rgba(var(--brand-secondary-rgb), 0.12);
-  color: var(--brand-secondary);
-}
-
-/* Density toggle (spec 017) — sits between the view switch and refresh. */
-.mm-density-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.375rem 0.75rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mm-density-toggle:hover {
-  border-color: var(--brand-secondary);
-  color: var(--brand-secondary);
 }
 
 /* Confirmation toast (spec 017) */
@@ -335,38 +273,9 @@
   font-size: 0.875rem;
   font-weight: 600;
   padding: 0.75rem 1.25rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   z-index: 50;
-}
-
-.mm-refresh-btn {
-  margin-left: 0;
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--text-secondary);
-  transition: all 0.2s;
-}
-
-.mm-refresh-btn:hover:not(:disabled) {
-  border-color: var(--brand-secondary);
-  color: var(--brand-secondary);
-}
-
-.mm-refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.mm-refresh-btn svg.spinning {
-  animation: mmSpin 1s linear infinite;
 }
 
 @keyframes mmSpin {
@@ -456,7 +365,7 @@
 }
 
 .mm-empty-state h3 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 0.5rem 0;
@@ -481,7 +390,7 @@
 .mm-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mm-table thead {
@@ -498,9 +407,7 @@
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.75rem;
 }
 
 .mm-table-row {
@@ -553,29 +460,6 @@
 }
 
 /* Unread row indicator (matches FriendMarketsModal pattern) */
-.mm-table-row.mm-unread {
-  position: relative;
-  background: rgba(var(--brand-primary-rgb), 0.08);
-}
-
-.mm-table-row.mm-unread::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--brand-primary);
-  border-radius: 0 2px 2px 0;
-}
-
-.mm-table-category {
-  display: inline-block;
-  margin-top: 0.25rem;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  text-transform: capitalize;
-}
 
 .mm-table-time {
   white-space: nowrap;
@@ -590,9 +474,9 @@
 .mm-type-badge {
   display: inline-block;
   padding: 0.25rem 0.625rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 
@@ -609,16 +493,16 @@
 /* Offer (odds) wagers — distinct from even-money friend wagers */
 .mm-type-badge.mm-type-offer {
   background: rgba(255, 171, 0, 0.15);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 /* Status Badge */
 .mm-status-badge {
   display: inline-block;
   padding: 0.25rem 0.625rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   text-transform: capitalize;
   white-space: nowrap;
 }
@@ -635,7 +519,7 @@
 
 .mm-status-badge.status-pending {
   background: rgba(var(--warning-color-rgb), 0.15);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .mm-status-badge.status-disputed {
@@ -664,129 +548,6 @@
   color: var(--text-secondary);
 }
 
-/* Outcome */
-.mm-outcome {
-  font-weight: 600;
-}
-
-.mm-outcome.positive {
-  color: var(--brand-primary);
-}
-
-.mm-outcome.negative {
-  color: var(--danger-color);
-}
-
-/* Neutral outcome (draw, refunded, settled-by-other) — no win/loss colour. */
-.mm-outcome.neutral {
-  color: var(--text-secondary);
-}
-
-/* Action Buttons in Table */
-.mm-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border: none;
-  margin-right: 0.375rem;
-}
-
-.mm-action-btn:last-child {
-  margin-right: 0;
-}
-
-.mm-action-btn.mm-action-resolve {
-  background: var(--gradient-primary-button);
-  color: var(--primary-button-text);
-}
-
-.mm-action-btn.mm-action-resolve:hover {
-  background: var(--gradient-brand);
-}
-
-.mm-action-btn.mm-action-dispute {
-  background: rgba(var(--warning-color-rgb), 0.15);
-  color: var(--warning-color);
-  border: 1px solid rgba(var(--warning-color-rgb), 0.3);
-}
-
-.mm-action-btn.mm-action-dispute:hover {
-  background: rgba(var(--warning-color-rgb), 0.25);
-}
-
-.mm-action-btn.mm-action-accept {
-  background: linear-gradient(135deg, var(--chart-series-d) 0%, var(--chart-series-d) 100%);
-  color: white;
-}
-
-.mm-action-btn.mm-action-accept:hover {
-  background: linear-gradient(135deg, var(--chart-series-c) 0%, var(--chart-series-c) 100%);
-}
-
-.mm-action-btn.mm-action-clear {
-  background: rgba(var(--danger-color-rgb), 0.12);
-  color: var(--danger-color);
-  border: 1px solid rgba(var(--danger-color-rgb), 0.35);
-}
-
-.mm-action-btn.mm-action-clear:hover {
-  background: rgba(var(--danger-color-rgb), 0.22);
-}
-
-.mm-action-btn.mm-action-claim {
-  background: var(--gradient-primary-button);
-  color: var(--primary-button-text);
-}
-
-.mm-action-btn.mm-action-claim:hover:not(:disabled) {
-  background: var(--gradient-brand);
-}
-
-/* Refund — returning your own stake (not winnings). It used to be filled from
-   --brand-secondary, which is a fill the disabled remap in index.css cannot
-   neutralise, so a disabled Refund kept a teal fill under a grey label. It now
-   shares the button pair with Resolve and Claim; the three are told apart by
-   their labels, which is the rule anyway (spec 090 FR-009 — colour is never the
-   only channel). Draw keeps its attention amber. */
-.mm-action-btn.mm-action-refund {
-  background: var(--gradient-primary-button);
-  color: var(--primary-button-text);
-}
-
-.mm-action-btn.mm-action-refund:hover:not(:disabled) {
-  background: var(--gradient-brand);
-}
-
-/* Respond to Draw — a counterparty needs an answer, so an attention amber that
-   matches the resolve/dispute family. */
-.mm-action-btn.mm-action-draw {
-  background: linear-gradient(135deg, var(--warning-color) 0%, var(--warning-color) 100%);
-  color: var(--chippr-gunmetal);
-}
-
-.mm-action-btn.mm-action-draw:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--warning-color) 0%, var(--warning-color) 100%);
-}
-
-.mm-action-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Inline claim failure shown beside the row's Claim button. */
-.mm-action-error {
-  display: block;
-  margin-top: 0.25rem;
-  font-size: 0.7rem;
-  color: var(--danger-color);
-}
-
 /* Winner's "Claim Winnings" call-to-action in the detail view. */
 .mm-claim-section {
   margin-bottom: 1rem;
@@ -800,7 +561,7 @@
 
 .mm-claim-hint {
   margin: 0.5rem 0 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   opacity: 0.7;
 }
 
@@ -819,44 +580,9 @@
   font-weight: 600;
 }
 
-.mm-table-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0.5rem 0.75rem 0.25rem;
-}
-
 .mm-btn-small {
   font-size: 0.75rem;
   padding: 0.35rem 0.75rem;
-}
-
-/* Load More */
-.mm-load-more-row {
-  display: flex;
-  justify-content: center;
-  padding: 1rem 0 0.25rem;
-}
-
-.mm-load-more {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 0.5rem 1.25rem;
-  color: var(--text-primary);
-  font-size: 0.8rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mm-load-more:hover:not(:disabled) {
-  border-color: var(--brand-secondary);
-  color: var(--brand-secondary);
-}
-
-.mm-load-more:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Resolve Countdown */
@@ -867,7 +593,7 @@
   padding: 0.375rem 0.75rem;
   background: rgba(var(--brand-secondary-rgb), 0.1);
   border: 1px solid rgba(var(--brand-secondary-rgb), 0.3);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--brand-secondary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -886,7 +612,7 @@
   padding: 0.75rem 1rem;
   background: rgba(var(--brand-secondary-rgb), 0.1);
   border: 1px solid rgba(var(--brand-secondary-rgb), 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--brand-secondary);
   font-size: 0.875rem;
 }
@@ -955,13 +681,13 @@
 .mm-detail-description {
   padding: 1rem;
   background: var(--bg-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin-bottom: 1.25rem;
 }
 
 .mm-detail-description p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -972,7 +698,7 @@
   gap: 1rem;
   padding: 1rem;
   background: var(--bg-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin-bottom: 1rem;
 }
 
@@ -983,14 +709,12 @@
 }
 
 .mm-detail-label {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .mm-detail-value {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
   display: flex;
@@ -999,16 +723,7 @@
 }
 
 .mm-time-remaining {
-  color: var(--warning-color);
-}
-
-.mm-you-tag {
-  font-size: 0.65rem;
-  font-weight: 600;
-  padding: 0.125rem 0.375rem;
-  background: rgba(var(--brand-secondary-rgb), 0.15);
-  color: var(--brand-secondary);
-  border-radius: 4px;
+  color: var(--warning-text);
 }
 
 /* Position Section */
@@ -1028,8 +743,7 @@
   gap: 1.5rem;
   padding: 1rem;
   background: var(--bg-primary);
-  border-radius: 10px;
-  border-left: 3px solid var(--brand-secondary);
+  border-radius: var(--radius-md);
 }
 
 .mm-position-item {
@@ -1039,10 +753,8 @@
 }
 
 .mm-position-label {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .mm-position-value {
@@ -1076,7 +788,7 @@
   padding: 0.75rem 1.5rem;
   font-size: 1.25rem;
   font-weight: 700;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin-bottom: 0.75rem;
 }
 
@@ -1119,7 +831,7 @@
   padding: 1rem;
   background: rgba(var(--danger-color-rgb), 0.05);
   border: 1px solid rgba(var(--danger-color-rgb), 0.2);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .mm-dispute-item {
@@ -1159,9 +871,9 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
-  background: var(--gradient-primary-button);
+  background: var(--primary-button);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--primary-button-text);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1171,9 +883,7 @@
 }
 
 .mm-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--info-color) 0%, var(--brand-secondary) 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(var(--brand-secondary-rgb), 0.35);
+  background: var(--primary-button-hover);
 }
 
 .mm-btn-primary:disabled {
@@ -1183,12 +893,11 @@
 }
 
 .mm-btn-primary.warning {
-  background: linear-gradient(135deg, var(--warning-color) 0%, var(--warning-color) 100%);
+  background: var(--warning-color);
 }
 
 .mm-btn-primary.warning:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--warning-color) 0%, var(--warning-color) 100%);
-  box-shadow: 0 4px 12px rgba(var(--warning-color-rgb), 0.35);
+  background: var(--warning-color);
 }
 
 .mm-btn-secondary {
@@ -1199,7 +908,7 @@
   padding: 0.625rem 1.25rem;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   font-size: 0.875rem;
   font-weight: 500;
@@ -1217,27 +926,6 @@
   cursor: not-allowed;
 }
 
-.mm-btn-warning {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.25rem;
-  background: rgba(var(--warning-color-rgb), 0.1);
-  border: 1px solid rgba(var(--warning-color-rgb), 0.3);
-  border-radius: 8px;
-  color: var(--warning-color);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mm-btn-warning:hover:not(:disabled) {
-  background: rgba(var(--warning-color-rgb), 0.2);
-  border-color: var(--warning-color);
-}
-
 .mm-btn-danger {
   display: inline-flex;
   align-items: center;
@@ -1246,7 +934,7 @@
   padding: 0.625rem 1.25rem;
   background: rgba(var(--danger-color-rgb), 0.1);
   border: 1px solid rgba(var(--danger-color-rgb), 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--danger-color);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1272,7 +960,7 @@
 
 .mm-withdraw-error {
   color: var(--danger-color);
-  font-size: 0.813rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -1284,7 +972,7 @@
   padding: 1rem;
   background: rgba(var(--success-color-rgb), 0.08);
   border: 1px solid rgba(var(--success-color-rgb), 0.25);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .mm-withdraw-success-icon {
@@ -1308,7 +996,7 @@
 
 .mm-tx-link {
   color: var(--text-accent);
-  font-size: 0.813rem;
+  font-size: 0.8125rem;
   text-decoration: none;
 }
 
@@ -1344,76 +1032,6 @@
 }
 
 /* Encrypted-data section in the detail view */
-.mm-encrypted-section {
-  background: rgba(108, 92, 231, 0.06);
-  border: 1px solid rgba(108, 92, 231, 0.2);
-  border-radius: 12px;
-  padding: 1rem;
-  margin-bottom: 1rem;
-}
-
-.mm-encrypted-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.75rem;
-}
-
-.mm-encrypted-header svg {
-  color: var(--chart-series-d);
-}
-
-.mm-encrypted-hint {
-  margin-left: auto;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.mm-encrypted-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.mm-encrypted-value {
-  color: var(--text-primary);
-  font-size: 0.9rem;
-}
-
-.mm-decrypt-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  background: rgba(108, 92, 231, 0.15);
-  border: 1px solid rgba(108, 92, 231, 0.4);
-  border-radius: 6px;
-  color: var(--chart-series-c);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mm-decrypt-btn:hover {
-  background: rgba(108, 92, 231, 0.25);
-  border-color: var(--chart-series-d);
-}
-
-.mm-decrypting-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
 
 .mm-decrypt-error {
   display: flex;
@@ -1423,16 +1041,7 @@
 
 .mm-decrypt-error-message {
   color: var(--danger-color);
-  font-size: 0.8rem;
-}
-
-.mm-encrypted-placeholder {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-style: italic;
+  font-size: 0.8125rem;
 }
 
 /* Sub Modal (Resolution / Dispute) */
@@ -1453,7 +1062,7 @@
 
 .mm-sub-modal {
   background: var(--bg-secondary);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   width: 100%;
   max-width: 500px;
   max-height: 90vh;
@@ -1464,10 +1073,6 @@
     0 16px 48px rgba(0, 0, 0, 0.4);
   animation: mmSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-}
-
-.mm-sub-modal.mm-dispute-modal {
-  max-width: 560px;
 }
 
 .mm-sub-modal-header {
@@ -1482,7 +1087,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0;
@@ -1507,7 +1112,7 @@
 }
 
 .mm-resolution-hint {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   margin: 0;
   line-height: 1.5;
@@ -1519,7 +1124,7 @@
 
 .mm-outcome-label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-primary);
   margin-bottom: 0.5rem;
@@ -1539,7 +1144,7 @@
   padding: 1rem;
   background: var(--bg-primary);
   border: 2px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -1586,7 +1191,7 @@
 
 .mm-resolution-notes label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-primary);
   margin-bottom: 0.5rem;
@@ -1597,7 +1202,7 @@
   padding: 0.75rem;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   font-size: 0.875rem;
   font-family: inherit;
@@ -1609,211 +1214,12 @@
   border-color: var(--brand-secondary);
 }
 
-/* Dispute Modal Form */
-.mm-dispute-market-info {
-  margin-bottom: 1.25rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.mm-dispute-market-info h4 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 0.5rem 0;
-}
-
-.mm-dispute-current-outcome {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.mm-form-group {
-  margin-bottom: 1rem;
-}
-
-.mm-form-group label {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-}
-
-.mm-required {
-  color: var(--danger-color);
-}
-
-.mm-form-group textarea,
-.mm-form-group input {
-  width: 100%;
-  padding: 0.75rem;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 0.875rem;
-  font-family: inherit;
-}
-
-.mm-form-group textarea {
-  resize: vertical;
-}
-
-.mm-form-group input::placeholder,
-.mm-form-group textarea::placeholder {
-  color: var(--text-muted);
-}
-
-.mm-form-group input:focus,
-.mm-form-group textarea:focus {
-  outline: none;
-  border-color: var(--brand-secondary);
-}
-
-.mm-form-group input.error,
-.mm-form-group textarea.error {
-  border-color: var(--danger-color);
-}
-
-.mm-dispute-info-box {
-  padding: 1rem;
-  background: rgba(var(--brand-secondary-rgb), 0.05);
-  border: 1px solid rgba(var(--brand-secondary-rgb), 0.15);
-  border-radius: 10px;
-  margin-bottom: 1rem;
-}
-
-.mm-dispute-info-box h5 {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--brand-secondary);
-  margin: 0 0 0.5rem 0;
-}
-
-.mm-dispute-info-box ul {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.mm-dispute-info-box li {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin-bottom: 0.25rem;
-}
-
-.mm-dispute-info-box li:last-child {
-  margin-bottom: 0;
-}
-
-/* Dispute Details (for Respond mode) */
-.mm-dispute-details {
-  padding: 1rem;
-  background: rgba(var(--danger-color-rgb), 0.05);
-  border: 1px solid rgba(var(--danger-color-rgb), 0.15);
-  border-radius: 10px;
-  margin-bottom: 1rem;
-}
-
-.mm-dispute-details h5 {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--danger-color);
-  margin: 0 0 0.75rem 0;
-}
-
-.mm-dispute-detail-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.375rem 0;
-  font-size: 0.85rem;
-}
-
-.mm-dispute-detail-item .mm-label {
-  color: var(--text-muted);
-}
-
-.mm-dispute-detail-item span:last-child {
-  color: var(--text-primary);
-}
-
-/* Resolution Options (Accept/Reject) */
-.mm-resolution-options {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.mm-resolution-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.875rem;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mm-resolution-btn:hover:not(:disabled) {
-  border-color: var(--text-secondary);
-}
-
-.mm-resolution-btn.selected.accept {
-  border-color: var(--brand-primary);
-  background: rgba(var(--brand-primary-rgb), 0.1);
-  color: var(--brand-primary);
-}
-
-.mm-resolution-btn.selected.reject {
-  border-color: var(--danger-color);
-  background: rgba(var(--danger-color-rgb), 0.1);
-  color: var(--danger-color);
-}
-
-/* Warning Banner */
-.mm-warning-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.875rem;
-  background: rgba(var(--warning-color-rgb), 0.1);
-  border: 1px solid rgba(var(--warning-color-rgb), 0.3);
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  color: var(--warning-color);
-}
-
-.mm-warning-banner strong {
-  display: block;
-  font-size: 0.875rem;
-  margin-bottom: 0.25rem;
-}
-
-.mm-warning-banner button {
-  background: var(--warning-color);
-  border: none;
-  color: var(--chippr-gunmetal);
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 0.5rem;
-}
-
 /* Error Banner */
 .mm-error-banner {
   padding: 0.875rem;
   background: rgba(var(--danger-color-rgb), 0.1);
   border: 1px solid rgba(var(--danger-color-rgb), 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--danger-color);
   font-size: 0.875rem;
   margin-bottom: 1rem;
@@ -1828,18 +1234,18 @@
 .mm-confirmation-icon {
   font-size: 3rem;
   margin-bottom: 1rem;
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 
 .mm-confirmation h4 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 0.75rem 0;
 }
 
 .mm-confirmation p {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   margin: 0 0 0.5rem 0;
 }
@@ -1849,8 +1255,8 @@
 }
 
 .mm-confirmation-warning {
-  font-size: 0.8rem;
-  color: var(--warning-color);
+  font-size: 0.8125rem;
+  color: var(--warning-text);
 }
 
 /* Success State */
@@ -1878,13 +1284,13 @@
 }
 
 .mm-success-state p {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   margin: 0 0 0.5rem 0;
 }
 
 .mm-success-hint {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
   margin-bottom: 1.5rem !important;
 }
@@ -1946,16 +1352,12 @@
     min-width: auto;
   }
 
-  .mm-refresh-btn {
-    margin-left: 0;
-  }
-
   .mm-content {
     padding: 1rem;
   }
 
   .mm-table {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .mm-table th,
@@ -1982,7 +1384,6 @@
 
   .mm-btn-primary,
   .mm-btn-secondary,
-  .mm-btn-warning,
   .mm-btn-danger {
     width: 100%;
   }
@@ -1994,10 +1395,6 @@
   }
 
   .mm-outcome-options {
-    flex-direction: column;
-  }
-
-  .mm-resolution-options {
     flex-direction: column;
   }
 
@@ -2044,7 +1441,7 @@
 
   .mm-table-row {
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     margin-bottom: 0.75rem;
     padding: 0.875rem;
     background: var(--bg-primary);
@@ -2107,11 +1504,6 @@
     min-height: 40px;
     font-size: 0.8125rem;
   }
-
-  /* Keep the unread accent bar aligned to the card's rounded corner. */
-  .mm-table-row.mm-unread::before {
-    border-radius: 2px 0 0 2px;
-  }
 }
 
 /* Reduced Motion */
@@ -2128,13 +1520,8 @@
   }
 
   .mm-spinner,
-  .mm-spinner-small,
-  .mm-refresh-btn svg.spinning {
+  .mm-spinner-small {
     animation: none;
-  }
-
-  .mm-btn-primary:hover:not(:disabled) {
-    transform: none;
   }
 }
 

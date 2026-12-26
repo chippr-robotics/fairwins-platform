@@ -206,7 +206,7 @@ function PredictList({ params, update, openRow, openEvent, openTicket, onLegacy 
       <div className="predict-panel-header">
         {/* No intro paragraph. The list says what this is, and the builder fee is disclosed where it
             can be stated as a NUMBER — its own line in `TradeConfirm`, before the signature (spec 057). */}
-        <h3>Predict</h3>
+        <h3 className="section-title">Predict</h3>
         {showTrust && <ListTrustChip stamp={stamp} stale={stale} />}
       </div>
 

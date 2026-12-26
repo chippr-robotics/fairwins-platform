@@ -1,7 +1,7 @@
 .account-feed {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
 }
 
@@ -37,7 +37,7 @@
   min-height: 32px;
   padding: 6px 8px;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.75rem;
@@ -68,7 +68,7 @@
   list-style: none;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15));
 }
 
@@ -80,10 +80,10 @@
   min-height: 36px;
   padding: 6px 10px;
   border: none;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
@@ -111,10 +111,10 @@
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .account-feed-search-input:focus-visible {
@@ -146,10 +146,8 @@
 .account-feed-group-header {
   padding: 14px 2px 4px;
   margin: 0;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-muted, var(--text-secondary));
 }
 
@@ -176,7 +174,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   font-weight: 700;
 }
 
@@ -198,13 +196,13 @@
 }
 
 .account-feed-label {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
   font-weight: 600;
 }
 
 .account-feed-amount {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -212,7 +210,7 @@
    One line, ellipsized: the full message lives in the title attribute and in
    My Wagers; the feed row only needs to identify the wager. */
 .account-feed-context {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -271,10 +269,8 @@
 
 /* Which network the entry happened on (spec 092) — text, never color-alone. */
 .account-feed-network {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: var(--text-muted, var(--text-secondary));
 }
 

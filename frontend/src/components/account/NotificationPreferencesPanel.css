@@ -18,7 +18,7 @@
 
 .notif-pref-hint {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -41,13 +41,13 @@
 }
 
 .notif-pref-master-label {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .notif-pref-master-sub {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -59,7 +59,7 @@
   min-height: 24px;
   padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--border-color);
   cursor: pointer;
   flex-shrink: 0;
@@ -129,19 +129,19 @@
 }
 
 .notif-pref-row-label {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
   font-weight: 500;
 }
 
 .notif-pref-row-desc {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
 .notif-pref-row-warn {
   font-size: 0.75rem;
-  color: var(--color-warning);
+  color: var(--warning-text);
 }
 
 /* Segmented three-way control (Push / In-app / Silent) */
@@ -149,7 +149,7 @@
   display: inline-flex;
   flex-shrink: 0;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-secondary, var(--border-color));
 }
@@ -159,7 +159,7 @@
   border: none;
   background: transparent;
   padding: 0.35rem 0.7rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   cursor: pointer;
   transition: background var(--transition-base, 0.2s ease), color var(--transition-base, 0.2s ease);

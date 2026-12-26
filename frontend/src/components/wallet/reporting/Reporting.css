@@ -47,13 +47,13 @@
   flex: none;
 }
 .statement-centre-head h3 {
-  font-size: 1.35rem;
+  font-size: 1.375rem;
   letter-spacing: -0.01em;
   margin: 0;
 }
 .statement-centre-head p {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0.25rem 0 0;
   max-width: 34rem;
 }
@@ -68,10 +68,10 @@
 .statement-secondary-btn,
 .statement-ghost-btn {
   align-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: inline-flex;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   gap: 0.45rem;
   justify-content: center;
@@ -106,10 +106,6 @@
 .statement-ghost-btn:hover {
   color: var(--brand-primary);
 }
-.statement-primary-btn:active:not(:disabled),
-.statement-secondary-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
 .statement-primary-btn:disabled,
 .statement-secondary-btn:disabled {
   cursor: not-allowed;
@@ -131,7 +127,7 @@
   align-items: center;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
   cursor: pointer;
   display: inline-flex;
@@ -156,9 +152,9 @@
 .statement-progress,
 .statement-error {
   align-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   gap: 0.5rem;
   margin: 0;
   padding: 0.7rem 0.9rem;
@@ -195,7 +191,7 @@
 .statement-result {
   background: var(--surface-color, var(--bg-secondary));
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -209,7 +205,7 @@
 .statement-result-icon {
   align-items: center;
   background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--brand-primary);
   display: flex;
   height: 38px;
@@ -222,7 +218,7 @@
 }
 .statement-result-title p {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0.1rem 0 0;
 }
 .statement-result-figures {
@@ -233,17 +229,15 @@
 }
 .statement-result-figures > div {
   background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.7rem;
 }
 .statement-result-figures dt {
   color: var(--text-secondary);
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
 }
 .statement-result-figures dd {
-  font-size: 1.02rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   margin: 0.15rem 0 0;
@@ -273,7 +267,7 @@
   align-items: flex-start;
   color: var(--text-secondary);
   display: flex;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   gap: 0.4rem;
   line-height: 1.4;
 }
@@ -282,7 +276,7 @@
   margin-top: 0.1rem;
 }
 .statement-result-notes .is-warning {
-  color: var(--semantic-warning);
+  color: var(--warning-text);
 }
 .statement-result-actions {
   display: flex;
@@ -293,12 +287,12 @@
 /* -------------------------------------------------------- saved statements */
 
 .statement-saved h4 {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0 0 0.6rem;
 }
 .statement-saved-empty {
   color: var(--text-secondary);
-  font-size: 0.83rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .statement-saved-list {
@@ -313,7 +307,7 @@
   align-items: center;
   background: var(--surface-color, var(--bg-secondary));
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   gap: 0.7rem;
   padding: 0.6rem 0.7rem;
@@ -330,7 +324,7 @@
   min-width: 0;
 }
 .statement-saved-label {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .statement-saved-date {
@@ -345,7 +339,7 @@
 .statement-legal {
   border-top: 1px solid var(--border-color);
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   margin: 0;
   padding-top: 0.8rem;
 }
@@ -370,12 +364,12 @@
   justify-content: space-between;
 }
 .statement-sheet-header h3 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   margin: 0;
 }
 .statement-sheet-context {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   margin: 0.15rem 0 0;
 }
 .statement-sheet-block {
@@ -385,20 +379,18 @@
 }
 .statement-sheet-label {
   color: var(--text-secondary);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
   margin: 0;
-  text-transform: uppercase;
 }
 .statement-sheet-caption {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 .statement-sheet-error {
   color: var(--semantic-loss);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -412,7 +404,7 @@
   align-items: center;
   background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
@@ -438,7 +430,7 @@
   color: var(--brand-primary);
 }
 .statement-type-name {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -455,14 +447,14 @@
   align-items: center;
   background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   border: 1.5px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   cursor: pointer;
   display: inline-flex;
   /* `flex: none` — a wrapping flex row shrinks its items below their content by
      default, which cut the last chip in every row in half. */
   flex: none;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   gap: 0.35rem;
   padding: 0.42rem 0.8rem;
@@ -509,14 +501,14 @@
 }
 .statement-date-range span {
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .statement-date-range input {
   background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   padding: 0.45rem 0.6rem;
 }
 
@@ -524,11 +516,11 @@
   align-items: center;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   gap: 0.5rem;
   padding: 0.55rem 0.75rem;
   width: 100%;
@@ -538,7 +530,7 @@
 }
 .statement-disclosure-value {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   margin-left: auto;
 }
 .statement-disclosure-chevron {
@@ -554,10 +546,10 @@
 .statement-sheet-notice {
   align-items: flex-start;
   background: color-mix(in srgb, var(--semantic-warning) 12%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   display: flex;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   gap: 0.45rem;
   line-height: 1.45;
   margin: 0;
@@ -570,7 +562,7 @@
   color: var(--semantic-loss);
 }
 .statement-sheet-notice svg {
-  color: var(--semantic-warning);
+  color: var(--warning-text);
   flex: none;
   margin-top: 0.1rem;
 }
@@ -591,7 +583,7 @@
 }
 .statement-sheet-foot {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   margin: 0;
   text-align: center;
 }

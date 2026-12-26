@@ -903,7 +903,7 @@ function MarketAcceptanceModal({
                           {isYou && <span className="ma-badge you">You</span>}
                         </span>
                         <span className="ma-participant-status">
-                          {isAccepted ? '✓ Accepted' : '⏳ Pending'}
+                          {isAccepted ? 'Accepted' : 'Pending'}
                         </span>
                       </li>
                     )

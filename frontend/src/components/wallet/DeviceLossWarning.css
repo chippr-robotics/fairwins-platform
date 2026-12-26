@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: 0.6rem;
   padding: 1rem 1.1rem;
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--warning-text) 35%, transparent);
   background: color-mix(in srgb, var(--warning-text) 12%, transparent);
   color: var(--color-text, var(--text-primary));
@@ -16,13 +16,13 @@
 
 .device-loss-warning strong {
   color: var(--warning-text);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .device-loss-warning p {
   margin: 0;
   color: var(--color-text-secondary, var(--text-secondary));
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .device-loss-warning__actions {
@@ -34,12 +34,12 @@
 
 .device-loss-warning .btn {
   appearance: none;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border, var(--border-color));
   background: var(--color-surface, var(--surface-color));
   color: var(--color-text, var(--text-primary));
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.6rem 1rem;
   transition: border-color var(--transition-fast, 0.15s ease), background-color var(--transition-fast, 0.15s ease);

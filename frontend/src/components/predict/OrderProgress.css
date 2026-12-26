@@ -14,7 +14,7 @@
 }
 .order-progress .order-progress-note {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 .order-progress .order-progress-list {
@@ -28,7 +28,7 @@
 .order-progress .order-progress-order {
   background: var(--surface-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -49,7 +49,7 @@
 }
 .order-progress .order-progress-step {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .order-progress .order-progress-step::before {
   content: '○ ' / '';
@@ -69,13 +69,13 @@
 }
 .order-progress .order-progress-ending {
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 700;
   margin: 0;
 }
 .order-progress .order-progress-sentence {
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 /* An ending that needs attention: the opaque warning surface with its own text token (never a tint). */
@@ -83,7 +83,7 @@
 .order-progress .order-progress-order[data-state='not-delivered'] .order-progress-sentence,
 .order-progress .order-progress-order[data-state='failed'] .order-progress-sentence {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
   padding: 0.5rem 0.7rem;
 }
@@ -92,7 +92,7 @@
   align-self: flex-start;
   color: var(--accent-color);
   display: inline-flex;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   min-height: 44px;
 }
 .order-progress .order-progress-link:focus-visible,
@@ -104,10 +104,10 @@
   align-self: flex-start;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   min-height: 44px;
   padding: 0.3rem 0.8rem;
 }

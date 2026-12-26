@@ -41,9 +41,8 @@ class ErrorBoundary extends Component {
       return (
         <div className="error-boundary" role="alert">
           <div className="error-boundary-content">
-            <div className="error-icon" aria-hidden="true">⚠️</div>
             <h1>Something went wrong</h1>
-            <p>We're sorry, but something unexpected happened.</p>
+            <p>This page stopped working. Try again, or go back to the home page.</p>
             
             {this.state.error && (
               <details className="error-details">
@@ -64,7 +63,7 @@ class ErrorBoundary extends Component {
                 Try again
               </button>
               <button onClick={() => window.location.href = '/'} className="home-button">
-                Go to home
+                Go to home page
               </button>
             </div>
           </div>

@@ -7,7 +7,6 @@ vi.mock('../hooks/useSelectableAssets', async () => await import('./helpers/sele
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import Button from '../components/ui/Button'
-import StatusIndicator from '../components/ui/StatusIndicator'
 
 // Mock the open-challenge flow hooks so OpenChallengeModal renders deterministically
 // for the accessibility checks below (no chain/IPFS). Mirrors
@@ -63,44 +62,12 @@ describe('Accessibility Compliance Tests', () => {
     })
   })
 
-  describe('StatusIndicator Accessibility', () => {
-    it('has no axe violations for active status', async () => {
-      const { container } = render(<StatusIndicator status="active" />)
-      const results = await axe(container)
-      expect(results).toHaveNoViolations()
-    })
-
-    it('has no axe violations for pending status', async () => {
-      const { container } = render(<StatusIndicator status="pending" />)
-      const results = await axe(container)
-      expect(results).toHaveNoViolations()
-    })
-
-    it('has no axe violations for failed status', async () => {
-      const { container } = render(<StatusIndicator status="failed" />)
-      const results = await axe(container)
-      expect(results).toHaveNoViolations()
-    })
-
-    it('has no axe violations for all status types', async () => {
-      const statuses = ['active', 'pending', 'reviewing', 'cancelled', 'executed', 'forfeited', 'completed', 'failed']
-      
-      for (const status of statuses) {
-        const { container, unmount } = render(<StatusIndicator status={status} />)
-        const results = await axe(container)
-        expect(results).toHaveNoViolations()
-        unmount()
-      }
-    })
-  })
-
   describe('WCAG Compliance Rules', () => {
     it('ensures color contrast meets WCAG AA standards', async () => {
       // axe will check color-contrast rule by default
       const { container } = render(
         <div>
           <Button>High Contrast Button</Button>
-          <StatusIndicator status="active" />
         </div>
       )
       
@@ -129,7 +96,6 @@ describe('Accessibility Compliance Tests', () => {
       const { container } = render(
         <div>
           <Button loading ariaLabel="Submitting form">Submit</Button>
-          <StatusIndicator status="pending" />
         </div>
       )
       
@@ -200,41 +166,6 @@ describe('Accessibility Compliance Tests', () => {
       const button = container.querySelector('button')
       
       expect(button).toHaveAttribute('aria-busy', 'true')
-    })
-
-    it('hides decorative icons from screen readers', () => {
-      const { container } = render(<StatusIndicator status="active" />)
-      const icon = container.querySelector('[aria-hidden="true"]')
-      
-      expect(icon).not.toBeNull()
-    })
-  })
-
-  describe('Color Independence', () => {
-    it('status indicators include both icon and text', () => {
-      const { container } = render(<StatusIndicator status="active" />)
-      
-      // Should have both icon (aria-hidden) and visible text
-      const icon = container.querySelector('[aria-hidden="true"]')
-      const textContent = container.textContent
-      
-      expect(icon).not.toBeNull()
-      expect(textContent).toContain('Active')
-    })
-
-    it('never relies on color alone for status', () => {
-      const statuses = ['active', 'pending', 'failed']
-
-      statuses.forEach(status => {
-        const { container, unmount } = render(<StatusIndicator status={status} />)
-
-        // Each status should have an icon
-        const icon = container.querySelector('[aria-hidden="true"]')
-        expect(icon).not.toBeNull()
-        expect(icon.textContent).not.toBe('')
-
-        unmount()
-      })
     })
   })
 })

@@ -16,7 +16,6 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { encodeFunctionData, toHex } from 'viem'
 import { isAddress } from '../../lib/evm/address'
 import { errorParser } from '../../lib/evm/revertParser'
@@ -188,9 +187,8 @@ function safeNormalize(input) {
   }
 }
 
-export default function CallsignPanel() {
+export default function CallsignPanel({ onUpgrade }) {
   const { address: account, sendCalls, provider, chainId, isConnected } = useWallet()
-  const navigate = useNavigate()
 
   // Current-user membership tier (read via the shared role-details hook).
   const { getRoleDetails } = useRoleDetails()
@@ -569,15 +567,14 @@ export default function CallsignPanel() {
     body = (
       <div className="callsign-panel__gate" role="note" data-testid="callsign-upgrade">
         <p>
-          Callsigns are a <strong>Gold-tier</strong> perk. Upgrade to Gold or above to claim your
-          optional <code>%callsign</code>. You never need one to wager — it is purely a convenience.
+          Callsigns need a Gold or Platinum membership. You never need one to wager.
         </p>
         <button
           type="button"
-          className="btn btn-primary"
-          onClick={() => navigate('/wallet?tab=membership')}
+          className="callsign-panel__gate-btn"
+          onClick={onUpgrade}
         >
-          Go to Membership
+          Get Gold membership
         </button>
       </div>
     )
@@ -756,7 +753,7 @@ export default function CallsignPanel() {
 
   return (
     <section
-      className="callsign-panel section"
+      className="callsign-panel"
       aria-label="Callsign"
       data-testid="callsign-panel"
     >
@@ -766,8 +763,8 @@ export default function CallsignPanel() {
       {/* The heading already says "(optional)", so this says it once more only in the form that
           matters — nothing on the platform requires one — and stops. */}
       <p className="section-description">
-        A memorable handle like <code>%chipprbots</code> others can use to find you. Nothing requires
-        one, and you can change or release yours at any time.
+        A name like <code>%chipprbots</code> that others can use to find you. You can change or
+        release it at any time.
       </p>
 
       {body}

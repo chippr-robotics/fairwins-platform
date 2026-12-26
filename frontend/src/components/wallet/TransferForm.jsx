@@ -58,7 +58,7 @@ function groupNotice(summary) {
  */
 export default function TransferForm({ onSent }) {
   const {
-    send, status, error, quoteGaslessForAsset, balanceOf, refreshBalances, tokens, isPasskey,
+    send, status, error, quoteGaslessForAsset, balanceOf, refreshBalances, tokens,
   } = useTransfer()
   const { address, chainId } = useWallet()
   const { identity, isVault, operateAsPersonal, operateAsVault, operateAsLegacy, operateAsHardware } = useActiveAccount()
@@ -388,7 +388,7 @@ export default function TransferForm({ onSent }) {
         )
       } else {
         showNotification(
-          `Sent ${amount} ${symbol} to ${short(toResolved)}${res.route === 'gasless' ? ' (gasless)' : ''}.`,
+          `Sent ${amount} ${symbol} to ${short(toResolved)}${res.route === 'gasless' ? ', with no network fee' : ''}.`,
           'success',
         )
       }
@@ -436,7 +436,7 @@ export default function TransferForm({ onSent }) {
           disabled={busy}
         />
         {gasless ? (
-          <span className="pt-badge pt-badge-gasless">⚡ Gasless{isPasskey ? ' · sponsored' : ''}</span>
+          <span className="pt-badge pt-badge-gasless">Sponsored — no network fee</span>
         ) : (
           <span className="pt-badge pt-badge-fee">Network fee applies</span>
         )}
@@ -652,7 +652,7 @@ export default function TransferForm({ onSent }) {
             <div className="pt-preview-row"><span className="k">Network</span><span className="v">{selectedAsset?.networkName}</span></div>
             <div className="pt-preview-row">
               <span className="k">Fee</span>
-              <span className="v">{gasless ? 'Gasless — no network fee' : `You pay the ${tokens.native} network fee`}</span>
+              <span className="v">{gasless ? 'Sponsored — no network fee' : `You pay the ${tokens.native} network fee`}</span>
             </div>
             {isVault && (
               <div className="pt-preview-row">

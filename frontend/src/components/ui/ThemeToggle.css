@@ -9,10 +9,15 @@
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   line-height: 1;
   transition: background var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
   flex-shrink: 0;
+}
+
+/* Outranks the global phone rule that pads every button, which would squeeze the icon out. */
+.theme-toggle:not([role='switch']) {
+  padding: 0;
 }
 
 .theme-toggle:hover {
@@ -20,38 +25,14 @@
   background: var(--surface-color, var(--bg-secondary));
 }
 
-.theme-toggle:active {
-  transform: scale(0.95);
-}
-
 .theme-toggle:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 
-.theme-toggle-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform var(--transition-base);
-}
-
-.theme-toggle:hover .theme-toggle-icon {
-  transform: rotate(-15deg);
-}
-
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
-  .theme-toggle,
-  .theme-toggle-icon {
+  .theme-toggle {
     transition: none;
-  }
-
-  .theme-toggle:hover .theme-toggle-icon {
-    transform: none;
-  }
-
-  .theme-toggle:active {
-    transform: none;
   }
 }

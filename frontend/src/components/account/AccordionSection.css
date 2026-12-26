@@ -7,20 +7,19 @@
 .accordion-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .acc {
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-color);
   overflow: hidden;
-  transition: border-color var(--transition-fast, 0.15s ease), box-shadow var(--transition-fast, 0.15s ease);
+  transition: border-color var(--transition-fast, 0.15s ease);
 }
 
 .acc[data-open='true'] {
   border-color: color-mix(in srgb, var(--brand-primary) 45%, var(--border-color));
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
 }
 
 /* --- Header --- */
@@ -43,7 +42,7 @@
   cursor: pointer;
   color: var(--text-primary);
   font: inherit;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   transition: background-color var(--transition-fast, 0.15s ease);
   -webkit-tap-highlight-color: transparent;
 }
@@ -64,7 +63,7 @@
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
   color: var(--brand-primary);
 }
@@ -78,7 +77,7 @@
 }
 
 .acc__title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.3;
@@ -88,7 +87,7 @@
    phone hides the very thing it exists to show. Wrap to two lines instead, and only
    clip beyond that. */
 .acc__summary {
-  font-size: 12.5px;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
   line-height: 1.35;
   overflow: hidden;
@@ -100,11 +99,11 @@
 
 .acc__badge {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   white-space: nowrap;
 }
 
@@ -131,7 +130,7 @@
 }
 
 :root.theme-dark .acc__badge--warn {
-  color: var(--semantic-warning);
+  color: var(--warning-text);
 }
 
 :root.theme-dark .acc__badge--ok {
@@ -180,7 +179,6 @@
 
 /* Panels inside a section supply their own heading via the trigger — drop the
    legacy in-body heading spacing so the body starts flush. */
-.acc__body > .section,
 .acc__body > section {
   margin: 0;
   padding: 0;

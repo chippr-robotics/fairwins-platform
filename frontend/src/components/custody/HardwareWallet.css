@@ -26,7 +26,7 @@
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   flex-wrap: wrap;
 }
 
@@ -46,23 +46,21 @@
 
 .hw-list__label {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .hw-list__detail {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   opacity: 0.75;
   word-break: break-all;
 }
 
 .hw-vendor-badge {
   flex-shrink: 0;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   padding: 0.2rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid currentColor;
 }
 
@@ -87,12 +85,12 @@
 
 .hw-list__remove {
   flex-shrink: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   padding: 0.4em 1em;
 }
 
 .hw-list__confirm button {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding: 0.35em 0.9em;
 }
 
@@ -104,7 +102,7 @@
 }
 
 .hw-list__confirm-text {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   opacity: 0.85;
 }
 
@@ -123,12 +121,12 @@
 
 .hw-step__lead {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.9375rem;
 }
 
 .hw-step__hint {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   opacity: 0.75;
 }
 
@@ -145,7 +143,7 @@
   gap: 0.3rem;
   padding: 0.9rem 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   text-align: left;
   background: transparent;
   cursor: pointer;
@@ -166,7 +164,7 @@
 }
 
 .hw-vendor-option__hint {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   opacity: 0.75;
   line-height: 1.35;
 }
@@ -177,12 +175,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .hw-error {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--danger-color);
 }
 
@@ -199,7 +197,7 @@
   display: inline-flex;
   gap: 0;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   overflow: hidden;
   align-self: flex-start;
 }
@@ -207,7 +205,7 @@
 .hw-scheme-toggle__option {
   border: none;
   background: transparent;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   padding: 0.35rem 0.9rem;
   cursor: pointer;
 }
@@ -235,7 +233,7 @@
   gap: 0.6rem;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .hw-account-row__main {
@@ -255,11 +253,11 @@
 
 .hw-account-row__address {
   font-family: var(--font-mono);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .hw-account-row__path {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   /* A token, not opacity: 65% opacity over the card measured below AA (found by the spec-111
      pick-step axe scan, which spec 085's own flow never ran). --text-muted clears AA on both themes. */
   color: var(--text-muted);
@@ -273,21 +271,19 @@
 }
 
 .hw-account-row__known {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   opacity: 0.7;
 }
 
 .hw-account-row__balance {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
 .hw-load-more {
   align-self: center;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   padding: 0.45em 1.1em;
 }
 
@@ -295,12 +291,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .hw-field input {
   padding: 0.5rem 0.6rem;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: transparent;
   color: inherit;
@@ -321,7 +317,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 480px) {

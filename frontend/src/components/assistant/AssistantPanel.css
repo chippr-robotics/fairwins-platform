@@ -16,14 +16,14 @@
 .assistant-panel__lead,
 .assistant-panel__empty {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0 0 0.7rem;
 }
 
 .assistant-panel__list {
   color: var(--text-secondary);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0 0 0.9rem;
   padding-left: 1.1rem;
@@ -34,7 +34,7 @@
 }
 
 .assistant-panel__list code {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
@@ -65,7 +65,7 @@
    alone. */
 .assistant-panel__bubble {
   border-radius: var(--radius-md);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0;
   max-width: 88%;
@@ -95,7 +95,7 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
   color: var(--accent-color);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   padding: 0.2rem 0.6rem;
   text-decoration: none;
 }
@@ -107,14 +107,14 @@
 /* Repeated under every reply, on purpose: a single notice at the top scrolls away. */
 .assistant-panel__disclaimer {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.4;
   margin: 0;
 }
 
 .assistant-panel__pending {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .assistant-panel__error p {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0 0 0.4rem;
 }
@@ -142,7 +142,7 @@
 
 .assistant-panel__hint {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -164,7 +164,7 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   padding: 0.55rem 0.65rem;
   resize: vertical;
   width: 100%;
@@ -190,7 +190,7 @@
    (Teal 700), never --brand-primary. */
 .assistant-panel__provider {
   color: var(--accent-color);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   margin: -0.35rem 0 0.7rem;
@@ -231,7 +231,7 @@
 }
 
 .assistant-panel__offer p {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   margin: 0 0 0.5rem;
 }
@@ -247,7 +247,7 @@
   background: var(--bg-tertiary);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   margin: 0.6rem 0 0;
   padding: 0.45rem 0.65rem;
@@ -273,13 +273,13 @@
   align-items: center;
   color: var(--text-secondary);
   display: flex;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   gap: 0.5rem;
 }
 
 .assistant-panel__sources {
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   line-height: 1.6;
   margin: 0;
 }
@@ -287,7 +287,7 @@
 /* "read" / "could not be read" — opaque status chips, never a zero. */
 .assistant-panel__chip {
   border-radius: var(--radius-full);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 0.1rem 0.5rem;
   white-space: nowrap;

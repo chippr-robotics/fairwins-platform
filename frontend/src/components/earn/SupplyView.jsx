@@ -107,6 +107,7 @@ import {
   poolKindsPresent,
 } from '../../lib/liquidity/poolSearch'
 import './Supply.css'
+import NavIcon from '../nav/NavIcon'
 
 /**
  * The amount-entry + confirm step, loaded on demand.
@@ -732,7 +733,7 @@ export default function SupplyView({ tokenFilter: initialTokenFilter = null, cat
         <div className="supply-toolbar">
           <div className="supply-search">
             <span className="supply-search-icon" aria-hidden="true">
-              🔍
+              <NavIcon name="search" size={16} />
             </span>
             <input
               type="search"

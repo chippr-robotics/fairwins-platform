@@ -1,7 +1,7 @@
 /* Badge Base Styles */
 .badge {
   padding: 0.25rem 0.75rem;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   font-size: 0.875rem;
   font-weight: 600;
   display: inline-flex;

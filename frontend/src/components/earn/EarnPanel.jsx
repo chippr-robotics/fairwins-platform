@@ -65,24 +65,14 @@ export default function EarnPanel() {
   const tokenFilter = searchParams.get('token') || null
 
   return (
-    <div className="earn-panel section">
+    <div className="earn-panel">
       <div className="earn-header">
-        <h2 className="earn-title">
+        <h2 className="section-title">
           Earn
           <InfoTip label="About Earn" className="earn-info">
             {EARN_TIPS.earn}
           </InfoTip>
         </h2>
-        {/* The pitch belongs on the hub, where a member is still choosing between
-            areas. Inside an area they have already chosen, it is a line of prose
-            between them and the thing they came for — so it stops there rather
-            than riding along on every view. */}
-        {view === 'home' && (
-          <p className="earn-subtitle">
-            Put money you are not using to work and earn a return — you stay in control the whole
-            time.
-          </p>
-        )}
       </div>
 
       {view === 'home' && (
@@ -90,14 +80,14 @@ export default function EarnPanel() {
           <button type="button" className="earn-area-card" onClick={() => openView('lend')}>
             <span className="earn-area-name">Lend</span>
             <span className="earn-area-desc">
-              Deposit into a managed lending vault and earn interest. Withdraw any time.
+              Deposit into a lending vault and earn interest. Withdraw any time.
             </span>
           </button>
 
           <button type="button" className="earn-area-card" onClick={() => openView('rewards')}>
             <span className="earn-area-name">Rewards</span>
             <span className="earn-area-desc">
-              See bonus tokens your deposits have earned and claim them to your wallet.
+              Claim the bonus tokens your deposits have earned.
             </span>
           </button>
 
