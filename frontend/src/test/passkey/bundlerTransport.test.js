@@ -13,6 +13,7 @@ import {
   isTerminalBundlerError,
   TERMINAL_BUNDLER_CODES,
 } from '../../lib/passkey/bundlerTransport.js'
+import { rpcAnswer } from '../fixtures/bundler'
 
 const rpcError = (code, message = 'nope') => Object.assign(new Error(message), { code })
 
@@ -60,10 +61,13 @@ describe('bundlerTransport', () => {
   it('two URLs build a fallback in DECLARED ORDER, never re-ranked', () => {
     // rank:false matters — re-ranking by latency would silently move submissions onto a third
     // party we deliberately listed as the backup.
-    const httpImpl = vi.fn((u) => ({ url: u }))
+    const httpImpl = vi.fn((url) => (config) => ({ url, config }))
     const fallbackImpl = vi.fn((transports, opts) => ({ transports, opts }))
     const t = bundlerTransport(['https://ours.example', 'https://backup.example'], { httpImpl, fallbackImpl })
-    expect(t.transports).toEqual([{ url: 'https://ours.example' }, { url: 'https://backup.example' }])
+    expect(t.transports.map((transport) => transport({ chain: 1 }))).toEqual([
+      expect.objectContaining({ url: 'https://ours.example', config: { chain: 1 } }),
+      expect.objectContaining({ url: 'https://backup.example' }),
+    ])
     expect(t.opts.rank).toBe(false)
     expect(t.opts.shouldThrow).toBe(isTerminalBundlerError)
   })
@@ -87,5 +91,19 @@ describe('bundlerTransport', () => {
     // OUR predicate rather than by importing viem's internals, which are not a public contract.
     expect(isTerminalBundlerError(rpcError(-32500))).toBe(true)
     expect(isTerminalBundlerError(rpcError(-32507))).toBe(true) // invalid signature — same op, same answer
+  })
+
+  it('marks a refusal only when an earlier bundler left the SAME send unanswered (B-054)', async () => {
+    const answers = { a: new Error('no answer'), b: rpcAnswer(-32500, 'AA21') }
+    const httpImpl = (url) => () => ({ request: async () => { throw answers[url.at(-1)] } })
+    const { transports } = bundlerTransport(['https://a', 'https://b'], { httpImpl, fallbackImpl: (list) => ({ transports: list }) })
+    const [a, b] = transports.map((transport) => transport({}))
+    const ask = (from, method, params) => from.request({ method, params }).catch((err) => Boolean(err.earlierUnanswered))
+    const [op, other, estimate] = [[1], [2], [3]]
+    await ask(a, 'eth_sendUserOperation', op)
+    expect(await ask(b, 'eth_sendUserOperation', other)).toBe(false)
+    await ask(a, 'eth_estimateUserOperationGas', estimate)
+    expect(await ask(b, 'eth_estimateUserOperationGas', estimate)).toBe(false)
+    expect(await ask(b, 'eth_sendUserOperation', op)).toBe(true)
   })
 })

@@ -600,8 +600,15 @@ clamped to per-service caps) and never stores a second rate.
   - If sponsorship is refused for a sponsorship reason (`AA3x`, "paymaster deposit too low"),
     `sendPasskeyBatch` rebuilds **without** the paymaster and retries once, emitting
     `sponsored: false`.
+  - The same happens when the paymaster endpoint or the bundler does not answer. The retry carries
+    the **same nonce**, so only one of the two can execute. Without a nonce to pin, it is not made
+    once a signed operation may have landed.
   - Simulation reverts (`AA1x`/`AA2x`, "execution reverted") are **not** retried; they are real
-    failures.
+    failures. Neither is a closed passkey prompt: the member said no.
+  - `lib/passkey/sendError.js#readSendError` is the one reader of these errors. The error type
+    decides first: only a JSON-RPC answer (`RpcRequestError`) is the bundler's word, and codes count
+    only as whole words in it. A timeout or an HTTP error is always "unknown", whatever its text or
+    viem's own class name says.
   - The progress overlay discloses "Gas sponsored" or "You pay gas"; the transfer form badges
     "⚡ Gasless · sponsored".
 
@@ -754,10 +761,13 @@ sequenceDiagram
   SB-->>UI: included {txHash} | failed {reason} | stalled {lastKnown}
 ```
 
-Two points to remember:
+Three points to remember:
 
 - An on-chain UserOp revert **returns** `{state:'failed'}`; it does not throw. Only pre-submit and
   submit errors throw.
+- A send that was signed and not refused outright throws `OUTCOME_UNRESOLVED`, after an `unresolved`
+  event. That includes `AA25`, "already known", and a refusal by a second bundler after the first did
+  not answer. An ordinary error means that nothing can still land.
 - `bundlerTransport` fails over across several bundler URLs, except on terminal JSON-RPC codes
   (`-32500…-32507`, `-32521`, `-32602`, `-32601`).
 
@@ -838,9 +848,11 @@ stateDiagram-v2
   confirming --> failed: failed (reason)
   confirming --> stalled: no answer by 90 s
   signing --> failed: throw — ceremony cancelled or submission refused
+  signing --> unconfirmed: unresolved — signed, no clear answer
   confirmed --> [*]
   failed --> [*]
   stalled --> [*]: unknown — never rendered as success
+  unconfirmed --> [*]: shown as Not confirmed; a later failTx does not change it
 ```
 
 ### 9.2 Final states by rail
@@ -848,7 +860,7 @@ stateDiagram-v2
 | Rail | Success | Failure | Unknown / pending |
 |---|---|---|---|
 | Signer | `waitForReceipt` → receipt `status: 1` | `status: 0` throws `CALL_EXCEPTION`, decoded via `revertError` | — |
-| Passkey | `included {txHash}` | `failed {reason}` (returned, not thrown) | `stalled {lastKnown}` |
+| Passkey | `included {txHash}` | `failed {reason}` (returned, not thrown) | `stalled {lastKnown}`, or throws `OUTCOME_UNRESOLVED` |
 | Intent | gateway `confirmed` (only on mined) | `failed`, or a `RelayRejected` code | `queued`/`submitted`; client `expired` at 180 s |
 | Vault | `{kind:'proposed'}` → later `ExecutionSuccess` | guard or Safe revert | awaiting approvals |
 | Mini-app `wallet.submit` | `SubmitResult.wait()` resolves at **broadcast + receipt** | rejects; `wait()` rejects for `proposed` | the app must race its own timeout |
