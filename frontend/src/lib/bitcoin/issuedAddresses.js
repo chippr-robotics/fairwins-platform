@@ -25,8 +25,11 @@ export function keyInUse(account) {
  */
 export function issuedByKeyInUse({ store, account, networkId, key }) {
   const ledger = store.get(account, networkId)
-  if (!key || ledger.seedId === key.seedId || ledger.issued.length === 0) return ledger.issued
+  if (!key || ledger.seedId === key.seedId) return ledger.issued
+  // Before anything is concluded from the other ledger, an empty one included.
+  const own = store.parked(account, networkId, key.seedId)
+  if (own?.issued) return own.issued
+  if (ledger.issued.length === 0) return []
   // A ledger from before they were per key names none. With one key here it can only be that one's.
-  if (!ledger.seedId && key.only) return ledger.issued
-  return store.parked(account, networkId, key.seedId)?.issued ?? null
+  return !ledger.seedId && key.only ? ledger.issued : null
 }

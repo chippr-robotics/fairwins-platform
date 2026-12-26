@@ -93,6 +93,27 @@ describe('sendPasskeyBatch never-stranded fallback (spec 050)', () => {
     expect(buildAccount).toHaveBeenCalledTimes(1)
   })
 
+  it('stopped during the self-funded retry: still its own error', async () => {
+    const stop = new Error('switched to another key')
+    const client = (sendUserOperation) => ({ ...receiptOk('0xtx'), sendUserOperation })
+    const buildAccount = vi.fn(async ({ deps }) =>
+      deps.noPaymaster
+        ? {
+            sponsored: false,
+            bundlerClient: client(async () => {
+              try {
+                deps.beforeSend()
+              } catch (cause) {
+                throw new Error('Failed to request credential', { cause })
+              }
+            }),
+          }
+        : { sponsored: true, bundlerClient: client(async () => { throw new Error('HTTP request failed') }) }
+    )
+    await expect(run({ buildAccount, beforeSend: () => { throw stop } })).rejects.toBe(stop)
+    expect(buildAccount).toHaveBeenCalledTimes(2)
+  })
+
   it('does not fall back when the op was never sponsored (self-funded already)', async () => {
     const selfClient = { ...receiptOk('0xtx'), sendUserOperation: vi.fn().mockRejectedValue(new Error('HTTP request failed')) }
     const buildAccount = vi.fn().mockResolvedValueOnce({ bundlerClient: selfClient, sponsored: false })

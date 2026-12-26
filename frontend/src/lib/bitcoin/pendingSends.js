@@ -66,6 +66,7 @@ export function pendingSendStore(storage) {
     },
     /** Since when the network has said it does not know this one. `undefined` once it does. */
     setMissingSince(account, txid, missingSince) {
+      if (this.list(account).every((r) => !isIt(r, account, txid) || r.missingSince === missingSince)) return
       change(account, txid, (r) => [{ ...r, missingSince }])
     },
   }

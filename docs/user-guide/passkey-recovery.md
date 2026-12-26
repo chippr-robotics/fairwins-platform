@@ -69,7 +69,8 @@ key locked.
   section).
 - Before you remove a passkey, read the warning. Two passkeys in one browser can
   hold different encryption keys, and removing one can lose the only copy. The
-  warning also appears when the other passkey has not opened its key here yet.
+  warning can also appear for a key saved by an older version of FairWins, until
+  its passkey has opened it here once.
 - Some passkeys cannot hold an encryption key. The app says so.
 
 ## Switch between saved encryption keys

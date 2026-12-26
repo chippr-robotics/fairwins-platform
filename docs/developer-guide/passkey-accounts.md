@@ -99,9 +99,9 @@ accepts the contract-account authorization.
   only if it names the same seed and its passkey stays a controller. A held copy
   counts, because its passkey can switch to it. **A name is not proof**: a copy
   counts only after its passkey has opened it in this browser (`openedAt`), and
-  stops counting when it fails to open. So a copy that was only wrapped, or that
-  no passkey has opened since this rule, keeps the removed passkey's copy and the
-  warning. That costs little; deleting the only usable copy cannot be undone.
+  stops counting when it fails to open. A new copy is read back and opened when it
+  is written, with the key from that same ceremony. One from before this rule, not
+  opened since, keeps the removed passkey's copy and the warning. That costs little; deleting the only usable copy cannot be undone.
   `revokeController` enforces this itself.
 - **`keySwitch.js`** (B-042) — switch this browser, for one passkey, to a held
   seed. `prepareKeySwitch` asks for the passkey once, opens both, and runs

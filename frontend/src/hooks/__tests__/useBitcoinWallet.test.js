@@ -342,8 +342,70 @@ describe('send pipeline (FR-011…FR-014)', () => {
     clock += 1
     await waitFor(() => expect(status()).toBe('unknown'))
     await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+
+    // It comes back: a plan reviewed meanwhile is refused, and its coin cannot be planned again.
+    const again = () => result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 30_000, feeRate: 20 })
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const reviewed = again()
+    expect(reviewed.ok).toBe(true)
+    gateway.lookupAddresses.mockImplementation(() => new Promise(() => {})) // the refresh is not what locks it
     answer.found = true
     await waitFor(() => expect(status()).toBe('pending'))
+    expect(again()).toMatchObject({ ok: false, error: 'insufficient_funds' })
+    expect(result.current.balances.spendableSats).toBe(0)
+    let res
+    await act(async () => { res = await result.current.send.confirmAndSend(reviewed.plan) })
+    expect(res).toEqual({ ok: false, error: 'coins_in_use' })
+    expect(gateway.broadcast).toHaveBeenCalledTimes(1)
+  })
+
+  it('a send that is lost again does not free a coin that another send is using', async () => {
+    let clock = Date.now()
+    const { gateway, ...rest } = { ...makeDeps(fundedGateway()), now: () => clock, pollMaxMs: Number.MAX_SAFE_INTEGER }
+    const found = { first: true, second: true }
+    gateway.broadcast.mockResolvedValueOnce({ ok: true, txid: 'first' }).mockResolvedValueOnce({ ok: true, txid: 'second' })
+    gateway.getTxStatus.mockImplementation(async (_, txid) => ({ ok: true, txid, confirmed: false, found: found[txid] }))
+    const { result } = await unlockHook({ gateway, ...rest })
+    const spendable = () => result.current.balances.spendableSats
+    const status = (txid) => result.current.activity.find((e) => e.txid === txid).status
+    const send = async () => {
+      await waitFor(() => expect(spendable()).toBe(100_000))
+      await act(async () => { await result.current.send.getFeeQuote() })
+      const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+      await act(async () => { await result.current.send.confirmAndSend(plan) })
+    }
+    const lose = async () => {
+      found.first = false
+      const n = gateway.getTxStatus.mock.calls.length
+      await waitFor(() => expect(gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 4))
+      clock += ARRIVAL_GRACE_MS
+      await waitFor(() => expect(status('first')).toBe('unknown'))
+    }
+    await send()
+    await lose()
+    await send()
+    found.first = true
+    await waitFor(() => expect(status('first')).toBe('pending'))
+    const looked = gateway.lookupAddresses.mock.calls.length
+    await lose()
+    await waitFor(() => expect(gateway.lookupAddresses.mock.calls.length).toBeGreaterThan(looked))
+    await act(async () => { await result.current.refresh() })
+    expect(spendable()).toBe(0)
+  })
+
+  it('goes on asking after half an hour, less often', async () => {
+    let clock = Date.now()
+    const deps = { ...makeDeps(fundedGateway()), now: () => clock, pollIntervalMs: 2, pollMaxMs: 10 }
+    const { result } = await unlockHook(deps)
+    await waitFor(() => expect(result.current.balances.spendableSats).toBe(100_000))
+    await act(async () => { await result.current.send.getFeeQuote() })
+    const { plan } = result.current.send.prepare({ destination: TAPROOT_DEST, amountSats: 20_000, feeRate: 10 })
+    await act(async () => { await result.current.send.confirmAndSend(plan) })
+    clock += 1_000
+    const n = deps.gateway.getTxStatus.mock.calls.length
+    await waitFor(() => expect(deps.gateway.getTxStatus.mock.calls.length).toBeGreaterThan(n + 2))
+    deps.gateway.state.confirmed = true
+    await waitFor(() => expect(result.current.activity[0].status).toBe('confirmed'))
   })
 
   it('a record that cannot be written stops no send', async () => {
@@ -371,6 +433,14 @@ describe('send pipeline (FR-011…FR-014)', () => {
       await act(async () => { res = await ready.result.current.send.confirmAndSend(plan) })
       return { ...ready, res, during: real.during }
     }
+
+    it('a brief miss noted by a switch check is forgotten once the wallet sees the send', async () => {
+      const { during } = await sendVia(async (txid) => ({ ok: true, txid }))
+      pendingSendStore().setMissingSince(ACCOUNT, during[0].txid, 1)
+      expect(recorded()[0].missingSince).toBe(1)
+      await waitFor(() => expect(recorded()[0].missingSince).toBeUndefined())
+      expect(recorded()).toHaveLength(1)
+    })
 
     it('is written before the broadcast, and removed once it confirms', async () => {
       const { gateway, during } = await sendVia(async (txid) => ({ ok: true, txid }))

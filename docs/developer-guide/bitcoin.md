@@ -57,7 +57,8 @@ Normative contracts live in `specs/061-bitcoin-transactions/contracts/`:
   send is on its way. It is only a warning: writing it can never stop a send.
 - **"Not known" is not "failed".** `tx_not_found` can mean not arrived yet, replaced or
   evicted, and the transaction may still be mined. After 10 minutes the wallet releases
-  the coins and stops calling the send pending. It never invites the member to resend.
+  the coins and stops calling the send pending. If the network sees it again, it is
+  pending again and takes its coins back: another send with them would replace it. It never invites the member to resend.
   Any other 404 says nothing about the transaction.
 - **Stamps fail-safe.** A coin is spendable only when positively verified
   stamp-free. Degraded/unavailable Stamps recognition ⇒ coins classify

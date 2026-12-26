@@ -155,6 +155,13 @@ describe('MyAccountView — unified account experience (spec 074)', () => {
     expect(screen.getByText('$12.34')).toBeInTheDocument()
   })
 
+  it('says when that total leaves Bitcoin out (B-042)', () => {
+    usePortfolioMock.mockImplementation(() => ({ ...readyPortfolio(), bitcoinLocked: true }))
+    renderView()
+    expect(screen.getByText('Total without Bitcoin')).toBeInTheDocument()
+    expect(screen.queryByText('Total balance')).not.toBeInTheDocument()
+  })
+
   it('never shows a fabricated $0 on the card while the portfolio loads', () => {
     usePortfolioMock.mockImplementation(() => ({ ...readyPortfolio(), status: 'loading', totalUsd: 0 }))
     renderView()

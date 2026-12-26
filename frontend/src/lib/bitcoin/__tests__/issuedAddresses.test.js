@@ -42,6 +42,13 @@ describe('issuedByKeyInUse', () => {
   })
 })
 
+it('back to the first key: its addresses are found, though the other key never had any', () => {
+  store.set(account, networkId, ledger('A', 'mine'))
+  store.forSeed(account, networkId, 'B', () => 'theirs')
+  expect(store.get(account, networkId)).toMatchObject({ seedId: 'B', issued: [] })
+  expect(issued({ seedId: 'A' })).toEqual(addresses('mine'))
+})
+
 describe('keyInUse', () => {
   it('is what the saved keys say, and null when they do not', () => {
     expect(keyInUse(account)).toBe(null)

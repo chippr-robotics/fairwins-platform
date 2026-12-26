@@ -110,7 +110,7 @@ describe('switching keys from Recovery', () => {
 
   it.each([
     [{ ok: true, found: true, confirmed: false }, /^A Bitcoin send has not confirmed\. It can still go through\. You will not see it while the other key is in use; do not send it again\.$/],
-    [{ ok: false, error: 'timeout' }, /^We could not check whether.*do not send it again\.$/],
+    [{ ok: false, error: 'timeout' }, /^We could not check whether an earlier Bitcoin send has confirmed\. You will not see it.*do not send it again\.$/],
   ])('an unsettled Bitcoin send (%o) stops both steps until the member goes on', async (answer, text) => {
     await restoreMasterSeed({ ...at, seed: NEW })
     render(<EncryptionPhrasePanel />)

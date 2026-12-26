@@ -232,7 +232,7 @@ function MyAccountView() {
       )}
 
       <div className="my-account-sticky" ref={stickyRef}>
-        <AccountCardsCarousel activeTotalUsd={activeTotalUsd} />
+        <AccountCardsCarousel activeTotalUsd={activeTotalUsd} withoutBitcoin={Boolean(portfolio.bitcoinLocked)} />
 
         {/* Desktop view switcher (the pt-tabs idiom); hidden ≤768px where
             WalletPage's bottom icon bar carries the same three views. */}

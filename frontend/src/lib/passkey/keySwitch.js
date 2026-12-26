@@ -11,11 +11,10 @@ import { checkSeed } from './seedChecks'
 import { checkPendingSends, pendingSendStore } from '../bitcoin/pendingSends'
 import { createBitcoinGatewayClient } from '../bitcoin/gatewayClient'
 
-const STILL_ON_ITS_WAY =
-  'It can still go through. You will not see it while the other key is in use; do not send it again.'
+const NOT_SEEN = 'You will not see it while the other key is in use; do not send it again.'
 const UNSETTLED = {
-  pending: `A Bitcoin send has not confirmed. ${STILL_ON_ITS_WAY}`,
-  unreadable: `We could not check whether your last Bitcoin send has confirmed. ${STILL_ON_ITS_WAY}`,
+  pending: `A Bitcoin send has not confirmed. It can still go through. ${NOT_SEEN}`,
+  unreadable: `We could not check whether an earlier Bitcoin send has confirmed. ${NOT_SEEN}`,
 }
 
 /**

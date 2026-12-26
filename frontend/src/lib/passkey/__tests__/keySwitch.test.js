@@ -199,6 +199,7 @@ describe('a copy that no longer opens', () => {
 
   it('chosen: refused, and nothing at all is changed', async () => {
     edit(HELD, (list) => breakIt(list[0]))
+    await prepare().catch(() => {}) // the first refusal notes that it is no longer proven
     edit(BLOBS, (blob) => delete blob.seedId) // naming the copy in use would be a change too
     const before = snapshot()
     await expect(prepare()).rejects.toMatchObject({ code: 'cannot-open' })
@@ -305,9 +306,7 @@ describe('a saved copy as a spare', () => {
     expect(removeB()).toBe(false)
     await restoreMasterSeed({ ...at, seed, deps: deps() })
     expect(await inUse()).toEqual(S1)
-    expect(removeB()).toBe(false) // saved, but not opened yet
-    await everySeed()
-    expect(removeB()).toBe(true)
+    expect(removeB()).toBe(true) // read back and opened when it was saved
     expect(blobStore().get(ACCOUNT, 'cred-B')).toBe(null)
     await switchTo(seed)
     expect(await inUse()).toEqual(seed)
@@ -344,6 +343,30 @@ describe('a saved copy as a spare', () => {
     expect(removeB()).toBe(true)
   })
 
+  it.each([
+    ['in use', S1, BLOBS, (blob) => delete blob.openedAt],
+    ['saved', S2, HELD, (list) => delete list[0].openedAt],
+  ])('a copy from before the rule (%s) counts only once it is opened', async (_, seed, key, forget) => {
+    await wrapForController({ account: ACCOUNT, credentialId: 'cred-B', seed, deps: deps() })
+    edit(key, forget)
+    expect(removeB()).toBe(false)
+    await everySeed()
+    expect(removeB()).toBe(true)
+  })
+
+  it('a copy that was not saved as written is not proven', async () => {
+    const storage = {
+      getItem: (k) => localStorage.getItem(k),
+      setItem: (k, v) => {
+        const all = JSON.parse(v)
+        if (k === BLOBS) all[`${ACCOUNT}:cred-B`].ct = btoa('damaged on the way')
+        localStorage.setItem(k, JSON.stringify(all))
+      },
+    }
+    await wrapForController({ account: ACCOUNT, credentialId: 'cred-B', seed: S1, deps: deps({ store: blobStore(storage) }) })
+    expect(blobStore().get(ACCOUNT, 'cred-B').openedAt).toBeUndefined()
+  })
+
   it('the passkey being removed is never its own spare', async () => {
     await everySeed()
     expect(holdsOnlyCopy({ account: ACCOUNT, credentialId: CRED, remaining: [CRED] })).toBe(true)
@@ -365,6 +388,26 @@ describe('a saved copy as a spare', () => {
 })
 
 describe('reading with the other keys', () => {
+  it('a damaged entry is skipped, by every reader, and is still there after every write', async () => {
+    edit(HELD, (list) => list.unshift(null, 7, {}))
+    expect(await everySeed()).toEqual([1, 2])
+    expect(listSavedKeys(at).saved.map((k) => k.ref)).toEqual([seedId(S2)])
+    await switchTo(S2)
+    await restoreMasterSeed({ ...at, seed: new Uint8Array(32).fill(3), deps: deps() })
+    expect(await everySeed()).toEqual([1, 2, 3])
+    expect(JSON.parse(localStorage.getItem(HELD))[`${ACCOUNT}:${CRED}`].slice(0, 3)).toEqual([null, 7, {}])
+  })
+
+  it('nobody knows what a damaged entry was, so removing its passkey still warns', async () => {
+    const b = { account: ACCOUNT, credentialId: 'cred-B' }
+    await wrapForController({ ...b, seed: S1, deps: deps() })
+    await restoreMasterSeed({ ...b, seed: S2, deps: deps() })
+    const only = () => holdsOnlyCopy({ ...at, remaining: ['cred-B'] })
+    expect(only()).toBe(false)
+    edit(HELD, (list) => list.push(null))
+    expect(only()).toBe(true)
+  })
+
   it('opens every saved key with one prompt, and leaves out what does not open', async () => {
     heldSeedStore().append(ACCOUNT, CRED, { v: 1, iv: btoa('0'.repeat(12)), ct: btoa('junk'), seedId: null })
     await everySeed() // the first opening is noted; later ones write nothing

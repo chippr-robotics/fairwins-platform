@@ -131,10 +131,15 @@ export function heldSeedStore(storage = globalThis.localStorage) {
   const read = () => readMap(storage, HELD_KEY)
   const keyOf = (account, credentialId) => `${account.toLowerCase()}:${credentialId}`
   return {
-    list(account, credentialId) {
+    /** Everything that is there, damaged entries too. What is written back must start from this. */
+    all(account, credentialId) {
       const entries = read()[keyOf(account, credentialId)] ?? []
       if (!Array.isArray(entries)) throw new EncryptionUnavailable('the saved encryption keys could not be read. Nothing was changed', 'store-unreadable')
       return entries
+    },
+    /** The entries that can be tried. One without a ciphertext is skipped, and never deleted. */
+    list(account, credentialId) {
+      return this.all(account, credentialId).filter((e) => typeof e?.ct === 'string')
     },
     /** Does any passkey here hold one for this account? Proof that a seed exists. */
     any(account) {
@@ -149,13 +154,13 @@ export function heldSeedStore(storage = globalThis.localStorage) {
         this.note(account, credentialId, { [entry.ct]: { seedId: entry.seedId, openedAt: entry.openedAt } })
         return false
       }
-      const entries = [...this.list(account, credentialId), entry]
+      const entries = [...this.all(account, credentialId), entry]
       storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
       return true
     },
     /** Record what opening entries showed: ciphertext → `{seedId?, openedAt}`. Drops and reorders nothing. */
     note(account, credentialId, facts) {
-      const entries = this.list(account, credentialId).map((e) => (facts[e.ct] ? { ...e, ...facts[e.ct] } : e))
+      const entries = this.all(account, credentialId).map((e) => (facts[e?.ct] ? { ...e, ...facts[e.ct] } : e))
       storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
     },
     /** Every account's saved ciphertexts, to notice another tab adding one. */
@@ -213,7 +218,21 @@ export async function initMasterSeed({ account, credentialId, deps = {} }) {
   const raced = store.get(account, credentialId)
   if (raced) return openActive({ kek, blob: raced, store, account, credentialId, deps })
   store.set(account, credentialId, blob)
+  await proveSaved({ kek, store, account, credentialId, deps })
   return seed
+}
+
+/**
+ * Open the copy just written, from storage, with the key that wrapped it, so that it counts as a spare
+ * from the start. That is as good as a later opening: PRF output is a function of the credential and the
+ * salt alone (every ceremony requires user verification, on which it also depends), and this key came
+ * out of a ceremony with this passkey a moment ago. Failing is no error here: it only stays unproven.
+ */
+async function proveSaved({ kek, store, account, credentialId, deps }) {
+  const blob = store.get(account, credentialId)
+  if (!blob) return
+  const again = await openActive({ kek, blob, store, account, credentialId, deps }).catch(() => null)
+  again?.fill(0)
 }
 
 /** Unwrap or say so. NEVER falls through to different keys (no-silent-wrong-keys invariant). */
@@ -347,6 +366,7 @@ export async function wrapForController({ account, seed, credentialId, deps = {}
     throw new EncryptionUnavailable('this passkey already holds a different encryption key', 'different-seed')
   }
   store.set(account, credentialId, blob)
+  await proveSaved({ kek, store, account, credentialId, deps })
 }
 
 /**
@@ -377,17 +397,22 @@ export async function restoreMasterSeed({ account, credentialId, seed, deps = {}
   const existing = store.get(account, credentialId)
   if (!existing) {
     store.set(account, credentialId, blob)
+    await proveSaved({ kek, store, account, credentialId, deps })
     return done('active')
   }
   const active = await openOrNull(openActive({ kek, blob: existing, store, account, credentialId, deps }))
   if (!active) {
     replaceActive({ account, credentialId, expected: existing, keep: keptCopy(existing, null), next: blob, store, held })
+    await proveSaved({ kek, store, account, credentialId, deps })
     return { ...done('active'), keptUnopened: true }
   }
   if (sameSeed(active, seed)) return done('already-active')
   const saved = await openHeld({ kek, entries: held.list(account, credentialId), held, account, credentialId, deps })
   if (saved.some((s) => sameSeed(s.seed, seed))) return done('already-held')
   held.append(account, credentialId, { ...blob, addedAt: nowIso(), source: 'phrase' })
+  const written = held.list(account, credentialId).filter((e) => e.ct === blob.ct)
+  // As `proveSaved` does.
+  for (const again of await openHeld({ kek, entries: written, held, account, credentialId, deps })) again.seed.fill(0)
   return done('held')
 }
 
@@ -507,7 +532,7 @@ export function applySwitch(plan, deps = {}) {
 
 function copiesOf(account, credentialId, store, held) {
   const active = store.get(account, credentialId)
-  return [...(active ? [active] : []), ...held.list(account, credentialId)]
+  return [...(active ? [active] : []), ...held.all(account, credentialId)]
 }
 
 /** Which seeds are wrapped for this passkey here. `null` for a copy that does not say which it is. */

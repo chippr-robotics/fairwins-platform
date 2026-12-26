@@ -204,7 +204,7 @@ describe('readSeedPhrase', () => {
     }
     await restore(deps({ subtle }))
     await readSeedPhrase({ account: ACCOUNT, credentialId: CRED, deps: deps({ subtle }) })
-    expect(seen).toHaveLength(2)
+    expect(seen).toHaveLength(3) // wrapped, read back, shown
     for (const seed of seen) expect(Array.from(seed)).toEqual(Array(32).fill(0))
   })
 

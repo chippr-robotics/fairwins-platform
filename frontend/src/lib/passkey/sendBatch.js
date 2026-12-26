@@ -140,16 +140,22 @@ export async function sendPasskeyBatch({
   let sponsored = acct.sponsored
   let bundlerClient = acct.bundlerClient
   let hash
+  const send = async () => {
+    try {
+      return await bundlerClient.sendUserOperation({ calls: shaped })
+    } catch (err) {
+      throw stopped ?? err
+    }
+  }
   try {
-    hash = await bundlerClient.sendUserOperation({ calls: shaped })
+    hash = await send()
   } catch (err) {
-    if (stopped) throw stopped
-    if (sponsored && isSponsorshipUnavailable(err)) {
+    if (!stopped && sponsored && isSponsorshipUnavailable(err)) {
       onState?.({ state: LIFECYCLE.DRAFT, route, sponsored: false })
       acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
       sponsored = false
       bundlerClient = acct.bundlerClient
-      hash = await bundlerClient.sendUserOperation({ calls: shaped })
+      hash = await send()
     } else {
       throw err
     }

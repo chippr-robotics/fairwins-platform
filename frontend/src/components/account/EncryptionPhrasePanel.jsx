@@ -479,7 +479,7 @@ export default function EncryptionPhrasePanel() {
             <p key="switched" className="action-sheet__text" role="status" tabIndex={-1} ref={takeFocus}>
               This browser now uses {keyName(prepared.chosen.seedId)} for this account.
               {prepared.plan.keep ? ' The key you used before is still saved here.' : ''}
-              {acceptedSends.length > 0 ? ' Your last Bitcoin send can still go through. Do not send it again.' : ''}
+              {acceptedSends.length > 0 ? ' If your earlier Bitcoin send has not confirmed, it can still go through. Do not send it again.' : ''}
             </p>
             <div className="action-sheet__actions">
               <button type="button" className="btn btn-primary" onClick={close}>
