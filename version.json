@@ -1,7 +1,7 @@
 {
-  "version": "v1.21.3",
+  "version": "v1.21.4",
   "reason": "computed",
   "bump": "patch",
-  "previous": "v1.21.2",
-  "commits": 6
+  "previous": "v1.21.3",
+  "commits": 7
 }
