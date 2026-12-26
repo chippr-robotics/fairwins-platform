@@ -300,6 +300,10 @@ describe('Dashboard Component', () => {
       expect(screen.getByText('Create a wager with a friend')).toBeInTheDocument()
       expect(screen.getByText('How it works')).toBeInTheDocument()
       expect(screen.getByText('Who decides the result')).toBeInTheDocument()
+      // The registry resolves on the first authorised report, so nothing here may promise a
+      // chance to contest it: that promise would decide who a member trusts with their stake.
+      expect(screen.getByText('Either side can report the result. The first report is final.')).toBeInTheDocument()
+      expect(document.querySelector('.welcome-view').textContent).not.toMatch(/challenge|dispute|24 hours/i)
     })
   })
 

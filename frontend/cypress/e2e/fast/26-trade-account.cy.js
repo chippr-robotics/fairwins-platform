@@ -57,6 +57,6 @@ describe('Trade — acting account (no ticket-local picker)', () => {
     cy.get('.trade-panel .trade-terms')
       .should('exist')
       .invoke('text')
-      .should('match', /No network fee|Network fee applies|Multisig proposal/)
+      .should('match', /Sponsored — no network fee|Network fee applies|Multisig proposal/)
   })
 })

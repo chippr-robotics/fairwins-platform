@@ -103,7 +103,16 @@ function AccountCardsCarousel({ activeTotalUsd = null, withoutBitcoin = false })
   useEffect(() => {
     measureScrollIndex()
     window.addEventListener('resize', measureScrollIndex)
-    return () => window.removeEventListener('resize', measureScrollIndex)
+    // The track can also change size on its own: a balance line arriving, or the page around it.
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measureScrollIndex) : null
+    if (observer && trackRef.current) {
+      observer.observe(trackRef.current)
+      Array.from(trackRef.current.children).forEach((card) => observer.observe(card))
+    }
+    return () => {
+      window.removeEventListener('resize', measureScrollIndex)
+      observer?.disconnect()
+    }
   }, [measureScrollIndex, accounts.length])
 
   const rafRef = useRef(0)

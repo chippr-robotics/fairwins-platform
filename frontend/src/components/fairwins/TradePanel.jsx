@@ -444,7 +444,7 @@ function TradePanel() {
     : isLegacy
       ? { className: '', text: 'Network fee applies' }
       : passkeySponsored
-        ? { className: 'trade-terms-gasless', text: 'No network fee' }
+        ? { className: 'trade-terms-gasless', text: 'Sponsored — no network fee' }
         : { className: '', text: 'Network fee applies' }
 
   return (

@@ -103,7 +103,7 @@ describe('TransferForm', () => {
 
     // USDC selected by default (connected-chain stablecoin) with a gasless badge.
     expect(screen.getByLabelText('Asset to send')).toHaveTextContent('USDC')
-    expect(screen.getByText('No network fee')).toBeInTheDocument()
+    expect(screen.getByText('Sponsored — no network fee')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('To'), '0xBbBb000000000000000000000000000000000002')
     await waitFor(() => expect(screenOne).toHaveBeenCalledWith('0xBbBb000000000000000000000000000000000002', 137))
@@ -114,7 +114,7 @@ describe('TransferForm', () => {
     await user.click(preview)
 
     expect(screen.getByText('10 USDC')).toBeInTheDocument()
-    expect(document.querySelector('.pt-preview')).toHaveTextContent('No network fee')
+    expect(document.querySelector('.pt-preview')).toHaveTextContent('Sponsored — no network fee')
 
     await user.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))

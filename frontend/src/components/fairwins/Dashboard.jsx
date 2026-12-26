@@ -265,14 +265,16 @@ function QuickActions({ onAction, actionNeededCount = 0 }) {
 const HOW_IT_WORKS = [
   { title: 'Create', text: 'Set the topic, the stake and who decides the result.' },
   { title: 'Share', text: 'Send a link or QR code. Your friend reviews the terms and stakes their side.' },
-  { title: 'Settle', text: 'The result is reported, can be challenged, and the winner claims the pot.' },
+  { title: 'Settle', text: 'The result is reported and the winner claims the pot.' },
 ]
 
+// The registry resolves a wager on the first authorised report: there is no challenge window, so
+// never write copy that implies one (WagerRegistryCore._declareWinner).
 const WHO_DECIDES = [
-  { title: 'Either party', text: 'Either side reports the result. The other has 24 hours to challenge it.' },
-  { title: 'Creator', text: 'The creator reports the result. The opponent can challenge it.' },
-  { title: 'Opponent', text: 'The opponent reports the result. The creator can challenge it.' },
-  { title: 'Third party', text: 'An address you both trust decides. There is no challenge period.' },
+  { title: 'Either party', text: 'Either side can report the result. The first report is final.' },
+  { title: 'Creator', text: 'The creator reports the result, and it is final.' },
+  { title: 'Opponent', text: 'The opponent reports the result, and it is final.' },
+  { title: 'Third party', text: 'An address you both trust reports the result, and it is final.' },
 ]
 
 function WelcomeView({ onConnect }) {

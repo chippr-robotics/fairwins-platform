@@ -239,6 +239,10 @@ export default function VouchersPage() {
           Give a voucher as a gift, resell it, or redeem it for a membership. The membership itself cannot
           be transferred.
         </p>
+        <p className="vch-sub" role="note" aria-label="Privacy">
+          Buying, transferring and redeeming a voucher are public on-chain. Transferring it to a new wallet and
+          redeeming there avoids a direct link to the wallet that bought it, but the transfer stays visible.
+        </p>
       </header>
 
       {!voucherAvailable && (
@@ -390,10 +394,6 @@ export default function VouchersPage() {
         <p className="vch-help">
           Redeeming burns the voucher and grants the membership to <strong>this connected wallet</strong>
           {account ? ` (${account.slice(0, 6)}…${account.slice(-4)})` : ''}.
-        </p>
-        <p className="vch-help" role="note" aria-label="Privacy">
-          Buying, transferring and redeeming a voucher are public on-chain. Transferring it to a new wallet and
-          redeeming there avoids a direct link to the wallet that bought it, but the transfer stays visible.
         </p>
 
         <div className="vch-myvouchers-head">

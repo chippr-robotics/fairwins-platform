@@ -103,9 +103,9 @@ function signInAndFund({ native = '0' } = {}) {
     sendUsdc('5')
     // The rail is disclosed before the amount is even committed, and again in the preview. Both
     // are asserted because they are what the member reads before authorising.
-    cy.get('.pt-badge-gasless').should('have.text', 'No network fee')
+    cy.get('.pt-badge-gasless').should('have.text', 'Sponsored — no network fee')
     cy.contains('button', /^Preview$/).click()
-    cy.get('.pt-preview', { timeout: 20000 }).should('contain.text', 'No network fee')
+    cy.get('.pt-preview', { timeout: 20000 }).should('contain.text', 'Sponsored — no network fee')
     cy.contains('button', /^Send$/).click()
 
     cy.get('@recipientBefore').then((before) => {

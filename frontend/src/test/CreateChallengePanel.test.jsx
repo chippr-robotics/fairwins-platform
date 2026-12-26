@@ -178,7 +178,7 @@ describe('CreateChallengePanel and an incomplete outcome (spec 126)', () => {
     render(<CreateChallengePanel embedded onClose={() => {}} />)
     fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Rain?' } })
     tapAmount('10')
-    return screen.getByRole('button', { name: /lock in/i })
+    return screen.getByRole('button', { name: /create wager/i })
   }
 
   it('sends once, and a changed input releases it', async () => {

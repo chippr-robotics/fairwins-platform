@@ -289,6 +289,10 @@ async function capture(browser, surface, width, theme) {
     await page.addStyleTag({ content: '.dev-warning-banner,.notification{display:none!important}' })
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(3000)
+    // Balances arrive after first paint: wait for the skeletons to go, so two runs show the same data.
+    await page
+      .waitForFunction(() => !document.querySelector('.portfolio-skeleton') && !/Reading balances/.test(document.body.innerText), null, { timeout: 15_000 })
+      .catch(() => {})
     if (surface.act) await surface.act(page).catch((e) => errors.push(`act: ${String(e.message).split('\n')[0]}`))
     const name = `${surface.name}-${width}-${theme}`
     await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: FULL && surface.name !== 'nav-drawer' })

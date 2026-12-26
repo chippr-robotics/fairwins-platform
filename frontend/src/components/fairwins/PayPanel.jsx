@@ -449,7 +449,7 @@ function PayPanel({ onSuccess }) {
           <div className="pay-confirm-row"><span className="k">Network</span><span className="v">{selectedAsset?.networkName}</span></div>
           <div className="pay-confirm-row">
             <span className="k">Fee</span>
-            <span className="v">{gasless ? 'Gasless — no network fee' : 'You pay the network fee'}</span>
+            <span className="v">{gasless ? 'Sponsored — no network fee' : 'You pay the network fee'}</span>
           </div>
           {note && <div className="pay-confirm-row"><span className="k">Note</span><span className="v">{note}</span></div>}
         </div>

@@ -436,7 +436,7 @@ export default function TransferForm({ onSent }) {
           disabled={busy}
         />
         {gasless ? (
-          <span className="pt-badge pt-badge-gasless">No network fee</span>
+          <span className="pt-badge pt-badge-gasless">Sponsored — no network fee</span>
         ) : (
           <span className="pt-badge pt-badge-fee">Network fee applies</span>
         )}
@@ -652,7 +652,7 @@ export default function TransferForm({ onSent }) {
             <div className="pt-preview-row"><span className="k">Network</span><span className="v">{selectedAsset?.networkName}</span></div>
             <div className="pt-preview-row">
               <span className="k">Fee</span>
-              <span className="v">{gasless ? 'No network fee' : `You pay the ${tokens.native} network fee`}</span>
+              <span className="v">{gasless ? 'Sponsored — no network fee' : `You pay the ${tokens.native} network fee`}</span>
             </div>
             {isVault && (
               <div className="pt-preview-row">

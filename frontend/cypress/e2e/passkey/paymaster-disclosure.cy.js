@@ -48,7 +48,7 @@ import {
   it('[PM-01] paymaster.fallback-disclosed — with no paymaster configured, nothing claims to be sponsored', () => {
     /*
      * The failure this rules out is a badge that reads the FEATURE rather than the DEPLOYMENT.
-     * "No network fee" is derived from `pairNetwork.passkey.sponsorPaymasterUrl`, and a
+     * "Sponsored — no network fee" is derived from `pairNetwork.passkey.sponsorPaymasterUrl`, and a
      * surface that instead derived it from "this is a passkey account" would tell every member of
      * every deployment that their gas is covered — right up until they were asked to fund it.
      *
@@ -86,7 +86,7 @@ import {
      *
      * The badge is the disclosure, it is computed independently of `passkeyReady`
      * (TradePanel.jsx:437-443), and for a passkey session that is neither a vault nor a recovered
-     * account its only two possible values are "No network fee" and "Network fee applies".
+     * account its only two possible values are "Sponsored — no network fee" and "Network fee applies".
      * Asserting the exact one therefore states the whole claim in the flow's name: sponsorship is
      * unavailable, and the member is told they pay.
      */

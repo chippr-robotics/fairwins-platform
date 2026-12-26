@@ -637,7 +637,7 @@ describe('TradePanel — session rails (passkey & gasless)', () => {
     )
     render(<TradePanel />)
 
-    expect(screen.getByText('No network fee')).toBeInTheDocument()
+    expect(screen.getByText('Sponsored — no network fee')).toBeInTheDocument()
     expect(screen.getByText(/One passkey confirmation covers the whole order/)).toBeInTheDocument()
   })
 

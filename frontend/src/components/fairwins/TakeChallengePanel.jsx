@@ -168,9 +168,9 @@ export default function TakeChallengePanel({ code, match, onClose, onBuyMembersh
           <div className="fm-success-actions">
             <span className="fm-label-row">
               {isConnected ? (
-                <button type="button" className="fm-btn-primary" onClick={handleAccept} disabled={busy || blockedResolved || sendLocked}>{busy ? (progress ? `${stepLabel(progress.step)}…` : 'Locking in…') : 'Lock In!'}</button>
+                <button type="button" className="fm-btn-primary" onClick={handleAccept} disabled={busy || blockedResolved || sendLocked}>{busy ? (progress ? `${stepLabel(progress.step)}…` : 'Accepting…') : 'Accept wager'}</button>
               ) : (
-                <button type="button" className="fm-btn-primary" onClick={() => openConnectModal?.()} disabled={blockedResolved}>Connect wallet to Lock In</button>
+                <button type="button" className="fm-btn-primary" onClick={() => openConnectModal?.()} disabled={blockedResolved}>Connect wallet to accept</button>
               )}
               <InfoTip label="About accepting">
                 Accepting binds you as the opponent and escrows your equal stake. Save your code to re-read the terms later.
