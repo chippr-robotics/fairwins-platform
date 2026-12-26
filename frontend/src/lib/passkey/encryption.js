@@ -39,7 +39,7 @@ const NO_SEED = {
   [SEED_STATES.RECORDS_UNREADABLE]:
     'a record saved in this browser could not be read, so we cannot tell whether this account already has an ' +
     'encryption key. No new one was created, and trying again will not help. Restore your key from its phrase under ' +
-    'Recovery ▸ Encryption key phrase, or use another browser',
+    'Recovery ▸ Encryption key phrase. If that is refused too, use another browser',
   [SEED_STATES.NOT_FOUND]:
     'this browser holds no encryption key for this account. If this is your first time, create one under ' +
     'Recovery ▸ Encryption key. If you have used Bitcoin, backup or private wagers before, restore your ' +

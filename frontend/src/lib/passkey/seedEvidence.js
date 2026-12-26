@@ -76,7 +76,7 @@ function remoteSources(account, deps) {
 /**
  * @param {string} account passkey account address
  * @param {object} [deps] { sources, hasVault, bitcoinLedger, heldSeeds, deadlineMs } for tests
- * @returns {Promise<'exists-elsewhere'|'unverified'|'not-found'>} never rejects
+ * @returns {Promise<'exists-elsewhere'|'unverified'|'records-unreadable'|'not-found'>} never rejects
  */
 export async function findSeedEvidence(account, deps = {}) {
   try {

@@ -144,6 +144,12 @@ describe('a missing seed is never replaced silently', () => {
     expect(store.listCredentials(ACCOUNT)).toEqual([])
   })
 
+  it.each(['not-found', 'unverified', 'records-unreadable'])('an account made in this tab gets its first seed when the evidence is %s', async (state) => {
+    const { store, args } = setup(state)
+    await resolveMasterSeed({ ...args, deps: { ...args.deps, isNewAccount: () => true } })
+    expect(store.listCredentials(ACCOUNT)).toEqual([CRED_A])
+  })
+
   it('a second call that was still checking uses the copy the first one wrote', async () => {
     const { store, args } = setup('not-found')
     const slow = { ...args.deps, isNewAccount: () => true, findSeedEvidence: () => new Promise((r) => setTimeout(() => r('not-found'), 60)) }
