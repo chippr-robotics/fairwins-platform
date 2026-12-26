@@ -343,7 +343,7 @@ Therefore:
 |---|---|---|
 | Every member call returns `503 member_api_unconfigured` | `MEMBER_API_ENABLED` unset, or the unit restarted without the env | Check `/status`; re-apply the env; restart the unit (4.1). |
 | Every call returns `503 member_api_killed` | The module killswitch is on | Confirm it was intentional. If not, clear it and restart. |
-| Widespread `503 auth_unverifiable` | Reference-chain RPC is failing; account-code reads and ERC-1271 checks cannot run. This includes key revocation: replay revocations once it recovers | **Do not "fix" this by accepting the signatures.** Check the RPC endpoint; this is a correct answer to an unknown. |
+| Widespread `503 auth_unverifiable` | Reference-chain RPC is failing; account-code reads and ERC-1271 checks cannot run. This includes key revocation: replay revocations once it recovers. Log lines `did not answer; trying it last` name the endpoint; rate-limit errors are answers and log no such line | **Do not "fix" this by accepting the signatures.** Check the RPC endpoint; this is a correct answer to an unknown. |
 | Widespread `503 membership_unreadable` | Same RPC failure on the membership read | Same. A tier that cannot be read is not tier 0. |
 | Widespread `403 sanctioned_signer` | Screening source misconfigured or answering wrongly | Screening fails closed by design. Investigate the source; do not bypass. |
 | Sustained `429` from one account | One member's agent is hot-looping | Confirm from quota counters; contact the member. Kill the module (3.4) only if the gateway is degraded. |

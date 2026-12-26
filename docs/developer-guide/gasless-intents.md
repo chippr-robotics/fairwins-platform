@@ -63,9 +63,36 @@ code; an ERC-1271 call that cannot be made there is now `503`, not `invalid_sign
 This is stricter than the contracts, which accept an ECDSA match without looking at the account. See
 `specs/126-retired-key-verdicts-and-frame-reads/research.md` R4.
 
+**What counts as the account saying no.** An empty or non-magic return, or a call the node executed
+and saw fail: JSON-RPC code 3, hex revert data, or a node message saying revert, invalid opcode or out
+of gas. ethers reports *every* JSON-RPC error on `eth_call` as `CALL_EXCEPTION`, so the node's own
+error is read (`isExecutionFailure`). A rate limit, "header not found", an internal error or anything
+unrecognised is unverifiable (`503`), never a decline.
+
 **Time budget.** The browser abandons a relay request at 15 s and self-submits, so the gateway
 refuses (`503 chain_unavailable`) instead of submitting once 12 s have passed. Engine time comes on
 top, so this narrows the double-send window without closing it.
+
+**A silent endpoint is tried last.** The reads are sequential, so without this every one of them would
+pay a dead endpoint's 4 s again. An endpoint that times out or fails at transport level (refused,
+reset, non-2xx, unreadable body) moves to the end of its chain's order for 30 s
+(`config/providers.js`). It is still tried if the others fail, and one success restores it. A JSON-RPC
+error or a revert is an answer and moves nothing. The gateway only reads the latest state (writes and
+nonces belong to the engine), so the order changes who answers, not what is asked; during the 30 s a
+lagging secondary answers first, as it already did on any single failover.
+
+Measured with the real provider, 4 s timeout, 50 ms live endpoints (first request / next request):
+
+| Endpoints | EOA, payment | Contract account | Pool join |
+|---|---|---|---|
+| all healthy | 0.3 s / 0.2 s | 0.3 s / 0.2 s | 0.3 s / 0.2 s |
+| primary of 2 hanging | 4.2 s / 0.2 s | 4.2 s / 0.2 s | 4.3 s / 0.2 s |
+| 2 of 3 hanging | **503 at 6.1 s** / 4.2 s | **503 at 6.1 s** / 4.2 s | 8.3 s / 0.2 s |
+
+**What remains with two of three endpoints dead.** The account-code read has one 6 s deadline, which
+two 4 s timeouts exceed. A request that finds both in their configured place is refused (the app
+self-submits). The abandoned read still finishes and moves the second one back, so requests after it
+relay. This can recur each time the 30 s period ends. The quota and dedup behaviour is unchanged.
 
 ## Contract architecture: the registry facet split
 

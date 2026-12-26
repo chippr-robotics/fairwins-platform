@@ -1,44 +1,104 @@
 /**
  * Per-chain read providers with ordered failover (FR-007: >=2 independent endpoints, no single
  * provider is a hard dependency). The gateway only READS (sanctions screen, gas estimate,
- * health probe, balance) — all writes go through the engine, which has its own rpc_urls failover.
+ * health probe, balance, account code) — all writes go through the engine, which has its own
+ * rpc_urls failover. Every read is of the latest state: nothing here reads a nonce, a receipt or
+ * finality, so which endpoint answers first may change without changing what is asked.
  *
  * ETC/Mordor (61/63): batchMaxCount: 1 — their Caddy-fronted endpoints return batch responses
  * ethers v6 cannot decode (mirrors frontend/src/utils/rpcProvider.js NO_BATCH_CHAIN_IDS).
  */
 import { ethers } from 'ethers'
 
+/** How long an endpoint that did not answer is tried LAST. */
+export const ENDPOINT_DEMOTE_MS = 30_000
+
+class EndpointTimeout extends Error {}
+
 function withTimeout(promise, ms, label) {
   let timer
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+    timer = setTimeout(() => reject(new EndpointTimeout(`${label} timed out after ${ms}ms`)), ms)
   })
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 /**
- * A minimal failover wrapper exposing only the read methods the gateway uses.
- * Tries endpoints in configured order; first success wins; throws the last error if all fail.
+ * Errors raised because the HTTP exchange itself failed (refused, reset, non-2xx, unreadable
+ * body), as opposed to the node answering with a JSON-RPC error. `_send` is ethers' transport
+ * hook: what it throws never reached the point of having an answer. A revert, a rate-limit error
+ * object and "header not found" all arrive as answers and are not marked.
  */
-export function makeFailoverProvider(chainCfg, { timeoutMs = 4000 } = {}) {
+const transportFailures = new WeakSet()
+
+class EndpointProvider extends ethers.JsonRpcProvider {
+  async _send(payload) {
+    try {
+      return await super._send(payload)
+    } catch (e) {
+      if (e && typeof e === 'object') transportFailures.add(e)
+      throw e
+    }
+  }
+}
+
+/**
+ * A minimal failover wrapper exposing only the read methods the gateway uses.
+ * Tries endpoints in configured order; first success wins; throws if all fail.
+ *
+ * AN ENDPOINT THAT DOES NOT ANSWER IS TRIED LAST for `demoteMs`. Without that, every read in a
+ * request pays the dead endpoint's full timeout again, and a relayed intent makes several reads in
+ * sequence. It is never dropped: if the others fail it is still tried. A success puts it back at
+ * once; otherwise it returns to its configured place when the period ends. In memory, per chain.
+ */
+export function makeFailoverProvider(
+  chainCfg,
+  { timeoutMs = 4000, demoteMs = ENDPOINT_DEMOTE_MS, now = () => performance.now() } = {}
+) {
   const inner = chainCfg.rpcUrls.map(
     (url) =>
-      new ethers.JsonRpcProvider(url, chainCfg.chainId, {
+      new EndpointProvider(url, chainCfg.chainId, {
         staticNetwork: ethers.Network.from(chainCfg.chainId),
         ...(chainCfg.noBatch ? { batchMaxCount: 1 } : {}),
       })
   )
+  const demotedUntil = inner.map(() => 0)
+
+  /** Configured order, with the currently demoted endpoints moved to the end. */
+  function order() {
+    const t = now()
+    const all = inner.map((_, i) => i)
+    return [...all.filter((i) => demotedUntil[i] <= t), ...all.filter((i) => demotedUntil[i] > t)]
+  }
+
+  function demote(i) {
+    if (inner.length < 2) return
+    if (demotedUntil[i] <= now()) {
+      // The URL is a credential on keyed endpoints, and an error message can carry it.
+      console.warn(
+        `[relay-gateway] chain ${chainCfg.chainId}: ${redactRpcUrl(chainCfg.rpcUrls[i])} did not answer; trying it last for ${demoteMs}ms`
+      )
+    }
+    demotedUntil[i] = now() + demoteMs
+  }
 
   async function attempt(fnName, args) {
     let lastErr
-    for (const provider of inner) {
+    // An error from a node that ANSWERED says more than a timeout from one that did not, whichever
+    // came last: a revert must not turn into "unreachable" because a dead endpoint was tried after.
+    let answeredErr
+    for (const i of order()) {
       try {
-        return await withTimeout(provider[fnName](...args), timeoutMs, `${fnName}@chain${chainCfg.chainId}`)
+        const result = await withTimeout(inner[i][fnName](...args), timeoutMs, `${fnName}@chain${chainCfg.chainId}`)
+        demotedUntil[i] = 0
+        return result
       } catch (e) {
         lastErr = e
+        if (e instanceof EndpointTimeout || transportFailures.has(e)) demote(i)
+        else answeredErr = e
       }
     }
-    throw lastErr ?? new Error(`no RPC endpoints configured for chain ${chainCfg.chainId}`)
+    throw answeredErr ?? lastErr ?? new Error(`no RPC endpoints configured for chain ${chainCfg.chainId}`)
   }
 
   return {

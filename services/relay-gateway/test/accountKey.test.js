@@ -38,7 +38,11 @@ const CONTRACT_CODE = '0x6080604052'
 const TREASURY = '0x' + '7'.repeat(40)
 const CONTRACT_ACCOUNT = '0x00000000000000000000000000000000000c0de1'
 
-const reverted = () => Object.assign(new Error('execution reverted'), { code: 'CALL_EXCEPTION' })
+const reverted = () =>
+  Object.assign(new Error('execution reverted'), {
+    code: 'CALL_EXCEPTION',
+    info: { error: { code: 3, message: 'execution reverted' } },
+  })
 
 /**
  * Wrap a fake provider so the account's code and its ERC-1271 answer are set per test, and every

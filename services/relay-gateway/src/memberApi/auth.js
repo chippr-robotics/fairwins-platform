@@ -201,6 +201,7 @@ export async function verifyRevocation({
   chainId,
   network = 'the membership reference chain',
   accountKeys,
+  verifySignature = verifyTypedSignature, // injectable so the refuse-by-default guard is testable
 }) {
   const rev = body?.revocation
   const signature = body?.signature
@@ -221,7 +222,7 @@ export async function verifyRevocation({
   }
 
   const message = { account: rev.account, keyId: rev.keyId, revokedAt: rev.revokedAt }
-  const verdict = await verifyTypedSignature({
+  const verdict = await verifySignature({
     provider,
     account: rev.account,
     types: MEMBER_API_REVOCATION_TYPES,
@@ -291,6 +292,7 @@ export async function verifyGrantCredential({
   chainId,
   network = 'the membership reference chain',
   accountKeys,
+  verifySignature = verifyTypedSignature, // injectable so the refuse-by-default guard is testable
 }) {
   // ---- 1. parse + window + TTL cap (pure) ----------------------------------------------------
   const { grant, signature, scopeString } = parseToken(authorization ?? '')
@@ -311,7 +313,7 @@ export async function verifyGrantCredential({
   }
 
   // ---- 2. signature: ECDSA (and whether the account still accepts that key), then ERC-1271 -----
-  const verdict = await verifyTypedSignature({
+  const verdict = await verifySignature({
     provider: referenceProvider,
     account: grant.account,
     types: MEMBER_API_GRANT_TYPES,

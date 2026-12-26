@@ -37,7 +37,9 @@ the account's code speaking, and is accepted as such.)
 | x402 payment | `402 payment_key_retired` | `503 settlement_unavailable` | `402 payment_signature_invalid` |
 
 - When the class is `contract` and the ERC-1271 call itself cannot be made, the answer is the
-  "Unreadable" column, never a refusal. A revert or a wrong value is a refusal.
+  "Unreadable" column, never a refusal. A failed execution (code 3, hex revert data, or a node
+  message saying revert, invalid opcode or out of gas) or an empty or wrong value is a refusal. A
+  JSON-RPC error that is none of those is unreadable, although ethers calls it `CALL_EXCEPTION`.
 - `key_retired` joins the token verdicts the paid rail may stand in for, beside `token_revoked`.
   `auth_unverifiable` never does.
 - When the class is `contract` and the signature is refused, the reason says the signature matched
@@ -57,6 +59,10 @@ so the gateway refuses (`503 chain_unavailable`, reservation released) rather th
 than 12 s have passed since the request started. This narrows the window for a double send; engine
 time comes on top, so it does not close it (backlog B-054). Each account read has one overall
 deadline of 6 s and expires to "unreadable".
+
+The failover provider tries an endpoint that did not answer last for 30 s, so later reads do not pay
+its timeout again. With two of three endpoints silent, the first read can still pass the 6 s deadline.
+Measured figures are in `docs/developer-guide/gasless-intents.md`.
 
 ## Verify
 

@@ -117,9 +117,32 @@ export function createAccountKeyCache({
   }
 }
 
+const EXECUTION_FAILURE_RE = /revert|invalid opcode|out of gas/i
+/** At least a 4-byte selector. */
+const REVERT_DATA_RE = /^0x[0-9a-fA-F]{8,}$/
+
 /**
- * Ask a contract account whether it stands behind a digest (ERC-1271), three-valued. A revert or a
- * wrong return value is the account declining; a call that could not be made says nothing.
+ * Did the node EXECUTE the call and see it fail?
+ *
+ * The ethers error code does not say: it reports every JSON-RPC error on `eth_call` as
+ * CALL_EXCEPTION, including rate limits, "header not found" and internal errors. So the node's own
+ * error (`info.error`) is read, and only these count: code 3, hex revert data, or a message (or
+ * Nethermind-style data string) saying revert, invalid opcode or out of gas. Anything else is
+ * unrecognised, and unrecognised is not an answer.
+ */
+export function isExecutionFailure(err) {
+  const node = err?.info?.error
+  if (!node || typeof node !== 'object') return false
+  if (node.code === 3) return true
+  if (typeof node.message === 'string' && EXECUTION_FAILURE_RE.test(node.message)) return true
+  const data = typeof node.data === 'string' ? node.data : node.data?.data
+  return typeof data === 'string' && (REVERT_DATA_RE.test(data) || /^reverted/i.test(data))
+}
+
+/**
+ * Ask a contract account whether it stands behind a digest (ERC-1271), three-valued. A failed
+ * execution (see above) or a wrong or empty return value is the account declining; a call that
+ * could not be made, or an error we do not recognise, says nothing.
  *
  * @returns {Promise<'valid'|'invalid'|'unverifiable'>}
  */
@@ -135,7 +158,7 @@ export async function askAccount(provider, account, digest, signature, { deadlin
     if (typeof ret !== 'string') return 'unverifiable'
     return ret.length >= 10 && ret.slice(0, 10).toLowerCase() === ERC1271_MAGIC ? 'valid' : 'invalid'
   } catch (e) {
-    return e?.code === 'CALL_EXCEPTION' ? 'invalid' : 'unverifiable'
+    return isExecutionFailure(e) ? 'invalid' : 'unverifiable'
   }
 }
 

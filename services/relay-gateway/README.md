@@ -80,7 +80,7 @@ The intents file is a JSON array of pre-signed bodies (k6 cannot sign; generate 
 | Var | Default | Purpose |
 |---|---|---|
 | `ENABLED_CHAIN_IDS` | `137,80002,63` | Chains served. `61` fails the startup check until an ETC deployment record exists (by design). |
-| `RPC_URLS_<id>` | public pair per chain | ≥2 read endpoints, comma-separated, failover order (FR-007). 61/63 automatically use `batchMaxCount: 1`. |
+| `RPC_URLS_<id>` | public pair per chain | ≥2 read endpoints, comma-separated, failover order (FR-007). An endpoint that times out or fails at transport level is tried last for 30 s, never dropped. 61/63 automatically use `batchMaxCount: 1`. |
 | `ORIGIN_AUTH_SECRET` | *(unset = lock disabled, dev only)* | Origin-lock shared secret (`X-Origin-Auth`), same value the Cloudflare Transform Rule injects. |
 | `WEBHOOK_SHARED_SECRET` | *(unset = webhooks rejected)* | Engine webhook shared secret (fail closed). |
 | `ENGINE_URL` / `ENGINE_API_KEY` | `http://localhost:8080` / — | OpenZeppelin Relayer REST endpoint. |

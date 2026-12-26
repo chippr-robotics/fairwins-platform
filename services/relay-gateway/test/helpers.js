@@ -85,8 +85,13 @@ export function mockProvider({
         const mode = erc1271[tx.to?.toLowerCase()]
         if (mode === 'magic') return '0x1626ba7e' + '0'.repeat(56)
         if (mode === 'wrong') return '0xdeadbeef' + '0'.repeat(56)
-        // ethers tags a revert with this code; a transport failure carries another.
-        if (mode === 'revert') throw Object.assign(new Error('execution reverted'), { code: 'CALL_EXCEPTION' })
+        // As ethers reports a revert. The code alone does not mean one: the node's own error does.
+        if (mode === 'revert') {
+          throw Object.assign(new Error('execution reverted'), {
+            code: 'CALL_EXCEPTION',
+            info: { error: { code: 3, message: 'execution reverted' } },
+          })
+        }
         return '0x' // codeless / empty return
       }
       return abi.encode(['bool'], [allowed])
