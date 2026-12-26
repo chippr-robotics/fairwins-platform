@@ -28,6 +28,8 @@ export const EVIDENCE_DEADLINE_MS = 10_000
 export const SEED_STATES = Object.freeze({
   EXISTS_ELSEWHERE: 'exists-elsewhere',
   UNVERIFIED: 'unverified',
+  /** Something saved in THIS browser is damaged. Unlike `unverified`, waiting does not fix it. */
+  RECORDS_UNREADABLE: 'records-unreadable',
   NOT_FOUND: 'not-found',
 })
 
@@ -80,7 +82,7 @@ export async function findSeedEvidence(account, deps = {}) {
   try {
     if (hasLocalTrace(account, deps)) return SEED_STATES.EXISTS_ELSEWHERE
   } catch {
-    return SEED_STATES.UNVERIFIED // records we cannot read are not "no records"
+    return SEED_STATES.RECORDS_UNREADABLE // records we cannot read are not "no records"
   }
   const checks = remoteSources(account, deps).map((read) => Promise.resolve().then(read))
 

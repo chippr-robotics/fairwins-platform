@@ -36,6 +36,10 @@ const NO_SEED = {
     'you set it up, and do not clear its data. No new key was created',
   [SEED_STATES.UNVERIFIED]:
     'we could not check whether this account already has an encryption key, so no new one was created. Try again in a moment',
+  [SEED_STATES.RECORDS_UNREADABLE]:
+    'a record saved in this browser could not be read, so we cannot tell whether this account already has an ' +
+    'encryption key. No new one was created, and trying again will not help. Restore your key from its phrase under ' +
+    'Recovery ▸ Encryption key phrase, or use another browser',
   [SEED_STATES.NOT_FOUND]:
     'this browser holds no encryption key for this account. If this is your first time, create one under ' +
     'Recovery ▸ Encryption key. If you have used Bitcoin, backup or private wagers before, restore your ' +
@@ -74,7 +78,7 @@ function requireCredential(account, credentialId) {
  * It NEVER quietly makes a new seed for an account that may already have one (B-038). A wrapped
  * copy for this credential is unwrapped; an account created in this very tab gets its first seed;
  * everything else throws, with `code` naming the state:
- *   store-unreadable | unlock-failed | other-passkey | exists-elsewhere | unverified | not-found
+ *   store-unreadable | unlock-failed | other-passkey | exists-elsewhere | unverified | records-unreadable | not-found
  *
  * @param {object} opts
  * @param {string} opts.account - passkey smart-account address
@@ -91,7 +95,7 @@ export async function resolveMasterSeed({ account, credentialId, deps = {} }) {
   if (store.get(account, credentialId)) return unwrapMasterSeed({ account, credentialId, deps })
   // For an account made here moments ago an unanswered read is no reason to stop, but a seed we
   // can SEE is: the passkey may already have been used on another device.
-  const unproven = missing.code === SEED_STATES.NOT_FOUND || missing.code === SEED_STATES.UNVERIFIED
+  const unproven = missing.code !== 'other-passkey' && missing.code !== SEED_STATES.EXISTS_ELSEWHERE
   if (unproven && (deps.isNewAccount ?? isNewAccount)(account, credentialId)) {
     return firstSeed({ account, credentialId, deps })
   }
@@ -135,7 +139,11 @@ export async function readSeedPhrase({ account, credentialId, deps = {} }) {
  */
 export async function checkSeedPhrase({ account, phrase, deps = {} }) {
   const seed = phraseToSeed({ account, phrase })
-  return (deps.checkSeed ?? checkSeed)({ account, seed })
+  try {
+    return await (deps.checkSeed ?? checkSeed)({ account, seed })
+  } finally {
+    seed.fill(0)
+  }
 }
 
 /** Save the seed a phrase holds. See `restoreMasterSeed` for the outcomes. */

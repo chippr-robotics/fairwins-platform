@@ -100,7 +100,7 @@ describe('a missing seed is never replaced silently', () => {
     return { store, args: { account: ACCOUNT, credentialId: CRED_A, deps: { ...evidence(state), store, getAssertion: makeAssertion(prf) } } }
   }
 
-  it.each(['exists-elsewhere', 'unverified', 'not-found'])('%s: throws, names the state and writes nothing', async (state) => {
+  it.each(['exists-elsewhere', 'unverified', 'records-unreadable', 'not-found'])('%s: throws, names the state and writes nothing', async (state) => {
     const { store, args } = setup(state)
     await expect(resolveMasterSeed(args)).rejects.toMatchObject({
       name: 'EncryptionUnavailable', // the membership purchase completes on this name
@@ -170,7 +170,7 @@ describe('a missing seed is never replaced silently', () => {
     expect(Array.from(await createMasterSeed(args))).toEqual(Array.from(seed))
   })
 
-  it.each(['exists-elsewhere', 'unverified'])('createMasterSeed still refuses when the evidence is %s', async (state) => {
+  it.each(['exists-elsewhere', 'unverified', 'records-unreadable'])('createMasterSeed still refuses when the evidence is %s', async (state) => {
     const { store, args } = setup(state)
     await expect(createMasterSeed(args)).rejects.toMatchObject({ code: state })
     expect(store.listCredentials(ACCOUNT)).toEqual([])

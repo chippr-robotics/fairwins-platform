@@ -120,6 +120,27 @@ describe('master seed lifecycle', () => {
       expect(revoke(d, ['cred-2'])).toBe(true)
     })
 
+    it('naming a copy never touches one another tab wrote during the prompt', async () => {
+      const d = deps()
+      await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      unlabel()
+      const newer = { v: 1, iv: 'x', ct: 'y', seedId: 'z' }
+      const getAssertion = async (args) => {
+        d.store.set(ACCOUNT, 'cred-1', newer)
+        return d.getAssertion(args)
+      }
+      await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: { ...d, getAssertion } })
+      expect(d.store.get(ACCOUNT, 'cred-1')).toEqual(newer)
+    })
+
+    it('a full store still opens the copy, which stays unnamed', async () => {
+      const d = deps()
+      const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
+      unlabel()
+      const store = { ...d.store, set: () => { throw new Error('QuotaExceededError') } }
+      expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: { ...d, store } })).toEqual(seed)
+    })
+
     it('the same seed under a passkey that is not a controller is no spare, nor is an unnamed one', async () => {
       const d = deps()
       const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
@@ -128,13 +149,13 @@ describe('master seed lifecycle', () => {
       expect(revoke(d, undefined)).toBe(false)
     })
 
-    it('a held copy counts only when a remaining controller can open it', async () => {
+    it('a held copy is no spare: nothing can switch to it, so the member would lose the use of that seed', async () => {
       const d = deps()
       const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })
       await wrapForController({ account: ACCOUNT, seed: S2, credentialId: 'cred-2', deps: d })
       expect((await restoreMasterSeed({ account: ACCOUNT, credentialId: 'cred-2', seed, deps: d })).outcome).toBe('held')
-      expect(revoke(d, [])).toBe(false)
-      expect(revoke(d, ['cred-2'])).toBe(true)
+      expect(revoke(d, ['cred-2'])).toBe(false)
+      expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-1', deps: d })).toEqual(seed)
     })
 
     it('a seed the removed passkey only HOLDS is warned about too', async () => {

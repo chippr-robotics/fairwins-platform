@@ -78,7 +78,7 @@ accepts the contract-account authorization.
   for an account created in this tab within the last hour (unless a read shows
   one already exists), and otherwise throws
   `EncryptionUnavailable` with a `code` (`exists-elsewhere`, `unverified`,
-  `not-found`, `other-passkey`, `store-unreadable`, `unlock-failed`). Never add
+  `records-unreadable`, `not-found`, `other-passkey`, `store-unreadable`, `unlock-failed`). Never add
   a path that makes a seed without the member's answer: a second seed is a
   different Bitcoin wallet. `createMasterSeed` is the only other way, reached
   from Recovery ▸ Encryption key after that question.
@@ -95,7 +95,8 @@ accepts the contract-account authorization.
   logged, stored, copied or put in an error. An error names a position.
 - **Copies are compared by `seedId`, never counted** (`holdsOnlyCopy`). Two
   passkeys in one browser can hold different seeds, so a second copy is a spare
-  only if it names the same seed and its passkey stays a controller. A copy
+  only if it names the same seed, is the one in use, and its passkey stays a
+  controller. A held copy is no spare until B-042 can switch to it. A copy
   written before B-041 names none until it is next opened, and counts as
   different. `revokeController` enforces this itself.
 - **`seedChange.js`**: anything that keeps a key derived from the seed in memory

@@ -256,12 +256,11 @@ export async function restoreMasterSeed({ account, credentialId, seed, deps = {}
   held.list(account, credentialId)
   const kek = await kekForCredential({ credentialId, deps })
   const blob = await wrapSeed(kek, seed, deps.subtle)
-  const done = (outcome) => ({
-    outcome,
-    otherKey: store
-      .listCredentials(account)
-      .some((id) => id !== credentialId && seedIdsHeldBy(account, id, store, held).some((s) => s !== blob.seedId)),
-  })
+  // Read before anything is written: this can throw, and by then "nothing was changed" must be true.
+  const otherKey = store
+    .listCredentials(account)
+    .some((id) => id !== credentialId && seedIdsHeldBy(account, id, store, held).some((s) => s !== blob.seedId))
+  const done = (outcome) => ({ outcome, otherKey })
   // Read AFTER the last await before the write: another tab may have saved a copy meanwhile.
   const existing = store.get(account, credentialId)
   if (!existing) {
@@ -274,7 +273,7 @@ export async function restoreMasterSeed({ account, credentialId, seed, deps = {}
   return done(held.append(account, credentialId, entry) ? 'held' : 'already-held')
 }
 
-/** Which seeds this passkey can open here. `null` for a copy that does not say which it is. */
+/** Which seeds are wrapped for this passkey here. `null` for a copy that does not say which it is. */
 function seedIdsHeldBy(account, credentialId, store, held) {
   const active = store.get(account, credentialId)
   return [...(active ? [active] : []), ...held.list(account, credentialId)].map((copy) => copy?.seedId ?? null)
@@ -284,7 +283,8 @@ function seedIdsHeldBy(account, credentialId, store, held) {
  * Would losing this passkey lose a seed? Counts SEEDS, not copies: two passkeys in one browser can
  * hold different ones (B-038), and then neither is a spare of the other. Only passkeys that will
  * still control the account count as spares, and a copy that does not say which seed it is counts
- * as a different one. Throws when the store cannot be read.
+ * as a different one. So does a HELD copy: nothing can switch to one yet (B-042), so the member
+ * would be left unable to open that seed. Throws when the store cannot be read.
  *
  * @param {string[]} remaining credential ids of the passkeys that stay controllers
  */
@@ -293,7 +293,7 @@ export function holdsOnlyCopy({ account, credentialId, remaining = [], deps = {}
   const held = deps.held ?? heldSeedStore()
   const mine = seedIdsHeldBy(account, credentialId, store, held)
   const spares = new Set(
-    remaining.filter((id) => id && id !== credentialId).flatMap((id) => seedIdsHeldBy(account, id, store, held))
+    remaining.filter((id) => id && id !== credentialId).map((id) => store.get(account, id)?.seedId)
   )
   return mine.some((id) => id === null || !spares.has(id))
 }

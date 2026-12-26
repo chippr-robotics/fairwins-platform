@@ -82,7 +82,7 @@ public and names a seed in local storage (held seeds, Bitcoin ledgers).
   that has a registry, and the current backup is trial-opened. Each check is `match`, `differs`,
   `none` or `unreadable`. None blocks; the member decides, and `unreadable` is never shown as a match.
 - Every wrapped copy carries its `seedId`, written with it or when it is next opened. `revokeController`
-  deletes a copy only when a remaining controller passkey holds a copy, active or held, of the SAME
-  `seedId`. A copy with no `seedId` counts as a different seed.
+  deletes a copy only when a remaining controller passkey holds the SAME `seedId` as its
+  ACTIVE copy. A held copy is no spare while nothing can switch to it (B-042). A copy with no `seedId` counts as a different seed.
 - The phrase is shown after a fresh ceremony and is never persisted, transmitted, copied to the
   clipboard by the app, or included in an error.

@@ -3,7 +3,7 @@
  * seed: whatever this browser already holds is still there, byte for byte, afterwards.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { readSeedPhrase, resolveMasterSeed, restoreSeedPhrase } from '../encryption'
+import { checkSeedPhrase, readSeedPhrase, resolveMasterSeed, restoreSeedPhrase } from '../encryption'
 import { capability, heldSeedStore, initMasterSeed, unwrapMasterSeed } from '../prfKeys'
 import { seedToPhrase } from '../recoveryPhrase'
 import { seedId } from '../seedId'
@@ -84,6 +84,25 @@ describe('restoreSeedPhrase', () => {
     await expect(restore(d)).rejects.toMatchObject({ code: 'store-unreadable' })
     expect(d.getAssertion).not.toHaveBeenCalled()
     expect(localStorage.getItem(key)).toBe('{broken')
+  })
+
+  it('says nothing was changed only when nothing was: another passkey’s damaged held list stops it first', async () => {
+    localStorage.setItem(BLOBS, JSON.stringify({ [`${ACCOUNT}:cred-B`]: { v: 1, iv: 'x', ct: 'y' } }))
+    localStorage.setItem(HELD, JSON.stringify({ [`${ACCOUNT}:cred-B`]: 'damaged' }))
+    const before = localStorage.getItem(BLOBS)
+    await expect(restore()).rejects.toMatchObject({ code: 'store-unreadable' })
+    expect(localStorage.getItem(BLOBS)).toBe(before)
+  })
+
+  it('checking the words wipes the seed afterwards, even when the check fails', async () => {
+    let seen
+    const checkSeed = async ({ seed }) => {
+      seen = seed
+      expect(seed).toEqual(RESTORED)
+      throw new Error('down')
+    }
+    await expect(checkSeedPhrase({ account: ACCOUNT, phrase, deps: { checkSeed } })).rejects.toThrow('down')
+    expect(seen).toEqual(new Uint8Array(32))
   })
 
   it('a copy this passkey cannot open is not replaced', async () => {
