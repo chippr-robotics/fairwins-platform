@@ -204,7 +204,12 @@ describe('getTxStatus', () => {
     })
   })
 
-  it('404 tx_not_found is NOT an error — the tx stays pending for retry/backoff', async () => {
+  it('any other 404 says nothing about the tx', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonRes(404, { error: 'unknown_network' }))
+    expect(await makeClient(fetchImpl).getTxStatus('bitcoin', 't2')).toMatchObject({ ok: false })
+  })
+
+  it('404 tx_not_found is NOT an error — the network does not know the tx', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonRes(404, { error: 'tx_not_found' }))
     expect(await makeClient(fetchImpl).getTxStatus('bitcoin', 't2')).toEqual({
       ok: true,

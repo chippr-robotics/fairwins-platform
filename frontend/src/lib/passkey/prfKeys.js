@@ -43,6 +43,15 @@ export class EncryptionUnavailable extends Error {
   }
 }
 
+/** A key switch that was not made. `message` is the whole sentence for the member. */
+export class KeySwitchRefused extends Error {
+  constructor(message, code) {
+    super(message)
+    this.name = 'KeySwitchRefused'
+    this.code = code
+  }
+}
+
 /** Normalized 32-byte PRF salt (WebAuthn wants a BufferSource of the eval point). */
 export function prfSalt() {
   const salt = new Uint8Array(32)
@@ -106,31 +115,57 @@ export function blobStore(storage = globalThis.localStorage) {
         .filter((k) => k.startsWith(prefix))
         .map((k) => k.slice(prefix.length))
     },
+    /** `account:credential` → ciphertext of the copy in use, to notice another tab changing it. */
+    fingerprints() {
+      return Object.fromEntries(Object.entries(read()).map(([key, blob]) => [key, blob?.ct]))
+    },
   }
 }
 
 /**
- * Seeds restored while a DIFFERENT one was already in use here. Append-only, and in its own key:
- * inside the blob map, `listCredentials` would count each entry as another passkey.
+ * Seeds this passkey holds here beside the one in use: restored from a phrase, or in use before a
+ * switch. No entry is ever removed. It has its own storage key: inside the blob map, `listCredentials`
+ * would count each entry as another passkey. An entry with `seedId: null` has not been identified.
  */
 export function heldSeedStore(storage = globalThis.localStorage) {
   const read = () => readMap(storage, HELD_KEY)
   const keyOf = (account, credentialId) => `${account.toLowerCase()}:${credentialId}`
   return {
-    list(account, credentialId) {
+    /** Everything that is there, damaged entries too. What is written back must start from this. */
+    all(account, credentialId) {
       const entries = read()[keyOf(account, credentialId)] ?? []
       if (!Array.isArray(entries)) throw new EncryptionUnavailable('the saved encryption keys could not be read. Nothing was changed', 'store-unreadable')
       return entries
+    },
+    /** The entries that can be tried. One without a ciphertext is skipped, and never deleted. */
+    list(account, credentialId) {
+      return this.all(account, credentialId).filter((e) => typeof e?.ct === 'string')
     },
     /** Does any passkey here hold one for this account? Proof that a seed exists. */
     any(account) {
       return Object.keys(read()).some((k) => k.startsWith(`${account.toLowerCase()}:`))
     },
+    /**
+     * Compares ciphertexts, not seed names: a damaged entry must not keep a good copy out. A copy
+     * that is already here takes the newer name and proof, also when the newer answer is "unknown".
+     */
     append(account, credentialId, entry) {
-      const entries = this.list(account, credentialId)
-      if (entries.some((e) => e.seedId === entry.seedId)) return false
-      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: [...entries, entry] }))
+      if (this.list(account, credentialId).some((e) => e.ct === entry.ct)) {
+        this.note(account, credentialId, { [entry.ct]: { seedId: entry.seedId, openedAt: entry.openedAt } })
+        return false
+      }
+      const entries = [...this.all(account, credentialId), entry]
+      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
       return true
+    },
+    /** Record what opening entries showed: ciphertext → `{seedId?, openedAt}`. Drops and reorders nothing. */
+    note(account, credentialId, facts) {
+      const entries = this.all(account, credentialId).map((e) => (facts[e?.ct] ? { ...e, ...facts[e.ct] } : e))
+      storage.setItem(HELD_KEY, JSON.stringify({ ...read(), [keyOf(account, credentialId)]: entries }))
+    },
+    /** Every account's saved ciphertexts, to notice another tab adding one. */
+    fingerprint() {
+      return JSON.stringify(Object.entries(read()).map(([key, list]) => [key, Array.isArray(list) && list.map((e) => e?.ct)]))
     },
   }
 }
@@ -183,7 +218,21 @@ export async function initMasterSeed({ account, credentialId, deps = {} }) {
   const raced = store.get(account, credentialId)
   if (raced) return openActive({ kek, blob: raced, store, account, credentialId, deps })
   store.set(account, credentialId, blob)
+  await proveSaved({ kek, store, account, credentialId, deps })
   return seed
+}
+
+/**
+ * Open the copy just written, from storage, with the key that wrapped it, so that it counts as a spare
+ * from the start. That is as good as a later opening: PRF output is a function of the credential and the
+ * salt alone (every ceremony requires user verification, on which it also depends), and this key came
+ * out of a ceremony with this passkey a moment ago. Failing is no error here: it only stays unproven.
+ */
+async function proveSaved({ kek, store, account, credentialId, deps }) {
+  const blob = store.get(account, credentialId)
+  if (!blob) return
+  const again = await openActive({ kek, blob, store, account, credentialId, deps }).catch(() => null)
+  again?.fill(0)
 }
 
 /** Unwrap or say so. NEVER falls through to different keys (no-silent-wrong-keys invariant). */
@@ -195,30 +244,110 @@ async function openBlob(kek, blob, deps) {
   }
 }
 
-/** Open the copy in use, and record which seed it is: copies written before B-041 do not say. */
+/**
+ * Open the copy in use, and record which seed it is (copies written before B-041 do not say) and
+ * that this passkey opened it. `openedAt` is the only proof that a copy is a usable spare, so a copy
+ * that fails to open loses it.
+ */
 async function openActive({ kek, blob, store, account, credentialId, deps }) {
-  const seed = await openBlob(kek, blob, deps)
-  const id = seedId(seed)
-  // Only the copy just opened may be labelled: another tab may have written since.
-  if (blob.seedId !== id && store.get(account, credentialId)?.ct === blob.ct) {
+  const note = (facts) => {
+    // Only the copy just tried may be marked: another tab may have written since.
+    if (store.get(account, credentialId)?.ct !== blob.ct) return
     try {
-      store.set(account, credentialId, { ...blob, seedId: id })
+      store.set(account, credentialId, { ...blob, ...facts })
     } catch {
-      /* Storage is full. The copy stays unlabelled, which only makes a removal more careful. */
+      /* Storage is full. The copy stays unproven, or its removal is decided on an older proof. */
     }
   }
+  let seed
+  try {
+    seed = await openBlob(kek, blob, deps)
+  } catch (err) {
+    if (blob.openedAt) note({ openedAt: undefined })
+    withdrawHeldProofs({ account, credentialId, deps })
+    throw err
+  }
+  const id = seedId(seed)
+  if (blob.seedId !== id || !blob.openedAt) note({ seedId: id, openedAt: nowIso() })
   return seed
+}
+
+/** A passkey that cannot open one copy may not open the rest: none counts until it is opened again. */
+function withdrawHeldProofs({ account, credentialId, deps }) {
+  const held = deps.held ?? heldSeedStore()
+  try {
+    const proven = held.list(account, credentialId).filter((e) => e.openedAt)
+    if (proven.length > 0) held.note(account, credentialId, Object.fromEntries(proven.map((e) => [e.ct, { openedAt: undefined }])))
+  } catch {
+    /* Unreadable or full. An unreadable list refuses every removal by itself. */
+  }
+}
+
+const nowIso = () => new Date().toISOString()
+
+const sameSeed = (a, b) => a.every((byte, i) => byte === b[i])
+
+/**
+ * The held entries this key opens, with their seeds. One that does not open is left out, not an error.
+ * What was learned about each is recorded, as `openActive` does.
+ */
+async function openHeld({ kek, entries, held, account, credentialId, deps }) {
+  const tried = await Promise.all(
+    entries.map(async (entry) => ({ entry, seed: await unwrapSeed(kek, entry, deps.subtle).catch(() => null) }))
+  )
+  const facts = {}
+  for (const { entry, seed } of tried) {
+    if (!seed && entry.openedAt) facts[entry.ct] = { openedAt: undefined }
+    const id = seed && seedId(seed)
+    if (seed && (entry.seedId !== id || !entry.openedAt)) facts[entry.ct] = { seedId: id, openedAt: nowIso() }
+  }
+  if (Object.keys(facts).length > 0) {
+    try {
+      held.note(account, credentialId, facts)
+    } catch {
+      /* Storage is full. */
+    }
+  }
+  return tried.filter((t) => t.seed)
+}
+
+async function openCurrent({ account, credentialId, deps }) {
+  const store = deps.store ?? blobStore()
+  const current = () => {
+    const blob = store.get(account, credentialId)
+    if (blob) return blob
+    throw new EncryptionUnavailable('no key material is registered for this passkey on this account')
+  }
+  current() // before the prompt: there may be nothing to open
+  const kek = await kekForCredential({ credentialId, deps })
+  // Read again after it: another tab may have switched keys while the member was looking at it.
+  return { kek, seed: await openActive({ kek, blob: current(), store, account, credentialId, deps }) }
 }
 
 /** Recover the master seed with one PRF ceremony (returning device or synced credential). */
 export async function unwrapMasterSeed({ account, credentialId, deps = {} }) {
-  const store = deps.store ?? blobStore()
-  const blob = store.get(account, credentialId)
-  if (!blob) {
-    throw new EncryptionUnavailable('no key material is registered for this passkey on this account')
+  return (await openCurrent({ account, credentialId, deps })).seed
+}
+
+/**
+ * The seed in use, and every other one this passkey has saved here, with ONE ceremony. The others
+ * are for READING what they locked: anything new is locked with `seed` only.
+ * @returns {Promise<{seed: Uint8Array, others: Uint8Array[]}>}
+ */
+export async function unwrapSavedSeeds({ account, credentialId, deps = {} }) {
+  const { kek, seed } = await openCurrent({ account, credentialId, deps })
+  const held = deps.held ?? heldSeedStore()
+  let entries = []
+  try {
+    entries = held.list(account, credentialId)
+  } catch {
+    /* A damaged list of other keys is no reason to refuse the one in use. */
   }
-  const kek = await kekForCredential({ credentialId, deps })
-  return openActive({ kek, blob, store, account, credentialId, deps })
+  const others = []
+  for (const { seed: other } of await openHeld({ kek, entries, held, account, credentialId, deps })) {
+    if (![seed, ...others].some((known) => sameSeed(known, other))) others.push(other)
+  }
+  return { seed, others }
 }
 
 /**
@@ -233,20 +362,23 @@ export async function wrapForController({ account, seed, credentialId, deps = {}
   const existing = store.get(account, credentialId)
   if (existing) {
     const held = await openActive({ kek, blob: existing, store, account, credentialId, deps })
-    if (held.every((byte, i) => byte === seed[i])) return
+    if (sameSeed(held, seed)) return
     throw new EncryptionUnavailable('this passkey already holds a different encryption key', 'different-seed')
   }
   store.set(account, credentialId, blob)
+  await proveSaved({ kek, store, account, credentialId, deps })
 }
 
 /**
- * Put a seed the member brought back (B-041) under this passkey. It REPLACES NOTHING: another seed
- * already here may be the only copy of a funded wallet.
+ * Put a seed the member brought back (B-041) under this passkey. It DELETES NOTHING: another seed
+ * already here may be the only copy of a funded wallet, so one in use stays in use, and one that no
+ * longer opens is kept beside the restored one.
  *
  * @returns {Promise<{outcome: 'active'|'already-active'|'held'|'already-held', otherKey: boolean}>}
  *   `active`: this browser had no copy for this passkey, and this is now the one in use. `held`: a
  *   different one is in use and stays in use; this one was added beside it. `otherKey`: another
  *   passkey here holds a different seed, or one that cannot be identified without that passkey.
+ *   `keptUnopened` is set when the copy that was in use did not open and was kept.
  */
 export async function restoreMasterSeed({ account, credentialId, seed, deps = {} }) {
   const store = deps.store ?? blobStore()
@@ -265,26 +397,156 @@ export async function restoreMasterSeed({ account, credentialId, seed, deps = {}
   const existing = store.get(account, credentialId)
   if (!existing) {
     store.set(account, credentialId, blob)
+    await proveSaved({ kek, store, account, credentialId, deps })
     return done('active')
   }
-  const active = await openActive({ kek, blob: existing, store, account, credentialId, deps })
-  if (active.every((byte, i) => byte === seed[i])) return done('already-active')
-  const entry = { ...blob, addedAt: new Date().toISOString(), source: 'phrase' }
-  return done(held.append(account, credentialId, entry) ? 'held' : 'already-held')
+  const active = await openOrNull(openActive({ kek, blob: existing, store, account, credentialId, deps }))
+  if (!active) {
+    replaceActive({ account, credentialId, expected: existing, keep: keptCopy(existing, null), next: blob, store, held })
+    await proveSaved({ kek, store, account, credentialId, deps })
+    return { ...done('active'), keptUnopened: true }
+  }
+  if (sameSeed(active, seed)) return done('already-active')
+  const saved = await openHeld({ kek, entries: held.list(account, credentialId), held, account, credentialId, deps })
+  if (saved.some((s) => sameSeed(s.seed, seed))) return done('already-held')
+  held.append(account, credentialId, { ...blob, addedAt: nowIso(), source: 'phrase' })
+  const written = held.list(account, credentialId).filter((e) => e.ct === blob.ct)
+  // As `proveSaved` does.
+  for (const again of await openHeld({ kek, entries: written, held, account, credentialId, deps })) again.seed.fill(0)
+  return done('held')
+}
+
+/** `null` for a copy this passkey cannot open. Any other failure is still a failure. */
+async function openOrNull(opening) {
+  try {
+    return await opening
+  } catch (err) {
+    if (err?.code === 'unlock-failed') return null
+    throw err
+  }
+}
+
+/** The held entry for a copy that is about to stop being the one in use. Its ciphertext is unchanged. */
+function keptCopy(blob, seed) {
+  return {
+    ...blob,
+    // A copy nobody could open is not known to be any seed, whatever it says about itself.
+    seedId: seed ? seedId(seed) : null,
+    openedAt: seed ? nowIso() : undefined,
+    addedAt: nowIso(),
+    source: seed ? 'switch' : 'unopened',
+  }
+}
+
+/**
+ * Make `next` the copy in use. No `await` in here: nothing else in this tab runs between the check
+ * and the writes. The old copy is saved AND read back before the new one is written, so stopping at
+ * any step leaves an extra copy, never one fewer.
+ */
+function replaceActive({ account, credentialId, expected, keep, next, store, held }) {
+  const inUse = () => store.get(account, credentialId)
+  if (inUse()?.ct !== expected?.ct) {
+    throw new KeySwitchRefused(
+      'The encryption key in use here changed in the meantime, maybe in another tab. Nothing was switched. Start again.',
+      'changed'
+    )
+  }
+  const same = (a, b) => a?.ct === b.ct && a.iv === b.iv
+  try {
+    if (keep) {
+      held.append(account, credentialId, keep)
+      if (!held.list(account, credentialId).some((e) => same(e, keep))) throw new Error('not kept')
+    }
+    store.set(account, credentialId, next)
+    if (!same(inUse(), next)) throw new Error('not saved')
+  } catch {
+    throw new KeySwitchRefused(
+      'This browser could not save the change. No saved key was deleted. Check which key is in use before you go on.',
+      'not-saved'
+    )
+  }
+}
+
+const refOf = (entry) => entry.seedId ?? entry.ct
+
+/**
+ * The keys this passkey has here, without opening any. `ref` names a saved one for `planSwitch`.
+ * Throws when the store cannot be read.
+ * @returns {{inUse: {seedId: string|null}|null, saved: Array<{ref: string, seedId: string|null, addedAt?: string}>}}
+ */
+export function listSavedKeys({ account, credentialId, deps = {} }) {
+  const inUse = (deps.store ?? blobStore()).get(account, credentialId)
+  const saved = new Map()
+  for (const entry of (deps.held ?? heldSeedStore()).list(account, credentialId)) {
+    if (entry.ct === inUse?.ct || saved.has(refOf(entry))) continue
+    saved.set(refOf(entry), { ref: refOf(entry), seedId: entry.seedId ?? null, addedAt: entry.addedAt })
+  }
+  return { inUse: inUse ? { seedId: inUse.seedId ?? null } : null, saved: [...saved.values()] }
+}
+
+/**
+ * Open the key in use and a saved one with one ceremony, and work out the switch. Switches nothing.
+ * The caller must wipe both seeds. `plan` holds ciphertext only, so it can wait for the member.
+ * @returns {Promise<{chosen: Uint8Array, current: Uint8Array|null, plan: object}>} `current` is null
+ *   when there is no key in use, or this passkey cannot open it
+ */
+export async function planSwitch({ account, credentialId, ref, deps = {} }) {
+  const store = deps.store ?? blobStore()
+  const held = deps.held ?? heldSeedStore()
+  // By ciphertext too: opening an unnamed entry names it, and the caller still has the old `ref`.
+  const wanted = () => held.list(account, credentialId).filter((e) => refOf(e) === ref || e.ct === ref)
+  store.get(account, credentialId)
+  if (wanted().length === 0) throw new KeySwitchRefused('That key is no longer in the list. Nothing was changed.', 'gone')
+  const kek = await kekForCredential({ credentialId, deps })
+  const inUse = store.get(account, credentialId)
+  const [found] = await openHeld({ kek, entries: wanted(), held, account, credentialId, deps })
+  if (!found) {
+    throw new KeySwitchRefused(
+      'This passkey cannot open that key, so nothing was changed. If you wrote its phrase down, restore it from the phrase.',
+      'cannot-open'
+    )
+  }
+  const { entry, seed: chosen } = found
+  const current = inUse && (await openOrNull(openActive({ kek, blob: inUse, store, account, credentialId, deps })))
+  if (current && sameSeed(current, chosen)) {
+    current.fill(0)
+    chosen.fill(0)
+    throw new KeySwitchRefused('This browser already uses that key. Nothing was changed.', 'already-in-use')
+  }
+  const plan = {
+    account,
+    credentialId,
+    expected: inUse,
+    keep: inUse && keptCopy(inUse, current),
+    next: { v: entry.v, iv: entry.iv, ct: entry.ct, seedId: seedId(chosen), openedAt: nowIso() },
+  }
+  return { chosen, current, plan }
+}
+
+/** Carry out a plan. The chosen copy STAYS in the saved list too. */
+export function applySwitch(plan, deps = {}) {
+  const store = deps.store ?? blobStore()
+  const held = deps.held ?? heldSeedStore()
+  replaceActive({ ...plan, store, held })
+}
+
+function copiesOf(account, credentialId, store, held) {
+  const active = store.get(account, credentialId)
+  return [...(active ? [active] : []), ...held.all(account, credentialId)]
 }
 
 /** Which seeds are wrapped for this passkey here. `null` for a copy that does not say which it is. */
-function seedIdsHeldBy(account, credentialId, store, held) {
-  const active = store.get(account, credentialId)
-  return [...(active ? [active] : []), ...held.list(account, credentialId)].map((copy) => copy?.seedId ?? null)
-}
+const seedIdsHeldBy = (...of) => copiesOf(...of).map((copy) => copy?.seedId ?? null)
+
+/** Only those this passkey has opened in this browser, and has not failed to open since. */
+const provenSeedIds = (...of) => copiesOf(...of).filter((copy) => copy?.seedId && copy.openedAt).map((copy) => copy.seedId)
 
 /**
  * Would losing this passkey lose a seed? Counts SEEDS, not copies: two passkeys in one browser can
  * hold different ones (B-038), and then neither is a spare of the other. Only passkeys that will
- * still control the account count as spares, and a copy that does not say which seed it is counts
- * as a different one. So does a HELD copy: nothing can switch to one yet (B-042), so the member
- * would be left unable to open that seed. Throws when the store cannot be read.
+ * still control the account count, and only copies they have OPENED here: a name says what was put in,
+ * not that this passkey can still get it out. A held copy counts too: its passkey can switch to it.
+ * Throws when the store cannot be read.
  *
  * @param {string[]} remaining credential ids of the passkeys that stay controllers
  */
@@ -293,7 +555,7 @@ export function holdsOnlyCopy({ account, credentialId, remaining = [], deps = {}
   const held = deps.held ?? heldSeedStore()
   const mine = seedIdsHeldBy(account, credentialId, store, held)
   const spares = new Set(
-    remaining.filter((id) => id && id !== credentialId).map((id) => store.get(account, id)?.seedId)
+    remaining.filter((id) => id && id !== credentialId).flatMap((id) => provenSeedIds(account, id, store, held))
   )
   return mine.some((id) => id === null || !spares.has(id))
 }

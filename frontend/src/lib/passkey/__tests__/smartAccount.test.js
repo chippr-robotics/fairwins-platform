@@ -85,7 +85,7 @@ vi.mock('viem/account-abstraction', async () => {
   }
 })
 
-import { createBundlerClient, createPaymasterClient, toCoinbaseSmartAccount } from 'viem/account-abstraction'
+import { createBundlerClient, createPaymasterClient, toCoinbaseSmartAccount, toWebAuthnAccount } from 'viem/account-abstraction'
 import {
   publicKeyToOwnerBytes,
   addressToOwnerBytes,
@@ -234,6 +234,25 @@ describe('buildAccount credential validation (spec 045 FR-006)', () => {
       buildAccount({ chainId: 80002, credential: { credentialId: 'c1' }, deps: { publicClient } })
     ).rejects.toBeInstanceOf(CredentialRecordIncomplete)
     expect(publicClient.readContract).not.toHaveBeenCalled()
+  })
+})
+
+describe('buildAccount beforeSend (B-042)', () => {
+  it('runs after the member confirmed, and what it throws stops the signature', async () => {
+    const order = []
+    const assertion = { id: 'c1', response: {} }
+    await buildAccount({
+      chainId: 80002,
+      credential: { credentialId: 'c1', publicKey: { x: X, y: Y } },
+      ownerIndex: 0,
+      deps: {
+        publicClient: { readContract: vi.fn(), getCode: vi.fn() },
+        getFn: async () => { order.push('confirmed'); return assertion },
+        beforeSend: () => { order.push('checked'); throw new Error('switched') },
+      },
+    })
+    await expect(toWebAuthnAccount.mock.calls.at(-1)[0].getFn({})).rejects.toThrow('switched')
+    expect(order).toEqual(['confirmed', 'checked'])
   })
 })
 

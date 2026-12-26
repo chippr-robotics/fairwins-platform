@@ -160,13 +160,16 @@ export function WalletProvider({ children }) {
    * this path today (the two callers that pass it are on the passkey rail), so refusing costs
    * nothing now and converts a silent wrong-chain send into a stated refusal later.
    *
+   * `beforeSend` option (passkey only): called after the member confirmed and before anything is
+   * sent. It throws to stop the batch when what was confirmed is no longer true.
+   *
    * It refuses rather than switching ON PURPOSE. `sendCalls` is the SUBMISSION primitive;
    * `lib/chains/submitOn.js#settleWalletOn` is the chain-landing primitive, and composing them is
    * the caller's job — which is exactly what `useEarnSend.sendOnChain` and `useWrapNative` already
    * do. Switching from in here would inject a wallet prompt into a path that has never prompted.
    */
   const sendCalls = useCallback(
-    async (calls, { onState, chainId: chainOverride } = {}) => {
+    async (calls, { onState, chainId: chainOverride, beforeSend } = {}) => {
       if (!calls?.length) throw new Error('sendCalls: empty batch')
       if (loginMethod === 'passkey') {
         const batchChainId = chainOverride ?? chainId
@@ -202,6 +205,7 @@ export function WalletProvider({ children }) {
             calls,
             credentialId: readSession()?.credentialId,
             onState: observe,
+            beforeSend,
           })
         } catch (err) {
           // A throw (revert surfaced, or no submission path) never reaches the

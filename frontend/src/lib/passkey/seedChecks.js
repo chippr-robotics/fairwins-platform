@@ -39,19 +39,41 @@ async function checkBackup(account, key) {
   }
 }
 
+const registeredKeyChecks = (account, publicKey, chains) =>
+  chains.map((chain) => ({
+    about: { kind: 'registered-key', network: getNetwork(chain.id)?.name ?? `chain ${chain.id}` },
+    run: () => checkRegisteredKey(account, toHex(publicKey), chain),
+  }))
+
 /**
  * @returns {Promise<Array<{kind: 'registered-key'|'backup', network?: string,
  *   state: 'match'|'differs'|'none'|'unreadable'}>>} never rejects; a late answer is `unreadable`
  */
 export async function checkSeed({ account, seed, deadlineMs = CHECK_DEADLINE_MS }) {
-  const publicKey = toHex(deriveKeyPairFromSeed(seed).publicKey)
   const backupKey = deriveKeyFromSeed(seed)
-  const checks = keyRegistryChains().map((chain) => ({
-    about: { kind: 'registered-key', network: getNetwork(chain.id)?.name ?? `chain ${chain.id}` },
-    run: () => checkRegisteredKey(account, publicKey, chain),
-  }))
+  const checks = registeredKeyChecks(account, deriveKeyPairFromSeed(seed).publicKey, keyRegistryChains())
   if (isBackupAvailable()) checks.push({ about: { kind: 'backup' }, run: () => checkBackup(account, backupKey) })
+  return runChecks(checks, deadlineMs)
+}
 
+/**
+ * May this key be registered on `chainId`, where the account has none, without asking the member?
+ * Not when another network holds a different one: the account would then have a different key
+ * depending on where others look (B-042). `fresh`: the account was made in this tab moments ago, and
+ * then an unanswered read is no reason to stop, as in `resolveMasterSeed`.
+ * @returns {Promise<{ok: true} | {ok: false, why: 'differs'|'unreadable', networks: string}>}
+ */
+export async function mayRegisterUnasked({ account, publicKey, chainId, fresh = false, deadlineMs = CHECK_DEADLINE_MS }) {
+  const others = keyRegistryChains().filter(({ id }) => id !== Number(chainId))
+  const checks = await runChecks(registeredKeyChecks(account, publicKey, others), deadlineMs)
+  for (const why of fresh ? ['differs'] : ['differs', 'unreadable']) {
+    const found = checks.filter((c) => c.state === why)
+    if (found.length > 0) return { ok: false, why, networks: found.map((c) => c.network).join(' and ') }
+  }
+  return { ok: true }
+}
+
+function runChecks(checks, deadlineMs) {
   return Promise.all(
     checks.map(async ({ about, run }) => {
       let timer

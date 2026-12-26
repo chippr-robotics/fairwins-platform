@@ -53,8 +53,22 @@ describe('BackupPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /restore my data/i }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /confirm merge/i }))
-    await waitFor(() => expect(ctx.restore).toHaveBeenCalledWith('merge'))
+    await waitFor(() => expect(ctx.restore).toHaveBeenCalledWith('merge', { allowOtherKey: false }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('a backup locked with another saved key is restored only after saying so (B-042)', async () => {
+    const restore = vi.fn(async (_mode, { allowOtherKey }) => (allowOtherKey ? { restored: true } : { restored: false, reason: 'other-key' }))
+    ctx = { ...ctx, remoteState: 'yes', restore }
+    renderExpanded()
+    fireEvent.click(screen.getByRole('button', { name: /restore my data/i }))
+    fireEvent.click(screen.getByRole('button', { name: /confirm merge/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nothing has been restored yet.*another encryption key.*preferences are replaced/i)
+    fireEvent.click(screen.getByRole('button', { name: /restore it anyway/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The answer was for that one restore.
+    fireEvent.click(screen.getByRole('button', { name: /restore my data/i }))
+    expect(screen.getByRole('button', { name: /confirm merge/i })).toBeInTheDocument()
   })
 
   it('confirms before removing the stored backup — the button alone never deletes', async () => {

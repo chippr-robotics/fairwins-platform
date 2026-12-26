@@ -65,8 +65,47 @@ key locked.
 - They do not restore the account or a lost passkey. That is what a second
   passkey or a linked wallet is for.
 - If the new device already uses a different encryption key, that key stays in
-  use and the restored one is saved beside it. The app cannot switch between
-  them yet, so keep the words and the device they came from.
+  use and the restored one is saved beside it. You can switch between them (next
+  section).
 - Before you remove a passkey, read the warning. Two passkeys in one browser can
-  hold different encryption keys, and removing one can lose the only copy.
+  hold different encryption keys, and removing one can lose the only copy. The
+  warning can also appear for a key saved by an older version of FairWins, until
+  its passkey has opened it here once.
 - Some passkeys cannot hold an encryption key. The app says so.
+
+## Switch between saved encryption keys
+
+If one passkey has more than one encryption key in this browser, *Recovery →
+Encryption key phrase* lists them under **Keys saved in this browser**. Each has
+a short name, such as *Key 3f2a 91bc*.
+
+1. Write down the key in use first (*Show my phrase*).
+2. Choose **Switch** beside the other key and confirm with your passkey.
+   FairWins compares both keys with your registered key and your backup, and
+   shows the results side by side. Nothing has changed yet.
+3. Choose **Switch to this key**, or cancel.
+
+After a switch:
+
+- **Bitcoin:** your wallet closes. Unlock it again to open the other key's wallet.
+  Until then your portfolio says that Bitcoin is not shown. Bitcoin in the first
+  wallet stays there. Switch back to use it.
+- **Private terms and saved codes:** new ones you lock use the key now in use.
+  Older ones still open while both keys are saved in this browser.
+- **Backup:** new backups use the key now in use. It cannot replace a backup it
+  does not open. If you restore a backup locked with the other key, FairWins
+  tells you first and asks whether to go on.
+- **A switch does not change your registered key**, and it sends nothing to a
+  network. Other members keep locking terms with the registered key. If another
+  network has no key for you yet, FairWins asks before it registers a different one.
+- **Other open FairWins tabs** in this browser close their Bitcoin wallet and ask
+  for your passkey again.
+
+If a Bitcoin send from this browser has not confirmed, or FairWins cannot check
+it, FairWins warns you first. The send can still go through. You will not see it
+while the other key is in use, so do not send it again. You can wait, or choose
+**Switch anyway**. FairWins only knows about sends made in this browser.
+
+A switch affects only this browser and the passkey you are signed in with. If
+your passkey can no longer open a saved key, FairWins keeps it but cannot switch
+to it. Restore that key from its phrase instead.

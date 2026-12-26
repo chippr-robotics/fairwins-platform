@@ -30,6 +30,7 @@ import { getNetwork } from '../../config/networks'
  *                          batch corresponds to an 035 action; plain batches
  *                          (account management, unsupported actions) go UserOp.
  *   accountNative          true for controller/upgrade ops (row 2)
+ *   beforeSend             called after the ceremony and before the UserOp is sent; throwing stops it
  *   onState                lifecycle observer (UI progress)
  *   deps                   injectable clients for tests
  */
@@ -40,9 +41,26 @@ export async function sendPasskeyBatch({
   credentialId = null,
   intent = null,
   accountNative = false,
+  beforeSend,
   onState,
-  deps = {},
+  deps: given = {},
 }) {
+  // Kept, because viem wraps what a signer throws, and a wrapped one would read as a sponsorship
+  // failure and be sent again self-funded.
+  let stopped = null
+  const deps = beforeSend
+    ? {
+        ...given,
+        beforeSend: () => {
+          try {
+            beforeSend()
+          } catch (err) {
+            stopped = err
+            throw err
+          }
+        },
+      }
+    : given
   // Pin to the SESSION's credential when the caller knows it (spec 045 US3 —
   // multiple passkeys may map to the same address book entry set); fall back
   // to the address match for older callers.
@@ -122,15 +140,22 @@ export async function sendPasskeyBatch({
   let sponsored = acct.sponsored
   let bundlerClient = acct.bundlerClient
   let hash
+  const send = async () => {
+    try {
+      return await bundlerClient.sendUserOperation({ calls: shaped })
+    } catch (err) {
+      throw stopped ?? err
+    }
+  }
   try {
-    hash = await bundlerClient.sendUserOperation({ calls: shaped })
+    hash = await send()
   } catch (err) {
-    if (sponsored && isSponsorshipUnavailable(err)) {
+    if (!stopped && sponsored && isSponsorshipUnavailable(err)) {
       onState?.({ state: LIFECYCLE.DRAFT, route, sponsored: false })
       acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
       sponsored = false
       bundlerClient = acct.bundlerClient
-      hash = await bundlerClient.sendUserOperation({ calls: shaped })
+      hash = await send()
     } else {
       throw err
     }

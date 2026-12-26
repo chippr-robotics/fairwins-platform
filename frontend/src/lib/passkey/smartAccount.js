@@ -369,6 +369,14 @@ export async function buildAccount({ chainId, credential, accountAddress, ownerI
       if (!result) throw new CeremonyCancelled()
       return result
     })
+  // `beforeSend` runs once the member has confirmed and before anything leaves. It throws to stop.
+  const signFn = deps.beforeSend
+    ? async (options) => {
+        const result = await getFn(options)
+        deps.beforeSend()
+        return result
+      }
+    : getFn
 
   const initialOwnerBytes = publicKeyToOwnerBytes(credential.publicKey)
 
@@ -377,7 +385,7 @@ export async function buildAccount({ chainId, credential, accountAddress, ownerI
       id: credential.credentialId,
       publicKey: initialOwnerBytes,
     },
-    getFn,
+    getFn: signFn,
     rpId: deps.rpId,
   })
 

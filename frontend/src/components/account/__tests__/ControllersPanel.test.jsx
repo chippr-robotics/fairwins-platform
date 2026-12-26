@@ -225,16 +225,22 @@ describe('ControllersPanel', () => {
     expect(await unwrapMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps })).toEqual(s1)
   })
 
-  it('removes the copy, with no warning, when the other passkey holds the same key', async () => {
+  it.each([false, true])('the other passkey holds the same key; proven here: %s', async (proven) => {
     const deps = { getAssertion: async () => ({ prfOutput: new Uint8Array(32).fill(7).buffer }) }
     const seed = await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps })
     await wrapForController({ account: ACCOUNT, seed, credentialId: 'cred-1', deps })
+    if (!proven) {
+      // As written before copies were opened when saved.
+      for (const id of ['cred-0', 'cred-1']) blobStore().set(ACCOUNT, id, { ...blobStore().get(ACCOUNT, id), openedAt: undefined })
+    }
     renderPanel({ deps })
     fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
     const dialog = screen.getByRole('dialog')
-    expect(dialog).not.toHaveTextContent(/only copy/i)
+    if (proven) expect(dialog).not.toHaveTextContent(/only copy/i)
+    else expect(dialog).toHaveTextContent(/only copy/i)
     fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
-    await waitFor(() => expect(blobStore().listCredentials(ACCOUNT)).toEqual(['cred-0']))
+    await waitFor(() => expect(accountState.refresh).toHaveBeenCalled())
+    expect(blobStore().listCredentials(ACCOUNT)).toEqual(proven ? ['cred-0'] : ['cred-0', 'cred-1'])
   })
 
   it('warns when the saved keys cannot be read', () => {

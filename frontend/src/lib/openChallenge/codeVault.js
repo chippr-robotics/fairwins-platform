@@ -95,45 +95,96 @@ export function writeVaultEnvelope(address, envelope) {
   writeEnvelope(address, envelope)
 }
 
+/*
+ * One account can have codes locked with different keys: a passkey account can switch encryption keys
+ * (B-042). An envelope locked with another key is kept, unchanged, in `older` inside the newest one,
+ * so it is never re-locked and the spec-032 backup carries all of them.
+ */
+function sealedParts(address) {
+  const env = readEnvelope(address)
+  if (!env) return []
+  const { older, ...top } = env
+  return [top, ...(Array.isArray(older) ? older : [])].filter((part) => part?.nonce && part?.ciphertext)
+}
+
+/** Each part with the entries and the key that opens it, or neither. */
+function openParts(address, keys) {
+  return sealedParts(address).map((part) => {
+    for (const key of keys) {
+      try {
+        const payload = decryptJson(key, part.nonce, part.ciphertext, aad())
+        return { part, key, entries: Array.isArray(payload?.entries) ? payload.entries : [] }
+      } catch {
+        /* another key's */
+      }
+    }
+    return { part, key: null, entries: [] }
+  })
+}
+
+function seal(key, entries) {
+  const { nonce, ciphertext } = encryptJson(key, { type: VAULT_FORMAT, entries }, aad())
+  return { format: VAULT_FORMAT, version: VAULT_VERSION, alg: VAULT_ALG, nonce, ciphertext }
+}
+
+function writeParts(address, [top, ...older]) {
+  writeEnvelope(address, older.length > 0 ? { ...top, older } : top)
+}
+
+/** Newest first, one per code. */
+function mergeEntries(opened) {
+  const lists = opened.map((o) => o.entries).filter((list) => list.length > 0)
+  if (lists.length < 2) return lists[0] ?? []
+  const seen = new Set()
+  return lists
+    .flat()
+    .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+    .filter((e) => !seen.has(String(e.code)) && seen.add(String(e.code)))
+}
+
+/** Is anything saved here locked with a key that is not among these? */
+export function hasLockedEntries(address, key, others = []) {
+  return openParts(address, [key, ...others]).some((o) => !o.key)
+}
+
 /**
  * Read and decrypt the saved code entries for a wallet. Returns [] when nothing is stored.
- * Throws a friendly error when an envelope exists but the key can't open it (wrong wallet / corrupt).
+ * Throws a friendly error when envelopes exist but none opens (wrong wallet / corrupt).
+ * @param {Uint8Array} key the key in use
+ * @param {Uint8Array[]} [others] other keys to try, for reading only
  */
-export function readEntries(address, key) {
-  const env = readEnvelope(address)
-  if (!env || !env.nonce || !env.ciphertext) return []
-  let payload
-  try {
-    payload = decryptJson(key, env.nonce, env.ciphertext, aad())
-  } catch {
+export function readEntries(address, key, others = []) {
+  const opened = openParts(address, [key, ...others])
+  if (opened.length > 0 && opened.every((o) => !o.key)) {
     throw new Error('Could not unlock your saved codes — this backup may belong to a different wallet.')
   }
-  return Array.isArray(payload?.entries) ? payload.entries : []
-}
-
-function writeEntries(address, key, entries) {
-  const { nonce, ciphertext } = encryptJson(key, { type: VAULT_FORMAT, entries }, aad())
-  writeEnvelope(address, { format: VAULT_FORMAT, version: VAULT_VERSION, alg: VAULT_ALG, nonce, ciphertext })
+  return mergeEntries(opened)
 }
 
 /**
- * Add (or refresh) one saved code. De-duplicates by code so re-saving the same challenge updates in place
- * rather than piling up. Newest first. Returns the updated entry list.
+ * Add (or refresh) one saved code, locked with `key`. De-duplicates by code so re-saving the same challenge
+ * updates in place rather than piling up. Newest first. Returns the updated entry list.
  */
-export function addEntry(address, key, entry) {
+export function addEntry(address, key, entry, others = []) {
   if (!entry?.code) throw new Error('addEntry: a code is required')
-  const existing = readEntries(address, key)
+  const opened = openParts(address, [key])
+  const mine = opened.find((o) => o.key)
   const code = String(entry.code)
-  const filtered = existing.filter((e) => String(e.code) !== code)
-  const next = [{ ...entry, code, savedAt: Date.now() }, ...filtered]
-  writeEntries(address, key, next)
-  return next
+  const next = [
+    { ...entry, code, savedAt: Date.now() },
+    ...(mine?.entries ?? []).filter((e) => String(e.code) !== code),
+  ]
+  writeParts(address, [seal(key, next), ...opened.filter((o) => o !== mine).map((o) => o.part)])
+  return readEntries(address, key, others)
 }
 
-/** Remove a saved code by its code string. Returns the updated list. */
-export function removeEntry(address, key, code) {
-  const existing = readEntries(address, key)
-  const next = existing.filter((e) => String(e.code) !== String(code))
-  writeEntries(address, key, next)
-  return next
+/** Remove a saved code by its code string, wherever it is, keeping each part's own key. Returns the updated list. */
+export function removeEntry(address, key, code, others = []) {
+  readEntries(address, key, others) // refuses when nothing opens
+  const isIt = (e) => String(e.code) === String(code)
+  const parts = openParts(address, [key, ...others]).map((o) =>
+    o.entries.some(isIt) ? seal(o.key, o.entries.filter((e) => !isIt(e))) : o.part
+  )
+  if (parts.length > 0) writeParts(address, parts)
+  return readEntries(address, key, others)
 }

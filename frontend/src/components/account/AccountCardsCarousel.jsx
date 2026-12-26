@@ -43,8 +43,9 @@ function formatUsdFull(n) {
  * @param {number|null} activeTotalUsd — the ACTIVE account's portfolio total,
  * shown on its card for quick access. Null hides the line (still loading /
  * unavailable) — a card must never show a fabricated $0 while data loads.
+ * @param {boolean} withoutBitcoin — Bitcoin is left out of that total, so the label says so.
  */
-function AccountCardsCarousel({ activeTotalUsd = null }) {
+function AccountCardsCarousel({ activeTotalUsd = null, withoutBitcoin = false }) {
   const { accounts, currentId, choose } = useAccountSwitcher()
   const trackRef = useRef(null)
   const [scrollIndex, setScrollIndex] = useState(0)
@@ -158,7 +159,7 @@ function AccountCardsCarousel({ activeTotalUsd = null }) {
                 balance={
                   isActive && activeTotalUsd != null ? (
                     <span className="account-card-balance">
-                      <span className="account-card-balance-label">Total balance</span>
+                      <span className="account-card-balance-label">{withoutBitcoin ? 'Total without Bitcoin' : 'Total balance'}</span>
                       <SensitiveValue className="account-card-balance-value">
                         {formatUsdFull(activeTotalUsd)}
                       </SensitiveValue>

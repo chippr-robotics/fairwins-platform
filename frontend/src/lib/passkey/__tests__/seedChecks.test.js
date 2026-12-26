@@ -7,7 +7,7 @@ vi.mock('../../backup/backupRegistry', () => ({ isBackupAvailable: () => h.avail
 vi.mock('../../../utils/ipfsService', () => ({ fetchByCid: h.fetchByCid }))
 
 import { bytesToHex } from 'viem'
-import { checkSeed } from '../seedChecks'
+import { checkSeed, mayRegisterUnasked } from '../seedChecks'
 import { checkSeedPhrase } from '../encryption'
 import { keyRegistryChains } from '../seedEvidence'
 import { seedToPhrase } from '../recoveryPhrase'
@@ -31,6 +31,37 @@ beforeEach(() => {
   h.readContract.mockReset().mockResolvedValue('0x')
   h.readPointer.mockReset().mockResolvedValue('')
   h.fetchByCid.mockReset()
+})
+
+describe('mayRegisterUnasked', () => {
+  const ask = (over) =>
+    mayRegisterUnasked({ account: ACCOUNT, publicKey: deriveKeyPairFromSeed(SEED).publicKey, chainId: keyRegistryChains()[0].id, ...over })
+  const down = () => { throw new Error('rpc down') }
+
+  it('there is more than one shipped network with a registry, or the rest proves nothing', () => {
+    expect(keyRegistryChains().length).toBeGreaterThan(1)
+  })
+
+  it.each([
+    ['none anywhere', () => '0x', false, { ok: true }],
+    ['the same key', () => keyHex(SEED), false, { ok: true }],
+    ['a different key', () => keyHex(OTHER), false, { ok: false, why: 'differs' }],
+    ['a different key, new account', () => keyHex(OTHER), true, { ok: false, why: 'differs' }],
+    ['no answer', down, false, { ok: false, why: 'unreadable' }],
+    ['no answer, new account', down, true, { ok: true }],
+  ])('%s', async (_, answer, fresh, expected) => {
+    h.readContract.mockImplementation(async () => answer())
+    const out = await ask({ fresh })
+    expect(out).toMatchObject(expected)
+    if (!out.ok) expect(out.networks).toBeTruthy()
+    // The network it is for was read by the caller already.
+    expect(h.readContract).toHaveBeenCalledTimes(keyRegistryChains().length - 1)
+  })
+
+  it('a network that never answers is unreadable, in time', async () => {
+    h.readContract.mockImplementation(() => new Promise(() => {}))
+    expect(await ask({ deadlineMs: 5 })).toMatchObject({ ok: false, why: 'unreadable' })
+  })
 })
 
 describe('checkSeed', () => {

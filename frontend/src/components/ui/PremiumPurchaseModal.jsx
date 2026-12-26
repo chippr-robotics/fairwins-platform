@@ -15,6 +15,8 @@ import { membershipChainId } from '../../config/networks'
 import { networkName } from '../../lib/chains/estate'
 import { ensurePasskeyEncryptionKeys } from '../../lib/passkey/encryption'
 import { buildRegisterKeyCalls, clearKeyCache, lookupPublicKeyState, KEY_LOOKUP } from '../../utils/keyRegistryService'
+import { isNewAccount } from '../../lib/passkey/newAccount'
+import { mayRegisterUnasked } from '../../lib/passkey/seedChecks'
 import { readSession } from '../../connectors/passkey'
 import { getCurrentDocument } from '../../utils/legalDocs'
 import { getContractAddressForChain } from '../../config/contracts'
@@ -664,6 +666,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
         // EncryptionUnavailable inside, so the flow degrades honestly (clarification Q1):
         // the membership stays fully active, only encrypted features gate off.
         const credentialId = readSession()?.credentialId
+        const fresh = isNewAccount(account, credentialId) // read first: making the seed ends it
         const ensureInitialized = () => ensurePasskeyEncryptionKeys({ account, credentialId })
 
         // Publish the X25519 key on-chain through sendCalls (one ceremony) — a passkey
@@ -678,6 +681,15 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
             )
           }
           if (published.state === KEY_LOOKUP.READ) return false
+          // Another network can hold a different key (B-042). Which one others use is the member's decision.
+          const allowed = await mayRegisterUnasked({ account, publicKey, chainId, fresh })
+          if (!allowed.ok) {
+            throw new Error(
+              allowed.why === 'differs'
+                ? `Your membership is active. Another encryption key is registered for your account on ${allowed.networks}, so this one was not registered. To decide, continue, then open Recovery ▸ Encryption key.`
+                : `Your membership is active. We could not check which encryption key is registered for your account on ${allowed.networks}, so none was sent. Try again.`
+            )
+          }
           const calls = buildRegisterKeyCalls(publicKey, chainId, acceptedTermsHash)
           const res = await sendCalls(calls)
           if (res?.state === 'failed') throw new Error(res.reason || 'Registering your key failed on chain.')

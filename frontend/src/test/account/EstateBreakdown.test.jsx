@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import EstateBreakdown from '../../components/account/EstateBreakdown'
 
 const portfolio = (over = {}) => ({
@@ -34,6 +35,11 @@ describe('EstateBreakdown (account estate overview)', () => {
   it('discloses failed reads instead of summing them as zero', () => {
     render(<EstateBreakdown portfolio={portfolio({ failedAssets: ['BTC'] })} />)
     expect(screen.getByText(/could not read: BTC/i)).toBeInTheDocument()
+  })
+
+  it('says when Bitcoin is left out because its wallet is not open (B-042)', () => {
+    render(<EstateBreakdown portfolio={portfolio({ bitcoinLocked: true })} />, { wrapper: MemoryRouter })
+    expect(screen.getByText(/your bitcoin is not shown here/i)).toBeInTheDocument()
   })
 
   it('discloses unpriced holdings excluded from USD figures', () => {

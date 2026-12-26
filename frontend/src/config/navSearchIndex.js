@@ -308,10 +308,10 @@ export const NAV_DESTINATIONS = [
     section: true,
     passkeyOnly: true, // the card renders for passkey sessions only, so search offers it to them only
     label: 'Encryption key phrase',
-    summary: 'Write down or restore the key to your Bitcoin wallet, backup and private terms.',
+    summary: 'Write down, restore or switch the key to your Bitcoin wallet, backup and private terms.',
     path: '/wallet?tab=security',
     hash: '#encryption-phrase',
-    keywords: ['recovery phrase', 'key phrase', '28 words', 'restore key', 'restore bitcoin', 'bitcoin backup', 'new device', 'encryption key'],
+    keywords: ['recovery phrase', 'key phrase', '28 words', 'restore key', 'restore bitcoin', 'bitcoin backup', 'new device', 'encryption key', 'switch key', 'saved keys'],
   },
   {
     id: 'recovery-codes',

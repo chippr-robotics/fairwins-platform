@@ -30,6 +30,8 @@ import { sendPasskeyBatch } from '../lib/passkey/sendBatch'
 
 const SMART_ACCOUNT = '0x00000000000000000000000000000000000A11CE'
 
+const beforeSend = () => {}
+
 function Probe() {
   const { address, loginMethod, hasRole, sendCalls, disconnectWallet, balances, provider, signer } = useWallet()
   return (
@@ -40,7 +42,7 @@ function Probe() {
       <span data-testid="native-balance">{balances.native}</span>
       <span data-testid="has-provider">{String(Boolean(provider))}</span>
       <span data-testid="has-signer">{String(Boolean(signer))}</span>
-      <button onClick={() => sendCalls([{ target: '0x' + 'a'.repeat(40), data: '0x01' }])}>send</button>
+      <button onClick={() => sendCalls([{ target: '0x' + 'a'.repeat(40), data: '0x01' }], { beforeSend })}>send</button>
       <button onClick={disconnectWallet}>signout</button>
     </div>
   )
@@ -105,6 +107,7 @@ describe('WalletContext — unified login surface (spec 041 US2)', () => {
     await waitFor(() => expect(sendPasskeyBatch).toHaveBeenCalledTimes(1))
     expect(sendPasskeyBatch.mock.calls[0][0].address).toBe(SMART_ACCOUNT)
     expect(sendPasskeyBatch.mock.calls[0][0].calls).toHaveLength(1)
+    expect(sendPasskeyBatch.mock.calls[0][0].beforeSend).toBe(beforeSend) // B-042: or a stop would be ignored
   })
 
   it('disconnectWallet clears the persisted passkey session atomically (FR-003)', async () => {

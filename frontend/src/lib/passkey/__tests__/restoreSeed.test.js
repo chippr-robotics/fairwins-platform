@@ -46,6 +46,7 @@ describe('restoreSeedPhrase', () => {
 
   it('is a no-op when it is the key already in use', async () => {
     await restore()
+    await resolve() // the first opening is noted
     const before = localStorage.getItem(BLOBS)
     expect((await restore()).outcome).toBe('already-active')
     expect(localStorage.getItem(BLOBS)).toBe(before)
@@ -53,6 +54,7 @@ describe('restoreSeedPhrase', () => {
 
   it('keeps a different key in use untouched, and adds this one beside it once', async () => {
     const mine = await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps() })
+    await resolve() // the first opening is noted
     const before = localStorage.getItem(BLOBS)
     expect((await restore()).outcome).toBe('held')
     expect((await restore()).outcome).toBe('already-held')
@@ -105,11 +107,12 @@ describe('restoreSeedPhrase', () => {
     expect(seen).toEqual(new Uint8Array(32))
   })
 
-  it('a copy this passkey cannot open is not replaced', async () => {
+  it('a copy this passkey cannot open is kept, and the restored key is used', async () => {
     await initMasterSeed({ account: ACCOUNT, credentialId: CRED, deps: deps({ getAssertion: assertion(1) }) })
-    const before = localStorage.getItem(BLOBS)
-    await expect(restore()).rejects.toMatchObject({ code: 'unlock-failed' })
-    expect(localStorage.getItem(BLOBS)).toBe(before)
+    const [old] = Object.values(JSON.parse(localStorage.getItem(BLOBS)))
+    expect(await restore()).toEqual({ outcome: 'active', otherKey: false, keptUnopened: true })
+    expect(await resolve()).toEqual(RESTORED)
+    expect(heldSeedStore().list(ACCOUNT, CRED)).toEqual([expect.objectContaining({ ct: old.ct, iv: old.iv, seedId: null })])
   })
 
   it('a wrong phrase asks for no passkey; one without PRF writes nothing', async () => {
@@ -201,7 +204,7 @@ describe('readSeedPhrase', () => {
     }
     await restore(deps({ subtle }))
     await readSeedPhrase({ account: ACCOUNT, credentialId: CRED, deps: deps({ subtle }) })
-    expect(seen).toHaveLength(2)
+    expect(seen).toHaveLength(3) // wrapped, read back, shown
     for (const seed of seen) expect(Array.from(seed)).toEqual(Array(32).fill(0))
   })
 
