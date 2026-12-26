@@ -143,8 +143,27 @@ function resolveNode(chainId, provider) {
   }
 }
 
-const readCode = (node, address) =>
-  node.getCode ? node.getCode({ address }) : node.getBytecode({ address })
+/**
+ * One raw JSON-RPC read that must answer hex bytes: `{ bytes }`, or `{ reason }` when it did not.
+ *
+ * Raw `request`, not viem's `getCode`/`call`, for two reasons:
+ *   - Both turn a reply with NO `result` into the same `undefined` they give for `0x`. A broken node
+ *     would then say "no code", and a retired key would look live. Here only a real `0x` is `0x`.
+ *   - `call` follows CCIP-Read: a contract could make this browser fetch a URL of its choosing. No
+ *     account we support answers ERC-1271 that way, so such a revert is just a failed call.
+ * The client is the same one, so endpoint choice, credentials, pacing and failover are unchanged.
+ */
+async function readBytes(node, method, params, failed) {
+  let bytes
+  try {
+    bytes = await node.request({ method, params })
+  } catch {
+    return { reason: failed }
+  }
+  return isHexBytes(bytes) ? { bytes } : { reason: 'bad-answer' }
+}
+
+const readCode = (node, address) => readBytes(node, 'eth_getCode', [address, 'latest'], 'unreachable')
 
 /**
  * Ask a contract account whether it stands behind the signature.
@@ -161,25 +180,14 @@ export async function checkErc1271({ message, signature, address, chainId, provi
   const data = encodeErc1271({ message, signature })
   if (!data) return { answered: true, valid: false, reason: 'malformed-signature' }
 
-  /*
-   * Deliberately raw `getCode` + `call` rather than `readContract`: each of the four outcomes
-   * below is a DIFFERENT answer to the member, and `readContract` collapses three of them into one
-   * thrown error. `no-code` is a real negative, `no-answer` is a broken account, and `call-failed`
-   * is not a verdict at all. viem also differs from ethers twice here and both are load-bearing —
-   * `getCode` resolves to `undefined` where ethers gave `'0x'`, and `call` resolves to
-   * `{ data }` rather than a bare hex string — so the shapes are normalized at this seam and the
-   * state machine below is byte-for-byte the one it replaces.
-   */
-  let code
-  try {
-    code = await readCode(node, address)
-  } catch {
-    return { answered: false, reason: 'unreachable' }
-  }
+  // Each outcome below is a DIFFERENT answer to the member: `no-code` is a real negative, `no-answer`
+  // is a broken account, and an unanswered read is not a verdict at all.
+  const { bytes: code, reason: unread } = await readCode(node, address)
+  if (unread) return { answered: false, reason: unread }
   // No code: the address is a plain account on this chain, so ERC-1271 does not apply. That IS
   // an answer — a definite "this account cannot have signed it that way" — and lets the caller
   // report a real negative instead of hiding behind "couldn't check".
-  if (!code || code === '0x') return { answered: true, valid: false, reason: 'no-code' }
+  if (code === '0x') return { answered: true, valid: false, reason: 'no-code' }
 
   return callIsValidSignature(node, address, data)
 }
@@ -210,19 +218,12 @@ function encodeErc1271({ message, signature }) {
 
 /** The ERC-1271 call itself, for an address already known to hold code. */
 async function callIsValidSignature(node, address, data) {
-  let returned
-  try {
-    const answer = await node.call({ to: address, data })
-    returned = typeof answer === 'string' ? answer : answer?.data
-  } catch {
-    // A revert and a dead node are indistinguishable at this seam in the general case, and a
-    // dead node must never read as a forged signature — so this stays unverifiable rather than
-    // invalid. (A reverting `isValidSignature` is itself a broken account, worth surfacing.)
-    return { answered: false, reason: 'call-failed' }
-  }
-  if (!returned || returned === '0x' || returned.length < 10) {
-    return { answered: true, valid: false, reason: 'no-answer' }
-  }
+  // A revert and a dead node are indistinguishable at this seam in the general case, and a dead node
+  // must never read as a forged signature — so a failed call stays unverifiable rather than invalid.
+  // (A reverting `isValidSignature` is itself a broken account, worth surfacing.)
+  const { bytes: returned, reason } = await readBytes(node, 'eth_call', [{ to: address, data }, 'latest'], 'call-failed')
+  if (reason) return { answered: false, reason }
+  if (returned.length < 10) return { answered: true, valid: false, reason: 'no-answer' }
   return { answered: true, valid: returned.slice(0, 10).toLowerCase() === ERC1271_MAGIC }
 }
 
@@ -232,7 +233,7 @@ const unverifiableReason = (reason, network) =>
     'no-chain': 'No network was named, so the account could not be asked.',
     'no-provider': `No network route is configured for ${network}, so the account could not be asked.`,
     unreachable: `${network} could not be reached, so the account could not be asked. Try again.`,
-    'bad-code': `${network} did not give a usable answer about this account. Try again.`,
+    'bad-answer': `${network} did not give a usable answer about this account. Try again.`,
     'call-failed': `${network} could not answer for the account, so the signature could not be checked. Try again.`,
   })[reason] ?? 'The signature could not be checked.'
 
@@ -360,20 +361,9 @@ async function verifyKeyOnChain({ message, signature, claimed, chainId, provider
   const { node, reason: noRoute } = resolveNode(chainId, provider)
   if (!node) return unread(noRoute)
 
-  let code
-  try {
-    code = await readCode(node, claimed)
-  } catch {
-    return unread('unreachable')
-  }
-  let codeClass
-  try {
-    // viem answers `undefined` for "no code". Mapped HERE, after the read resolved: the rule itself
-    // refuses a missing value, so a failed read can never be taken for a plain account.
-    codeClass = classifyAccountCode(code === undefined ? '0x' : code)
-  } catch {
-    return unread('bad-code')
-  }
+  const { bytes: code, reason: unreadable } = await readCode(node, claimed)
+  if (unreadable) return unread(unreadable)
+  const codeClass = classifyAccountCode(code)
 
   if (codeClass === 'retired') {
     return {

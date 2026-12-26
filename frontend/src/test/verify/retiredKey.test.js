@@ -2,8 +2,7 @@
  * Verify and retired keys (spec 126, US2).
  *
  * The shared case table (`@fairwins/intent-types/account-code`) runs through `verifyOnChain` over a
- * REAL viem client, so what is tested is what the app gets: `undefined` for "no code", and viem's own
- * error wrapping. Only the transport is faked.
+ * real viem client over a faked transport. `verifyOverHttp.test.js` covers the real transport.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPublicClient, custom } from 'viem'
@@ -94,15 +93,14 @@ describe('verifyOnChain: a matching key', () => {
     expect((await check({}, { chainId: 999999 })).out.network).toBe('Chain 999999')
   })
 
-  // viem's `undefined` means "no code" only after the read resolved. Everything else the shared rule
-  // refuses is an answer we cannot use, never a plain account.
-  it.each(NOT_ACCOUNT_CODE.filter((v) => v !== undefined).map((v) => [JSON.stringify(v), v]))(
+  // Only `0x` is "no code". Everything the shared rule refuses is an answer we cannot use.
+  it.each(NOT_ACCOUNT_CODE.map((v) => [String(JSON.stringify(v)), v]))(
     'is unverifiable when the code read answers %s',
     async (_label, code) => {
-      const call = vi.fn()
-      const out = await verifyOnChain({ ...CLAIM, provider: { getCode: async () => code, call } })
+      const request = vi.fn(async () => code)
+      const out = await verifyOnChain({ ...CLAIM, provider: { request } })
       expect(out).toMatchObject({ status: 'unverifiable', code: VERDICT_CODE.KEY_UNREAD, canCheckOnChain: true })
-      expect(call).not.toHaveBeenCalled()
+      expect(request).toHaveBeenCalledTimes(1)
     },
   )
 
@@ -123,7 +121,7 @@ describe('verifyOnChain: a matching key', () => {
 })
 
 /*
- * viem rejects on EVERY `eth_call` error, whatever the node meant by it, so a rate limit and a revert
+ * The client rejects on EVERY `eth_call` error, whatever the node meant by it, so a rate limit and a revert
  * look alike here. Verify does not try to tell them apart: neither is a refusal.
  */
 describe('verifyOnChain: an ERC-1271 call that fails is not a refusal', () => {
@@ -182,12 +180,12 @@ describe('verifyMessage: offline', () => {
     vi.stubGlobal('fetch', fetch)
     vi.stubGlobal('XMLHttpRequest', xhr)
     vi.stubGlobal('WebSocket', xhr)
-    const provider = { getCode: vi.fn(), call: vi.fn(), request: vi.fn() }
+    const provider = { request: vi.fn() }
     const out = verifyMessage({ ...CLAIM, provider })
     expect(typeof out.then).toBe('undefined')
     expect(JSON.parse(JSON.stringify(out))).toEqual(out)
     expect(out).toMatchObject({ status: 'valid', code: VERDICT_CODE.KEY_MATCH, canCheckOnChain: true })
-    for (const spy of [fetch, xhr, provider.getCode, provider.call, provider.request]) {
+    for (const spy of [fetch, xhr, provider.request]) {
       expect(spy).not.toHaveBeenCalled()
     }
   })

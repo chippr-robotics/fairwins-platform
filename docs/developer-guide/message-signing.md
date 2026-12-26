@@ -117,9 +117,14 @@ table is in `specs/126-retired-key-verdicts-and-frame-reads/contracts/account-ke
   is `invalid` with its own title, and the account is not asked. Other code goes to ERC-1271.
 - **"Signature does not match" is false for a match.** `VERDICT_CODE` names the outcomes whose title
   the status alone would get wrong. Add a code there, not a special case in a component.
-- **An unreadable account is `unverifiable`.** viem answers `undefined` for "no code"; that is mapped
-  to `0x` only after the read resolved. An ERC-1271 call that throws is never a refusal: viem rejects
+- **An unreadable account is `unverifiable`.** Only a real `0x` means "no code": a
+  reply with a missing or malformed `result` is unreadable, for a match and a mismatch alike. That is
+  why both reads use the client's raw `request`. viem's `getCode` and `call` answer `undefined` for an
+  empty result and a missing one. An ERC-1271 call that throws is never a refusal: the client rejects
   on rate limits and reverts alike, and this surface does not try to tell them apart.
+- **Failover covers errors, not bad replies.** The member's failover endpoint is tried when the first
+  one errors or stalls. A reply without a `result` does not trigger it, so the check is `unverifiable`.
+- **CCIP-Read is not followed.** `call` would let a contract send the browser to a URL it chose.
 - **Every on-chain answer is for one network**, and the verdict carries that network's name. Do not
   take it from the form, whose network choice can change after the answer arrives.
 

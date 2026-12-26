@@ -164,7 +164,7 @@ describe('VerifySection — checking a signature', () => {
   // the check never touches one. A provider
   // that would have answered `magic` is on the bench and is never called.
   it('checks offline and touches no network at all', async () => {
-    const provider = { getCode: vi.fn(async () => '0x6000'), call: vi.fn(async () => `0x1626ba7e${'0'.repeat(56)}`) }
+    const provider = { request: vi.fn(async ({ method }) => (method === 'eth_getCode' ? '0x6000' : `0x1626ba7e${'0'.repeat(56)}`)) }
     readProvider = provider
     const user = userEvent.setup()
     renderSection()
@@ -181,8 +181,7 @@ describe('VerifySection — checking a signature', () => {
     const result = await screen.findByTestId('verify-result')
     expect(result).toHaveAttribute('data-status', 'unverifiable')
     expect(within(result).getByText(/not a wallet signature/i)).toBeInTheDocument()
-    expect(provider.getCode).not.toHaveBeenCalled()
-    expect(provider.call).not.toHaveBeenCalled()
+    expect(provider.request).not.toHaveBeenCalled()
   })
 
   it('settles a contract-account signature once the member asks the account', async () => {
@@ -376,8 +375,8 @@ describe('VerifySection — does the account still accept the key?', () => {
   const heading = () => within(screen.getByTestId('verify-result')).getByRole('heading')
 
   it('offers the step on a match, without saying only contract accounts can answer', async () => {
-    const getCode = vi.fn()
-    readProvider = { getCode, call: getCode }
+    const request = vi.fn()
+    readProvider = { request }
     const user = userEvent.setup()
     renderSection()
     const result = await checkOwnSignature(user)
@@ -386,7 +385,7 @@ describe('VerifySection — does the account still accept the key?', () => {
     expect(result).toHaveTextContent(/checking it is optional/i)
     expect(result).toHaveTextContent(/for that network only/i)
     expect(result).not.toHaveTextContent(/contract account|not a failed check|signature is bad/i)
-    expect(getCode).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('confirms the account on the network named, and moves focus to the answer', async () => {
@@ -443,7 +442,7 @@ describe('VerifySection — does the account still accept the key?', () => {
   // about the wrong text.
   it('drops an answer that arrives after the claim was edited', async () => {
     let answer
-    readProvider = { getCode: () => new Promise((ok) => { answer = ok }), call: vi.fn() }
+    readProvider = { request: () => new Promise((ok) => { answer = ok }) }
     const user = userEvent.setup()
     renderSection()
     await checkOwnSignature(user)

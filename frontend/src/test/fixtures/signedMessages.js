@@ -73,18 +73,18 @@ export const ERC1271_DOCUMENT_JSON = JSON.stringify(ERC1271_DOCUMENT, null, 2)
  * Minimal provider stub for the ERC-1271 leg.
  *
  * @param {object} opts
- *   code      what `getCode` returns ('0x' = a plain account)
+ *   code      what `eth_getCode` answers ('0x' = a plain account)
  *   answer    'magic' | 'wrong' | 'empty' — what isValidSignature returns
- *   failCode  getCode rejects (an unreachable node)
- *   failCall  call rejects (a revert, or an unreachable node)
+ *   failCode  eth_getCode rejects (an unreachable node)
+ *   failCall  eth_call rejects (a revert, or an unreachable node)
  */
 export function stubProvider({ code = '0x60006000', answer = 'magic', failCode = false, failCall = false } = {}) {
   return {
-    async getCode() {
-      if (failCode) throw new Error('network unreachable')
-      return code
-    },
-    async call() {
+    async request({ method }) {
+      if (method === 'eth_getCode') {
+        if (failCode) throw new Error('network unreachable')
+        return code
+      }
       if (failCall) throw new Error('execution reverted')
       if (answer === 'empty') return '0x'
       if (answer === 'wrong') return `0xffffffff${'0'.repeat(56)}`

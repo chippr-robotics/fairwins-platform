@@ -86,8 +86,9 @@ Measured figures are in `docs/developer-guide/gasless-intents.md`.
   accepts it on the network checked. It makes no claim about when the message was signed.
 - Every on-chain verdict is for one network. The verdict carries that network's name and the text
   uses it, because the form's network choice can change after the answer arrives.
-- `viem` answers `undefined` for "no code". `verifyOnChain` maps it to `0x` only after the read
-  resolved. Any other value the rule cannot classify is `key-unread`.
+- Only a `result` of hex bytes counts, and only `0x` is "no code". A reply with a missing, null or
+  malformed `result` is `unverifiable`, on the match and mismatch paths and for the ERC-1271 call.
+  viem's `getCode` hides this (it answers `undefined` for both), so the reads use raw `request`.
 - The code is read once per check. The ERC-1271 step uses the class that was already read.
 - An ERC-1271 call that throws is `unverifiable`, whether the node failed or the contract reverted.
   This is the spec-084 rule and is wider than the gateway's: Verify never has to tell the two apart.
@@ -107,3 +108,5 @@ Corrections made before the code was written:
    that state on a live network today, so that reads as a doubt about a good proof. Reworded.
 5. The network's name comes from the verdict, not from the form.
 6. The gateway counts a reverted ERC-1271 call as a refusal and Verify does not. Now stated.
+7. Added after the first commit: a reply without a `result` read as "no code", so a retired key looked
+   live. It is now `unverifiable`. This also corrects the mismatch path, which called it settled.
