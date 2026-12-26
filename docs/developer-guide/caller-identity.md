@@ -34,6 +34,12 @@ Rules that are the point, not decoration:
   503 (`auth_unverifiable`), not a denial — a boolean would collapse "our RPC was slow" into "your
   signature is forged". The one deliberate inversion is issuance-endpoint enforcement (below).
 
+- **A wallet grant needs the reference chain** (spec 126). An ECDSA match is checked against the
+  account's code, so a retired key is `rejected` (detail `key_retired`) and an unreadable account is
+  `unverifiable`. Before this, a wallet account's `address` tier was checked offline; now an outage of
+  the reference chain (beyond the 60 s cache), or a gateway with no provider for it, leaves it
+  unverifiable. With enforcement off the caller simply stays anonymous.
+
 ## Where things live
 
 ```

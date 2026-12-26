@@ -38,6 +38,7 @@ import { ethers } from 'ethers'
 import { MEMBER_API_DOMAIN, MEMBER_API_GRANT_TYPES, MEMBER_API_REVOCATION_TYPES, canonicalScopeString } from '@fairwins/intent-types'
 import { GatewayError } from '../errors.js'
 import { ALL_SCOPES, TOKEN_PREFIX } from './contract.js'
+import { FRESH_ACCOUNT_KEYS, askAccount, keyReasons } from '../identity/accountKey.js'
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 const BYTES32_RE = /^0x[0-9a-fA-F]{64}$/
@@ -127,28 +128,52 @@ export function grantMessage(grant, scopeString) {
 }
 
 /**
- * Verify an EIP-712 signature by `account`, three-valued.
+ * Verify an EIP-712 signature by `account`. ONLY `'valid'` may be accepted.
  *
- * `'valid'`        — ECDSA recovered the account, or the account's own contract returned the
- *                    ERC-1271 magic value.
+ * `'valid'`        — ECDSA recovered the account and the account still accepts that key (spec 126),
+ *                    or the account's own contract returned the ERC-1271 magic value.
+ * `'retired'`      — ECDSA recovered the account, which has turned that key off. ERC-1271 is NOT
+ *                    asked.
+ * `'declined'`     — ECDSA recovered the account, which is a contract account that did not accept
+ *                    the digest.
  * `'invalid'`      — recovery produced someone else AND the account answered the question with
  *                    something other than the magic value. Note an EOA answers an eth_call with
  *                    `0x`, which is the account declining to endorse the bytes; combined with a
  *                    non-matching recovery that is knowably invalid.
- * `'unverifiable'` — the ERC-1271 call could NOT BE MADE (no provider, or the node errored). This
- *                    is not a negative. It is exactly what a legitimate smart-account signature
+ * `'unverifiable'` — a read this needed could NOT BE MADE (the account's code after a match, or
+ *                    the ERC-1271 call: no provider, or the node errored). This is not a negative. It is exactly what a legitimate smart-account signature
  *                    looks like from outside when the chain is unreachable.
  *
- * @returns {Promise<'valid'|'invalid'|'unverifiable'>}
+ * @returns {Promise<'valid'|'invalid'|'retired'|'declined'|'unverifiable'>}
  */
-export async function verifyTypedSignature({ provider, account, types, message, signature }) {
+export async function verifyTypedSignature({
+  provider,
+  account,
+  types,
+  message,
+  signature,
+  chainId,
+  accountKeys = FRESH_ACCOUNT_KEYS,
+}) {
   const domain = { ...MEMBER_API_DOMAIN }
+  let matched = false
   try {
     const recovered = ethers.verifyTypedData(domain, types, message, signature)
-    if (recovered.toLowerCase() === String(account).toLowerCase()) return 'valid'
+    matched = recovered.toLowerCase() === String(account).toLowerCase()
   } catch {
     // A malformed signature cannot ECDSA-recover; a contract account may still endorse it, so this
     // falls through to the 1271 leg rather than short-circuiting to invalid.
+  }
+  // OUTSIDE that try on purpose: a failure here must not fall through to ERC-1271.
+  if (matched) {
+    const key = await accountKeys.read({ chainId, provider, account })
+    if (key === 'live') return 'valid'
+    if (key === 'retired') return 'retired'
+    if (key !== 'ask-account') return 'unverifiable'
+    const digest = ethers.TypedDataEncoder.hash(domain, types, message)
+    const answer = await askAccount(provider, account, digest, signature)
+    if (answer === 'valid') return 'valid'
+    return answer === 'unverifiable' ? 'unverifiable' : 'declined'
   }
   if (!provider) return 'unverifiable'
   const digest = ethers.TypedDataEncoder.hash(domain, types, message)
@@ -163,12 +188,20 @@ export async function verifyTypedSignature({ provider, account, types, message, 
 }
 
 /**
- * Verify a member-signed `ApiKeyRevocation` body. Same three verdicts, same reasons.
+ * Verify a member-signed `ApiKeyRevocation` body. Same verdicts, same reasons.
  *
  * @returns {Promise<{account: string, keyId: string, revokedAt: number}>}
- * @throws {GatewayError} 400 bad_request | 401 invalid_token | 503 auth_unverifiable
+ * @throws {GatewayError} 400 bad_request | 401 invalid_signature | 401 key_retired | 503 auth_unverifiable
  */
-export async function verifyRevocation({ provider, body, now = () => Math.floor(Date.now() / 1000), clockSkewSec = 300 }) {
+export async function verifyRevocation({
+  provider,
+  body,
+  now = () => Math.floor(Date.now() / 1000),
+  clockSkewSec = 300,
+  chainId,
+  network = 'the membership reference chain',
+  accountKeys,
+}) {
   const rev = body?.revocation
   const signature = body?.signature
   if (!rev || typeof rev !== 'object') throw new GatewayError(400, 'bad_request', 'body.revocation is required')
@@ -194,6 +227,8 @@ export async function verifyRevocation({ provider, body, now = () => Math.floor(
     types: MEMBER_API_REVOCATION_TYPES,
     message,
     signature,
+    chainId,
+    accountKeys,
   })
   if (verdict === 'unverifiable') {
     throw new GatewayError(
@@ -202,7 +237,10 @@ export async function verifyRevocation({ provider, body, now = () => Math.floor(
       'the revocation signature could not be checked because the membership reference chain was unreachable; try again'
     )
   }
-  if (verdict === 'invalid') {
+  // Safe by default: anything that is not 'valid' is refused, including a verdict not named here.
+  if (verdict === 'retired') throw new GatewayError(401, 'key_retired', keyReasons.retired(network))
+  if (verdict === 'declined') throw new GatewayError(401, 'invalid_signature', keyReasons.declined(network))
+  if (verdict !== 'valid') {
     throw new GatewayError(401, 'invalid_signature', 'the revocation is not signed by the account it names')
   }
   return { account: rev.account, keyId: rev.keyId, revokedAt: rev.revokedAt }
@@ -250,6 +288,9 @@ export async function verifyGrantCredential({
   clockSkewSec,
   maxTtlDays,
   nowSec,
+  chainId,
+  network = 'the membership reference chain',
+  accountKeys,
 }) {
   // ---- 1. parse + window + TTL cap (pure) ----------------------------------------------------
   const { grant, signature, scopeString } = parseToken(authorization ?? '')
@@ -269,13 +310,15 @@ export async function verifyGrantCredential({
     )
   }
 
-  // ---- 2. signature: ECDSA, then ERC-1271 on the reference chain -----------------------------
+  // ---- 2. signature: ECDSA (and whether the account still accepts that key), then ERC-1271 -----
   const verdict = await verifyTypedSignature({
     provider: referenceProvider,
     account: grant.account,
     types: MEMBER_API_GRANT_TYPES,
     message: grantMessage(grant, scopeString),
     signature,
+    chainId,
+    accountKeys,
   })
   if (verdict === 'unverifiable') {
     // NEVER 401 here. Unknown is not forged.
@@ -285,7 +328,9 @@ export async function verifyGrantCredential({
       'this key could not be checked because the membership reference chain was unreachable; try again shortly'
     )
   }
-  if (verdict === 'invalid') {
+  if (verdict === 'retired') throw new GatewayError(401, 'key_retired', keyReasons.retired(network))
+  if (verdict === 'declined') throw new GatewayError(401, 'invalid_signature', keyReasons.declined(network))
+  if (verdict !== 'valid') {
     throw new GatewayError(401, 'invalid_signature', 'the grant is not signed by the account it names')
   }
 
@@ -297,9 +342,10 @@ export async function verifyGrantCredential({
   return { grant, scopeString }
 }
 
-export function createMemberAuth(config, { providers, screen, revocations, membership, quotas, now = () => Math.floor(Date.now() / 1000) }) {
+export function createMemberAuth(config, { providers, screen, revocations, membership, quotas, accountKeys, now = () => Math.floor(Date.now() / 1000) }) {
   const memberApi = config.memberApi
   const referenceProvider = providers?.[memberApi.referenceChainId] ?? null
+  const network = config.chains[memberApi.referenceChainId]?.name ?? `chain ${memberApi.referenceChainId}`
 
   /**
    * Authenticate one request and assert one scope.
@@ -321,6 +367,9 @@ export function createMemberAuth(config, { providers, screen, revocations, membe
       clockSkewSec: memberApi.clockSkewSec,
       maxTtlDays: memberApi.maxTtlDays,
       nowSec,
+      chainId: memberApi.referenceChainId,
+      network,
+      accountKeys,
     })
 
     // ---- 4. membership: active paid tier on the reference chain, three-state -------------------

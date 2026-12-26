@@ -47,6 +47,7 @@ export function makeFailoverProvider(chainCfg, { timeoutMs = 4000 } = {}) {
     estimateGas: (tx) => attempt('estimateGas', [tx]),
     getFeeData: () => attempt('getFeeData', []),
     getBalance: (address) => attempt('getBalance', [address]),
+    getCode: (address) => attempt('getCode', [address]),
     getBlockNumber: () => attempt('getBlockNumber', []),
   }
 }

@@ -44,6 +44,29 @@ wallet ──sign EIP-712 intent (+ EIP-3009 payment leg)──▶ relay gateway
 - **Fee netting** (optional, admin-toggled `setFeeNetting`) — a second, bounded authorization
   settled atomically to a segregated `gasFeeRecipient` (never the relayer hot key).
 
+### A matching signature is checked against the account (spec 126)
+
+When ECDSA recovery produces the actor (or the payer), the gateway reads that account's code on the
+intent's chain before accepting it, fresh every time (`services/relay-gateway/src/identity/accountKey.js`):
+
+| Account code | Signer-attributed | Payment class |
+|---|---|---|
+| none, or an EIP-7702 delegation | accepted | accepted |
+| `0xef0101…` (original key turned off) | `400 signer_key_retired` | `400 signer_key_retired` |
+| any other code | ERC-1271 decides | `400 invalid_signature` |
+| could not be read | `503 chain_unavailable` | `503 chain_unavailable` |
+
+A 503 sends the app to self-submit. `signer_key_retired` does not: that key cannot send a transaction
+either. A signature that does not recover to the actor takes the ERC-1271 path as before and reads no
+code; an ERC-1271 call that cannot be made there is now `503`, not `invalid_signature`.
+
+This is stricter than the contracts, which accept an ECDSA match without looking at the account. See
+`specs/126-retired-key-verdicts-and-frame-reads/research.md` R4.
+
+**Time budget.** The browser abandons a relay request at 15 s and self-submits, so the gateway
+refuses (`503 chain_unavailable`) instead of submitting once 12 s have passed. Engine time comes on
+top, so this narrows the double-send window without closing it.
+
 ## Contract architecture: the registry facet split
 
 `WagerRegistry`'s implementation sits against the EVM 24 KB code-size limit (24,460 of 24,576 bytes

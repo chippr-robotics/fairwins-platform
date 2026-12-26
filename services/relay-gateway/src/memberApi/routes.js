@@ -82,6 +82,7 @@ export function createMemberApiRouter(config, {
   feeRates = null,
   audit = () => {},
   now = () => Math.floor(Date.now() / 1000),
+  accountKeys,
 }) {
   const memberApi = config.memberApi
   const router = express.Router()
@@ -181,6 +182,7 @@ export function createMemberApiRouter(config, {
     'token_expired',
     'token_ttl_exceeded',
     'token_revoked',
+    'key_retired',
     'membership_required',
   ])
 
@@ -328,6 +330,9 @@ export function createMemberApiRouter(config, {
         body: req.body ?? {},
         now,
         clockSkewSec: memberApi.clockSkewSec,
+        chainId: auth.referenceChainId,
+        network: config.chains[auth.referenceChainId]?.name,
+        accountKeys,
       })
       revocations.revoke(account, keyId, revokedAt)
       // Metadata only: the account and key id are the member's own public identifiers, and there is

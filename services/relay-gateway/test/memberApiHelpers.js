@@ -52,8 +52,12 @@ export function memberApiProvider({
   erc1271 = {},
   blockNumber = 1,
   balanceWei = 10n ** 18n,
+  code = '0x',
 } = {}) {
   return {
+    async getCode() {
+      return code
+    },
     async call(tx) {
       const data = String(tx?.data ?? '')
       if (data.startsWith(GET_MEMBERSHIP_SELECTOR)) {

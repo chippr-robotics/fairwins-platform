@@ -35,6 +35,7 @@ import { describeIdentityMode } from './identity/mode.js'
 import { createAttestationVerifier } from './identity/verifiers/attestation.js'
 import { createChallengeVerifier } from './identity/verifiers/challenge.js'
 import { createGrantVerifier } from './identity/verifiers/grant.js'
+import { createAccountKeyCache } from './identity/accountKey.js'
 import { createUpstreamCeilings, withUpstreamCeiling } from './identity/upstreamCeiling.js'
 import { createAccessRouter, accessStatus } from './access/routes.js'
 import { createEnforcementVerifier } from './access/enforcement.js'
@@ -77,6 +78,9 @@ import { GatewayError, EngineUnavailableError } from './errors.js'
 import { getHash, packPaymasterAndData, stubPaymasterAndData } from './paymaster/build.js'
 import { checkOpLimits, createDepositGate } from './paymaster/policy.js'
 import { createLocalSigner, createKmsSigner } from './paymaster/sign.js'
+
+/** Longest a relayed intent may spend being checked before it is too late to submit it. */
+const SUBMIT_BUDGET_MS = 12_000
 
 /** Resolve the sponsorship signer (spec 050): dev/CI raw key, else lazy KMS, else null (disabled). */
 function buildPaymasterSigner(pm) {
@@ -160,6 +164,11 @@ export function createApp(config, deps = {}) {
   const feeRates = deps.feeRates ?? createFeeRouterReader(config, providers)
 
   const nowMs = () => now() * 1000
+  // Spec 126: ONE cache of account-code classes, for member-API and API-key checks only. Relayed
+  // intents and x402 payments read fresh and are never handed this.
+  const accountKeys = createAccountKeyCache({ now: nowMs })
+  // Elapsed time within one request (not wall-clock time of day).
+  const monotonicMs = deps.monotonicMs ?? (() => performance.now())
   const store = createIntentStore({ now: nowMs })
   const dedup = createDedupStore({ now: nowMs })
   const quotas = createQuotas({
@@ -603,6 +612,7 @@ export function createApp(config, deps = {}) {
   // ---- POST /v1/intents --------------------------------------------------------------------
   app.post('/v1/intents', intentsLimiter, async (req, res) => {
     let reserved = null // {chainId, marker} released on any post-reservation rejection
+    const startedMs = monotonicMs()
     try {
       // Kill switch first: when active the gateway cleanly stops ACCEPTING intents (FR-015).
       if (killSwitch.isActive()) {
@@ -705,6 +715,14 @@ export function createApp(config, deps = {}) {
           )
         }
       }
+      // The browser abandons this request at 15 s and self-submits. Submitting after that would
+      // send the same action twice, so give up first. This narrows the window but does not close
+      // it (the engine's own time comes on top). Checked before the spend cap is charged; nothing
+      // is awaited between here and the engine call.
+      if (monotonicMs() - startedMs > SUBMIT_BUDGET_MS) {
+        throw new GatewayError(503, 'chain_unavailable', 'checking this request took too long, so nothing was submitted; use self-submit')
+      }
+
       const sp = spend.tryAdd(intent.chainId, estimatedCostWei)
       if (!sp.allowed) {
         throw new GatewayError(429, 'quota_exceeded', 'per-chain gas spend cap reached for this window; retry later or self-submit', {
@@ -1216,6 +1234,9 @@ export function createApp(config, deps = {}) {
   identityVerifiers.push(
     createGrantVerifier({
       referenceProvider: providers?.[config.memberApi.referenceChainId] ?? null,
+      referenceChainId: config.memberApi.referenceChainId,
+      network: config.chains[config.memberApi.referenceChainId]?.name,
+      accountKeys,
       revocations: memberApiRevocations,
       membership: memberApiMembership,
       clockSkewSec: config.memberApi.clockSkewSec,
@@ -1238,8 +1259,10 @@ export function createApp(config, deps = {}) {
         revocations: memberApiRevocations,
         membership: memberApiMembership,
         quotas: memberApiQuotas,
+        accountKeys,
         now,
       }),
+      accountKeys,
       revocations: memberApiRevocations,
       wagerReader: memberApiWagers,
       assistant: memberApiAssistant,
