@@ -45,7 +45,8 @@ function wrapOnPolygon(frameCase) {
   cy.mockWeb3Provider({ account: TEST_ACCOUNT, preAuthorized: true, networkId: 137, rpcUrl: POLYGON_RPC })
   cy.visit(WRAP_URL)
   cy.get('#pt-wrap-amount', { timeout: 15000 }).type('0.5')
-  cy.contains('button', /^Wrap 0\.5 /).should('be.enabled').click()
+  // The submit, not the "Wrap POL → WPOL" direction choice above it, which starts the same way.
+  cy.contains('button.pt-btn-primary', /^Wrap /).should('be.enabled').click()
 }
 
 /** Nothing on the surface may say nothing happened, claim success, or offer the send again. */
