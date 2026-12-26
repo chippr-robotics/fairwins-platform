@@ -1,7 +1,7 @@
 /**
  * txProgressBus — a tiny, dependency-free pub/sub that carries the honest
  * passkey-batch lifecycle (spec 041 FR-017: draft → submitted → included |
- * failed | stalled) from WalletContext.sendCalls to ONE global progress
+ * failed | stalled | unresolved) from WalletContext.sendCalls to ONE global progress
  * overlay, without threading an `onState` callback through every call site.
  *
  * Why a bus (not React context): sendCalls is invoked from ~30 surfaces
@@ -24,6 +24,7 @@ export const PHASE = Object.freeze({
   CONFIRMED: 'confirmed', // included on-chain (terminal, happy)
   FAILED: 'failed', // reverted or could not be submitted (terminal)
   STALLED: 'stalled', // submitted but not confirmed within the window (terminal-ish)
+  UNCONFIRMED: 'unconfirmed', // signed, and nobody could say whether it was taken (terminal, B-054)
 })
 
 // The four visible steps in the overlay's progress rail, in order.
@@ -37,11 +38,12 @@ export const PHASE_STEP = Object.freeze({
   [PHASE.CONFIRMING]: 3,
   [PHASE.CONFIRMED]: 4,
   [PHASE.STALLED]: 3,
+  [PHASE.UNCONFIRMED]: 2,
   [PHASE.FAILED]: -1,
 })
 
 export const isTerminalPhase = (phase) =>
-  phase === PHASE.CONFIRMED || phase === PHASE.FAILED || phase === PHASE.STALLED
+  [PHASE.CONFIRMED, PHASE.FAILED, PHASE.STALLED, PHASE.UNCONFIRMED].includes(phase)
 
 let current = null // the live snapshot (null = nothing in flight)
 let seq = 0
@@ -122,15 +124,22 @@ export function publishLifecycle(s) {
       patch.phase = PHASE.STALLED
       if (s.lastKnown?.userOpHash) patch.userOpHash = s.lastKnown.userOpHash
       break
+    case 'unresolved':
+      patch.phase = PHASE.UNCONFIRMED
+      patch.reason = s.reason
+      break
     default:
       return // 'ceremony-signed' and unknowns don't move the visible phase
   }
   emit(patch)
 }
 
-/** Force the failed terminal (a thrown error before/around submission). */
+/**
+ * Force the failed terminal (a thrown error before/around submission). The same error follows an
+ * `unresolved` event, and must not turn "we do not know" into "failed".
+ */
 export function failTx(reason) {
-  if (!current?.active) return
+  if (!current?.active || current.phase === PHASE.UNCONFIRMED) return
   emit({ ...current, phase: PHASE.FAILED, reason: reason || 'Transaction failed.' })
 }
 

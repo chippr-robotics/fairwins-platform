@@ -8,7 +8,8 @@
  *   4. both paths down                       → SubmissionUnavailable (+retryAfter)
  *
  * Honest lifecycle (FR-017, constitution III): draft → ceremony-signed →
- * submitted(route) → included(txHash) | failed(reason) | stalled(guidance).
+ * submitted(route) → included(txHash) | failed(reason) | stalled(guidance), or
+ * unresolved(reason) when a signed operation got no clear answer (B-054).
  * Never spins, never silently retries with different effect, never reports
  * `included` before on-chain inclusion.
  *
@@ -45,6 +46,7 @@ export const LIFECYCLE = Object.freeze({
   INCLUDED: 'included',
   FAILED: 'failed',
   STALLED: 'stalled',
+  UNRESOLVED: 'unresolved', // signed, and nobody could say whether it was taken
 })
 
 /**

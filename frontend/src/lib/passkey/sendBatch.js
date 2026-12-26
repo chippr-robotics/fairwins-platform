@@ -21,6 +21,7 @@ import {
 } from './submission'
 import { getNetwork } from '../../config/networks'
 import { OUTCOME_UNRESOLVED } from '../chains/receiptOutcome'
+import { isSponsorshipUnavailable, refusedOutright } from './sendError'
 
 /**
  * @param {object} opts
@@ -49,8 +50,11 @@ export async function sendPasskeyBatch({
   // Kept, because viem wraps what a signer throws, and a wrapped one would read as a sponsorship
   // failure and be sent again self-funded.
   let stopped = null
-  // Set once the member has signed an operation: from then on it may have reached the bundler.
+  // Set once the member has signed the current attempt: from then on it may have reached the bundler.
   let signedOp = false
+  // Set when an attempt was signed and nobody said that it was refused. Never cleared: what a later
+  // attempt is told says nothing about an earlier one.
+  let mayHaveLanded = false
   const deps = {
     ...given,
     beforeSend: () => {
@@ -147,34 +151,36 @@ export async function sendPasskeyBatch({
   // itself viem picks a fresh nonce key per build, and both would run.
   const nonce = await acct.account?.getNonce?.().catch(() => undefined)
   const send = async () => {
+    signedOp = false
     try {
       return await bundlerClient.sendUserOperation({ calls: shaped, ...(nonce === undefined ? {} : { nonce }) })
     } catch (err) {
+      if (signedOp && !refusedOutright(err)) mayHaveLanded = true
       throw stopped ?? err
     }
+  }
+  // The one way out of a failed send: an ordinary error only when nothing can still land.
+  const failure = (err) => {
+    if (!mayHaveLanded) return err
+    const unresolved = unresolvedSend(err)
+    onState?.({ state: LIFECYCLE.UNRESOLVED, route, reason: unresolved.message })
+    return unresolved
   }
   try {
     hash = await send()
   } catch (err) {
     if (stopped) throw err
-    // A paymaster's refusal is a definite "not taken". Anything else, once signed, is not.
-    const mayHaveLanded = signedOp && !isPaymasterRefusal(err)
-    if (sponsored && isSponsorshipUnavailable(err)) {
-      // With no nonce to pin, a second operation could run beside the first.
-      if (nonce === undefined && mayHaveLanded) throw firstSendArrived(err)
-      onState?.({ state: LIFECYCLE.DRAFT, route, sponsored: false })
-      try {
-        acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
-        sponsored = false
-        bundlerClient = acct.bundlerClient
-        hash = await send()
-      } catch (retryError) {
-        // Whatever the retry said, it says nothing about the first.
-        if (mayHaveLanded || isNonceTaken(retryError)) throw firstSendArrived(retryError)
-        throw retryError
-      }
-    } else {
-      throw err
+    // With no nonce to pin, a second operation could run beside the first.
+    const canRetry = nonce !== undefined || !mayHaveLanded
+    if (!sponsored || !canRetry || !isSponsorshipUnavailable(err)) throw failure(err)
+    onState?.({ state: LIFECYCLE.DRAFT, route, sponsored: false })
+    try {
+      acct = await build({ chainId, credential, accountAddress: address, ownerIndex, deps: { ...deps, noPaymaster: true } })
+      sponsored = false
+      bundlerClient = acct.bundlerClient
+      hash = await send()
+    } catch (retryError) {
+      throw failure(retryError)
     }
   }
   onState?.({ state: LIFECYCLE.SUBMITTED, route, userOpHash: hash, sponsored })
@@ -192,54 +198,12 @@ export async function sendPasskeyBatch({
   return { route, sponsored, userOpHash: hash, ...outcome }
 }
 
-function isPaymasterRefusal(err) {
-  const msg = String(err?.details || err?.shortMessage || err?.message || err || '').toLowerCase()
-  return /aa3[0-9]|paymaster/.test(msg)
-}
-
-function isNonceTaken(err) {
-  const msg = String(err?.details || err?.shortMessage || err?.message || err || '').toLowerCase()
-  return /aa25|aa10|invalid account nonce|already known|underpriced/.test(msg)
-}
-
-function firstSendArrived(cause) {
+function unresolvedSend(cause) {
   const message =
-    'Your first attempt may have gone through, so nothing more was sent. Check your activity before you do this again.'
+    'This may have gone through. We got no clear answer from the network. Check your activity before you do it again.'
   const error = new Error(message, { cause })
   error.code = OUTCOME_UNRESOLVED
   error.shortMessage = message
   error.userMessage = message
   return error
-}
-
-/**
- * Classify a failed sponsored submission: retry self-funded ONLY when sponsorship — not the user's
- * operation — is the problem. An on-chain revert of the account/execution (a self-funded retry would
- * fail identically) is surfaced, never re-sent (FR-006/FR-007).
- */
-export function isSponsorshipUnavailable(err) {
-  const msg = String(err?.details || err?.shortMessage || err?.message || err || '').toLowerCase()
-  // PAYMASTER errors (the EntryPoint's AA3x range) are checked FIRST, because the bundler phrases
-  // them as simulation reverts: AA31's full message is "UserOperation reverted during simulation
-  // with reason: AA31 paymaster deposit too low", which the generic revert patterns below would
-  // otherwise swallow — stranding the member on exactly the failure this fallback exists for
-  // (the 2026-08-26 empty-deposit incident). Every AA3x means the SPONSORSHIP path is the
-  // problem, never the member's operation, so a self-funded retry is always the right move.
-  if (/aa3[0-9]|paymaster deposit too low/.test(msg)) {
-    return true
-  }
-  // An op that reverts in bundler simulation (e.g. "reverted during simulation ... transfer amount
-  // exceeds balance") is a USER-OP problem: a self-funded retry reverts identically and only masks the
-  // real reason behind a confusing AA21. Surface it. Only genuine sponsorship/transport failures below
-  // fall through to the self-funded retry.
-  if (
-    /aa1[0-9]|aa2[0-9]|execution reverted|reverted with|reverted during simulation|exceeds balance|transfer amount|account validation|out of gas|invalid userop/.test(
-      msg
-    )
-  ) {
-    return false
-  }
-  // Paymaster AA3x, our endpoint's refusals, and HTTP/RPC/transport failures all mean sponsorship
-  // simply couldn't be applied — a self-funded attempt is worth it.
-  return true
 }

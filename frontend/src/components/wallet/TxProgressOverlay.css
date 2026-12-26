@@ -228,7 +228,7 @@
 }
 .txp-badge--self {
   background: rgba(var(--warning-color-rgb), 0.16);
-  color: var(--warning-color);
+  color: var(--warning-text);
 }
 .txp-link {
   font-size: 12px;
