@@ -79,7 +79,8 @@ reset, non-2xx, unreadable body) moves to the end of its chain's order for 30 s
 (`config/providers.js`). It is still tried if the others fail, and one success restores it. A JSON-RPC
 error or a revert is an answer and moves nothing. The gateway only reads the latest state (writes and
 nonces belong to the engine), so the order changes who answers, not what is asked; during the 30 s a
-lagging secondary answers first, as it already did on any single failover.
+lagging secondary answers every read first, the sanctions screen included. Before, it answered
+only the calls on which the primary had just failed.
 
 Measured with the real provider, 4 s timeout, 50 ms live endpoints (first request / next request):
 
