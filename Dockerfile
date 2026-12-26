@@ -1,6 +1,6 @@
 # Multi-stage build for React frontend with Vite
 # Stage 1: Build the React application
-FROM node:22.23.3-alpine3.24 AS build
+FROM node:22.23.5-alpine3.24 AS build
 
 # Build from the REPO ROOT, not frontend/ (spec 075). There is one root lockfile now, so
 # `COPY frontend/package*.json` matched only package.json and `npm ci` failed outright with
