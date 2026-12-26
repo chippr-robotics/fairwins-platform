@@ -224,9 +224,10 @@ export default function SupplySheet({
   // null = not screened yet | 'clear' | 'restricted' | 'uncertain'
   const [screening, setScreening] = useState(null)
   const [txState, setTxState] = useState({ step: 'idle', txUrl: null, error: null, note: null })
-  const incompleteLock = useIncompleteLock(
-    JSON.stringify([mode, amount0Text, amount1Text, withdrawText, withdrawPercent]),
-  )
+  // One lock per direction, neither keyed on `mode`: a tab round trip resets the fields to the same
+  // defaults, so it must not reopen the same request.
+  const supplyLock = useIncompleteLock(JSON.stringify([amount0Text, amount1Text]))
+  const withdrawLock = useIncompleteLock(JSON.stringify([withdrawText, withdrawPercent]))
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement
@@ -635,7 +636,7 @@ export default function SupplySheet({
     } catch (err) {
       // Spec 126 — part of a frame transaction may have taken effect. The amounts are cleared so
       // one tap cannot send it again.
-      const incomplete = incompleteLock.note(err)
+      const incomplete = (mode === 'withdraw' ? withdrawLock : supplyLock).note(err)
       if (incomplete) {
         setAmount0Text('')
         setAmount1Text('')
@@ -1392,7 +1393,7 @@ export default function SupplySheet({
                         type="button"
                         className="earn-btn primary earn-submit"
                         onClick={submitSupply}
-                        disabled={!ackDisclosure || busy || !canTransact || supplyBlocked || incompleteLock.locked}
+                        disabled={!ackDisclosure || busy || !canTransact || supplyBlocked || supplyLock.locked}
                       >
                         {txState.step === 'switching'
                           ? `Switching to ${networkName}…`
@@ -1536,7 +1537,7 @@ export default function SupplySheet({
                   type="button"
                   className="earn-btn primary earn-submit"
                   onClick={submitWithdraw}
-                  disabled={busy || !canTransact || !hasPosition || incompleteLock.locked}
+                  disabled={busy || !canTransact || !hasPosition || withdrawLock.locked}
                 >
                   {txState.step === 'switching'
                     ? `Switching to ${networkName}…`

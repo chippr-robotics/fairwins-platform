@@ -121,4 +121,13 @@ describe('the vault creation summary (spec 126)', () => {
   it('still says so for an ordinary failure', () => {
     expect(summary(false)).toHaveTextContent('Rules on Polygon are not installed yet — could not tell.')
   })
+
+  it('does not say a network did not deploy, or offer a retry, after an incomplete deploy', () => {
+    const entry = (incomplete) => ({ 137: { status: 'failed', reason: 'could not tell', incomplete } })
+    const { rerender } = render(<DoneSheet selected={[137]} byChain={entry(true)} onClose={noop} />)
+    expect(screen.getByRole('list', { name: 'Still pending' })).toHaveTextContent('Polygon: could not tell')
+    expect(document.body.textContent).not.toMatch(/did not deploy|retry/)
+    rerender(<DoneSheet selected={[137]} byChain={entry(false)} onClose={noop} />)
+    expect(document.body.textContent).toMatch(/did not deploy — could not tell/)
+  })
 })

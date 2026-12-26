@@ -26,7 +26,8 @@ only for a type-6 receipt whose status is 0.
 
 `waitForReceipt` throws for all three. `partial` and `unresolved` use the codes `PARTIAL_EXECUTION`
 and `OUTCOME_UNRESOLVED`, never `CALL_EXCEPTION`, because existing code reads that one as "nothing
-happened". No surface should offer a retry for either; the ones that still do are named at the end of this file.
+happened". No surface should offer a retry for either; the ones known to, and the ones
+not yet judged, are listed at the end of this file.
 
 ## Corrections made while implementing (slice 3)
 
@@ -57,7 +58,8 @@ rows, acceptance, resolution, vault creation, group pay, transfers, the legacy s
 **What "no retry" means on a form.** On the surfaces changed in this slice, one more tap does not
 send again: the sending control is removed or disabled, or the amount is cleared. Where a form keeps
 its values, `hooks/useIncompleteLock` holds the control until the member changes an input or closes
-and reopens the form. It does not stop a member from starting over once they have looked.
+and reopens the form. A control that takes no input (reward claims, ready exits, poke) is released only
+by reopening. Resetting a form to the same request does not release it. It does not stop a member from starting over once they have looked.
 
 **Two extra reads have a deadline.** The receipt re-read and the transaction read each give up after
 10 seconds, and the answer is then `unresolved`.
@@ -65,11 +67,27 @@ and reopens the form. It does not stop a member from starting over once they hav
 **Not closed: must be done before any network with type-6 transactions is offered (backlog B-059).**
 These surfaces show the right sentence but keep a live button, so a second tap sends again:
 
-- `VaultQueueView` (Protect queue actions)
+- `VaultQueueView` / `useVaultProposals` (Protect queue actions)
 - `usePools` (wager pools)
 - `useFundingPools` (funding pools)
 - `useVouchers` (membership vouchers)
 - `useAdminTx` (admin console writes)
+- `EarnRewardsView` / `useEarnRewards` (reward claims)
+
+These callers also wait for a receipt and have **not been judged**. B-059 has to open each one:
+
+- `CallsignPanel`, `ControllersPanel`, `SubmitAppPanel`
+- `useEncryption`, `useDataBackup` / `backupRegistry`, `useNullifierContracts`
+- `useCustodyVaults`, `submitAsActiveAccount`, `safeVault`
+- `AdminSafeQueue`, `safeProposingSigner`
+- the `clearpath` package's forms
+
+The list comes from a search for `.wait(`, `sendCalls(` and `waitForReceipt(` in `frontend/src` and
+`frontend/miniapps`. Repeat that search when B-059 starts, because new callers will have appeared.
+
+**Two limits of the lock.** It also survives an account switch on a view that stays open (HashPerp,
+Take a challenge) until the view is left. Any host message replaces the held notice, and while the
+notice is up it silences toasts from every mini-app.
 
 **The `token-mint` package.** It is frozen, and treats any `wait` rejection as success
 (`useTokenFactory.runCreate`). The host shows the sentence as a held notice, which the package's own

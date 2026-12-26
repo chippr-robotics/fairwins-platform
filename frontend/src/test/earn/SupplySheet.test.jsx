@@ -899,6 +899,35 @@ describe('SupplySheet and an incomplete outcome (spec 126)', () => {
     expect(exit).toBeEnabled()
   })
 
+  it('stays held after a trip to the other tab, which resets to the same request', async () => {
+    const user = userEvent.setup()
+    sendOnChain.mockRejectedValue(incompleteError())
+    await user.click(await openWithdraw(user))
+    await screen.findByText(INCOMPLETE_SENTENCE)
+    await user.click(screen.getByRole('tab', { name: /^(Supply|Add)/i }))
+    await user.click(screen.getByRole('tab', { name: /Withdraw/i }))
+    const exit = screen.getByRole('button', { name: /Withdraw USDC/i })
+    expect(exit).toBeDisabled()
+    await user.click(exit)
+    expect(sendOnChain).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a supply once and clears both amounts', async () => {
+    const user = userEvent.setup()
+    sendOnChain.mockRejectedValue(incompleteError())
+    renderTrading()
+    const confirm = await toConfirm(user)
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(confirm)
+    expect(await screen.findByText(INCOMPLETE_SENTENCE)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+    await user.click(confirm)
+    expect(sendOnChain).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByLabelText('Amount (USDC)')).toHaveValue('')
+    expect(screen.getByLabelText('Amount (WETH)')).toHaveValue('')
+  })
+
   it('keeps the retry after an ordinary failure', async () => {
     const user = userEvent.setup()
     sendOnChain.mockRejectedValue(new Error('the node refused it'))

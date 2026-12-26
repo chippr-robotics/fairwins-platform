@@ -133,7 +133,8 @@ missed: see the corrections in `contracts/receipt-outcome.md`). The next release
 `token-mint`'s own panel still claims success until then.
 
 **Open before any network with type-6 transactions is offered (B-059)**: `VaultQueueView`, `usePools`,
-`useFundingPools`, `useVouchers` and `useAdminTx` show the sentence and keep a live button.
+`useFundingPools`, `useVouchers`, `useAdminTx` and `EarnRewardsView` show the sentence and keep a live
+button. Other callers have not been judged; `contracts/receipt-outcome.md` lists both groups.
 
 ## R8. Protect on a devnet
 

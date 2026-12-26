@@ -62,6 +62,9 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
   const [ackWait, setAckWait] = useState(false)
   const [txState, setTxState] = useState({ step: 'idle', txUrl: null, error: null, doneKind: null })
   const incompleteLock = useIncompleteLock(JSON.stringify([mode, amountText, ackWait]))
+  // Claim and the ready exits take no input, so nothing typed here may release them: only
+  // reopening the sheet does.
+  const exitLock = useIncompleteLock('exits')
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement
@@ -145,7 +148,8 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
     } catch (err) {
       // Spec 126 — part of a frame transaction may have taken effect, so "nothing was moved" would
       // be false. The amount is cleared so one tap cannot send it again.
-      const incomplete = incompleteLock.note(err)
+      const lock = doneKind === 'claim' || doneKind === 'withdraw' ? exitLock : incompleteLock
+      const incomplete = lock.note(err)
       if (incomplete) {
         setAmountText('')
         setTxState({ step: 'error', txUrl: null, doneKind: null, error: incomplete })
@@ -339,7 +343,7 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
                     <button
                       type="button"
                       className="earn-btn primary"
-                      disabled={busy || !canTransact || incompleteLock.locked}
+                      disabled={busy || !canTransact || exitLock.locked}
                       onClick={() => submitWithdraw(exit)}
                     >
                       Withdraw
@@ -358,7 +362,7 @@ export default function StakeSheet({ option, userState, position, onClose, onAct
                     {STAKING_TIPS.rewards}
                   </InfoTip>
                 </span>
-                <button type="button" className="earn-btn secondary" disabled={busy || !canTransact || incompleteLock.locked} onClick={submitClaim}>
+                <button type="button" className="earn-btn secondary" disabled={busy || !canTransact || exitLock.locked} onClick={submitClaim}>
                   Claim
                 </button>
               </div>

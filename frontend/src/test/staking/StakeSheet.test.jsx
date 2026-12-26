@@ -129,6 +129,11 @@ describe('StakeSheet exits that take no amount (spec 126)', () => {
       expect(button).toBeDisabled()
       fireEvent.click(button)
       expect(fn).toHaveBeenCalledTimes(1)
+
+      // It takes no input, so input meant for staking must not open it again.
+      fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: '1' } })
+      fireEvent.click(screen.getByRole('tab', { name: /unstake/i }))
+      expect(screen.getByRole('button', { name })).toBeDisabled()
     })
 
     it(`keeps ${label} after an ordinary failure`, async () => {
