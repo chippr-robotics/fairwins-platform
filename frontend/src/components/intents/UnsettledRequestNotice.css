@@ -8,7 +8,8 @@
 /* Every request stays reachable without the notice taking over the page. */
 .unsettled-notice .unsettled-notice__list {
   max-height: 30vh;
-  margin: 0;
+  /* The rows' padding keeps a focus ring inside the scroller; this puts their text under the heading. */
+  margin: 0 -0.25rem;
   padding: 0;
   overflow-y: auto;
   list-style: none;
@@ -42,8 +43,16 @@
   min-width: 6rem;
   min-height: 44px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--text-primary);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.unsettled-notice .unsettled-notice__button[aria-disabled='true'] {
+  border-color: var(--border-color);
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: default;
 }
