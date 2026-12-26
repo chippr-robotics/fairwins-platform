@@ -892,6 +892,17 @@
           "tests": [
             "frontend/cypress/e2e/fast/55-relay-unanswered.cy.js::RU-01"
           ]
+        },
+        {
+          "id": "intents.unanswered-send-or-cancel",
+          "name": "After an unanswered request the member sends the same signed request or cancels it from their wallet, against real contracts (the full tier sets no relayer URL, so it posts no intents today; unit: src/lib/relay/__tests__/relayNoAnswer.test.js)",
+          "status": "absent",
+          "tier": "none",
+          "proposedTier": "on-chain",
+          "depth": "none",
+          "risk": "custody",
+          "tests": [],
+          "issue": "#1228"
         }
       ]
     },

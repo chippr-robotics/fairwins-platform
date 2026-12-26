@@ -7,6 +7,8 @@
  */
 let host = null
 let progressHost = null
+/** Questions still open: answered 'stop' if their dialog goes away, so no send stays claimed. */
+const open = new Set()
 
 export function setRelayDecisionHost(ask, progress = null) {
   host = ask
@@ -15,6 +17,8 @@ export function setRelayDecisionHost(ask, progress = null) {
     if (host === ask) {
       host = null
       progressHost = null
+      for (const stop of open) stop('stop')
+      open.clear()
     }
   }
 }
@@ -30,10 +34,18 @@ export function showRelayProgress(progress) {
 
 /**
  * @param {{action: string, chainId: number, validBefore: number, canSend: boolean, canCancel: boolean, problem: string|null}} request
- *   Optional, for a question about a request from before this press: `earlier: true`, `sentAt` (ms)
+ *   Optional: `accepted` (the relayer has it, unconfirmed), `standalone` (nothing carries on after).
+ *   For a question about a request from before this press: `earlier: true`, `sentAt` (ms)
  *   and `details: {amount, winner, opponent, recipient}` as strings ready to show.
  * @returns {Promise<'check'|'send'|'cancel'|'stop'>}
  */
 export function askRelayDecision(request) {
-  return host ? host(request) : Promise.resolve('stop')
+  if (!host) return Promise.resolve('stop')
+  return new Promise((resolve) => {
+    open.add(resolve)
+    host(request).then((choice) => {
+      open.delete(resolve)
+      resolve(choice)
+    })
+  })
 }

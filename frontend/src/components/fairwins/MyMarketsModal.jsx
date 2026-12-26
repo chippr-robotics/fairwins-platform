@@ -961,7 +961,7 @@ function MyMarketsModal({
       // Pull fresh on-chain data so the claimed wager flips to paid (which
       // hides the Claim affordances) and clear its unread activity.
       markWagerRead?.(id)
-      fireToast(result?.txHash ? 'Winnings claimed 🎉' : 'Claim submitted — confirming…')
+      fireToast(result?.txHash || result?.via === 'relay' ? 'Winnings claimed 🎉' : 'Claim submitted — confirming…')
       await refreshFriendMarkets?.()
     } catch (err) {
       const partial = incompleteOutcomeMessage(err)
@@ -1887,8 +1887,9 @@ function MarketDetailView({
         ? await sendRegistryCall(sendCalls, targetChainId, 'cancelOpen', [wagerId])
         : await cancelOpenTx.run(wagerId)
       throwUnlessSettled(result)
-      if (result?.txHash) {
-        setWithdrawTxHash(result.txHash)
+      // A relayed result that got this far is settled, with or without a hash to link to.
+      if (result?.txHash || result?.via === 'relay') {
+        setWithdrawTxHash(result.txHash ?? null)
         setWithdrawSuccess(true)
         onWithdraw?.(market)
       } else {
@@ -1997,8 +1998,8 @@ function MarketDetailView({
         ? await sendRegistryCall(sendCalls, targetChainId, 'claimRefund', [wagerId])
         : await claimRefundTx.run(wagerId)
       throwUnlessSettled(result)
-      if (result?.txHash) {
-        setRefundTxHash(result.txHash)
+      if (result?.txHash || result?.via === 'relay') {
+        setRefundTxHash(result.txHash ?? null)
         setRefundSuccess(true)
         onRefunded?.(market)
       } else {

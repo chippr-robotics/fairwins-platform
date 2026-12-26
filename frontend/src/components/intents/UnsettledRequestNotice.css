@@ -1,0 +1,36 @@
+.unsettled-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.unsettled-notice__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.unsettled-notice__text p {
+  margin: 0;
+}
+
+.unsettled-notice__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.unsettled-notice .unsettled-notice__button {
+  min-width: 6rem;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+}

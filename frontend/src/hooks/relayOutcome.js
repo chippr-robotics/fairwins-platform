@@ -19,5 +19,7 @@ export function throwUnlessSettled(result) {
   error.code = OUTCOME_UNRESOLVED
   error.shortMessage = message
   error.userMessage = message
+  // The request is still kept: the same button, or the standing notice, comes back to it.
+  error.resumable = true
   throw error
 }

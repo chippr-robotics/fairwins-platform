@@ -9,7 +9,8 @@ import { RelayOutcomeUnknown, RelayerUnavailable } from '../errors'
 
 const h = vi.hoisted(() => ({
   makeRelayer: vi.fn(),
-  chain: { used: false, timestamp: 1000n, fail: false },
+  // `how`: which event the chain holds for a used nonce (null: none readable).
+  chain: { used: false, timestamp: 1000n, fail: false, how: 'IntentNonceUsed' },
 }))
 vi.mock('../intentClient', () => ({ makeRelayer: h.makeRelayer }))
 vi.mock('../../chains/publicClient', () => ({
@@ -18,18 +19,23 @@ vi.mock('../../chains/publicClient', () => ({
       if (h.chain.fail) throw new Error('rpc down')
       return { number: 5n, timestamp: h.chain.timestamp }
     },
+    getLogs: async ({ event }) => (event.name === h.chain.how ? [{ transactionHash: '0xchain' }] : []),
   }),
 }))
 vi.mock('../../chains/readContract', () => ({ readContract: vi.fn(async () => h.chain.used) }))
 
-import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE } from '../useIntentAction'
+import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE, DONE_OR_CANCELLED_MESSAGE } from '../useIntentAction'
 import { setRelayDecisionHost } from '../relayDecision'
-import { findUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
+import { listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
 import { OUTCOME_UNRESOLVED } from '../../chains/receiptOutcome'
 
 const ME = '0x00000000000000000000000000000000000000bb'
 const REGISTRY = '0x00000000000000000000000000000000000000aa'
 const marker = (n) => '0x' + n.repeat(32)
+const NOW = Math.floor(Date.now() / 1000)
+const VALID = NOW + 3600
+/** A block time safely past expiry. */
+const LATER = BigInt(VALID + 121)
 
 const claim = (over = {}) => ({
   intentClass: 'signer-attributed',
@@ -39,7 +45,7 @@ const claim = (over = {}) => ({
   params: { wagerId: '7', claimant: ME },
   signature: '0x1234',
   validAfter: 0,
-  validBefore: 5000,
+  validBefore: VALID,
   uniquenessMarker: marker('aa'),
   ...over,
 })
@@ -65,6 +71,7 @@ function setup(over = {}) {
     subjectFor: (wagerId) => subjectOf(wagerId === undefined ? {} : { wagerId }),
     settleRounds: 2,
     settleIntervalMs: 0,
+    getAccount: async () => ME,
     pollIntervalMs: 0,
     maxPollMs: 50,
     ...over,
@@ -93,7 +100,7 @@ function member(...choices) {
 beforeEach(() => {
   window.localStorage.clear()
   h.makeRelayer.mockReset()
-  h.chain = { used: false, timestamp: 1000n, fail: false }
+  h.chain = { used: false, timestamp: BigInt(NOW), fail: false, how: 'IntentNonceUsed' }
   setRelayDecisionHost(null)
 })
 
@@ -120,7 +127,7 @@ describe('a posted intent with no answer', () => {
   })
 
   it('self-submits once the intent can no longer execute', async () => {
-    h.chain.timestamp = 5001n
+    h.chain.timestamp = LATER
     relayer()
     const t = setup()
     await t.run('7')
@@ -128,7 +135,7 @@ describe('a posted intent with no answer', () => {
   })
 
   it('does not treat an unreadable chain as unused or expired', async () => {
-    h.chain = { used: false, timestamp: 9999n, fail: true }
+    h.chain = { used: false, timestamp: LATER, fail: true, how: null }
     relayer()
     const t = setup()
     const out = await t.run('7')
@@ -172,7 +179,7 @@ describe('what the member can do about it', () => {
     const asked = member('send')
     const t = setup()
     const out = await t.run('7')
-    expect(asked[0]).toMatchObject({ canSend: true, canCancel: true, validBefore: 5000 })
+    expect(asked[0]).toMatchObject({ canSend: true, canCancel: true, validBefore: VALID })
     const [tx] = t.sendTransaction.mock.calls[0]
     expect(tx.to).toBe(REGISTRY)
     const { functionName, args } = decodeFunctionData({
@@ -183,7 +190,7 @@ describe('what the member can do about it', () => {
     expect(args[2]).toBe(marker('aa'))
     expect(t.selfSubmit).not.toHaveBeenCalled()
     expect(out).toMatchObject({ txHash: '0xmine' })
-    expect(findUnsettled({ chainId: 137, action: 'claimPayout', subject: '7' })).toBeNull()
+    expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toEqual([])
   })
 
   it('send it, but the relayed copy landed first: done, not failed', async () => {
@@ -227,7 +234,7 @@ describe('what the member can do about it', () => {
     const join = claim({
       action: 'poolJoin',
       params: { pool: REGISTRY },
-      authorization: { from: ME, value: '1', validAfter: '0', validBefore: '5000', nonce: marker('aa'), v: 27, r: marker('01'), s: marker('02') },
+      authorization: { from: ME, value: '1', validAfter: '0', validBefore: String(VALID), nonce: marker('aa'), v: 27, r: marker('01'), s: marker('02') },
     })
     const t = setup({ action: 'poolJoin', buildIntent: vi.fn(async () => join) })
     await t.run()
@@ -271,29 +278,25 @@ describe('the next run of the same action', () => {
 
   it('goes ahead normally once the earlier one can never execute', async () => {
     const t = await lostThenRetried()
-    h.chain.timestamp = 5001n
+    h.chain.timestamp = LATER
     h.makeRelayer.mockReturnValue(null)
     await t.run('7')
     expect(t.selfSubmit).toHaveBeenCalledTimes(1)
   })
 
-  it('about the same thing that turned out done: success, nothing sent', async () => {
+  it('found done in the background: the member is told, and it is not reported as this request’s success', async () => {
     const t = await lostThenRetried()
     h.chain.used = true
     const out = await t.run('7')
-    expect(out.error).toBeUndefined()
-    expect(t.buildIntent).not.toHaveBeenCalled()
-  })
-
-  it('that could be a second wager: says the earlier one went through, then lets the next run proceed', async () => {
-    const wager = claim({ action: 'createWager', params: { creator: ME }, authorization: { from: ME } })
-    const t = await lostThenRetried({ action: 'createWager', buildIntent: vi.fn(async () => wager) }, [])
-    h.chain.used = true
-    const out = await t.run()
-    expect(out.error.message).toBe(EARLIER_REQUEST_DONE_MESSAGE)
+    expect(out.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+    expect(out.error.resumable).toBe(true)
     expect(t.buildIntent).not.toHaveBeenCalled()
     expect(t.selfSubmit).not.toHaveBeenCalled()
-    expect(findUnsettled({ chainId: 137, action: 'createWager', subject: '' })).toBeNull()
+    expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toEqual([])
+    // Told once; the next press is a fresh request.
+    relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
+    await t.run('7')
+    expect(t.buildIntent).toHaveBeenCalledTimes(1)
   })
 
   it('on another wager is not held up', async () => {
@@ -320,6 +323,242 @@ describe('the next run of the same action', () => {
     })
     expect(second.error.code).toBe(OUTCOME_UNRESOLVED)
     expect(buildIntent).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** The very same request again: it may stand in for this run. */
+describe('the same request after an unanswered one', () => {
+  const same = () => ({ params: { wagerId: '7' }, targetContract: claim().targetContract })
+  const again = async (options = {}) => {
+    relayer()
+    const t = setup({ wantedFor: same, ...options })
+    await t.run(...(options.action === 'createWager' ? [] : ['7']))
+    t.buildIntent.mockClear()
+    return t
+  }
+
+  it('found done: success with the transaction, nothing sent', async () => {
+    const t = await again()
+    h.chain.used = true
+    const out = await t.run('7')
+    expect(out).toMatchObject({ via: 'relay', txHash: '0xchain' })
+    expect(out.error).toBeUndefined()
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it('that names nothing it was about (createWager): says so, not success', async () => {
+    const wager = { action: 'createWager', params: { metadataUri: 'x', creator: ME } }
+    const t = await again({
+      action: 'createWager',
+      buildIntent: vi.fn(async () => claim(wager)),
+      wantedFor: () => ({ params: { metadataUri: 'x' }, targetContract: claim().targetContract }),
+    })
+    h.chain.used = true
+    const out = await t.run()
+    expect(out.error.message).toBe(EARLIER_REQUEST_DONE_MESSAGE)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['NonceInvalidated', 'cancelled'],
+    [null, 'used'],
+  ])('a used nonce the chain explains as %s is never success', async (how) => {
+    const t = await again()
+    Object.assign(h.chain, { used: true, how })
+    const out = await t.run('7')
+    expect(out.error).toBeInstanceOf(Error)
+    expect(t.view.result.current.status).not.toBe(INTENT_STATUS.CONFIRMED)
+  })
+
+  it('still unknown: asked about as the same request, nothing new signed', async () => {
+    const t = await again()
+    const asked = member()
+    const out = await t.run('7')
+    expect(asked[0].earlier).toBeUndefined()
+    expect(out.error.message).toMatch(/could not confirm your request/)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it('but not for other parameters, even with the same subject', async () => {
+    const t = await again()
+    h.chain.used = true
+    const out = await t.run('7')
+    expect(out.error).toBeUndefined()
+    h.chain.used = false
+    const other = await again({ wantedFor: () => ({ params: { wagerId: '7', extra: 1 }, targetContract: claim().targetContract }) })
+    h.chain.used = true
+    expect((await other.run('7')).error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+  })
+
+  it('accepted: followed to its end', async () => {
+    const t = await again()
+    relayer({
+      lookupIntent: vi.fn(async () => ({ state: 'accepted', intentId: 'in_1' })),
+      pollStatus: vi.fn(async () => ({ status: 'confirmed', txHash: '0xpolled' })),
+    })
+    expect((await t.run('7')).txHash).toBe('0xpolled')
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+})
+
+/** declareWinner(A) got no answer; the member now declares B. */
+describe('a different request after an unanswered one (B is never A)', () => {
+  const A = '0x' + 'a0'.repeat(20)
+  const B = '0x' + 'b0'.repeat(20)
+  const declare = (winner, nonce) =>
+    claim({ action: 'declareWinner', params: { wagerId: '7', winner, actor: ME }, uniquenessMarker: nonce })
+
+  async function declaredAThenB(...choices) {
+    relayer()
+    const buildIntent = vi.fn(async (_id, winner) => declare(winner, winner === A ? marker('aa') : marker('bb')))
+    const t = setup({ action: 'declareWinner', buildIntent })
+    await t.run('7', A)
+    buildIntent.mockClear()
+    const asked = member(...choices)
+    return { ...t, asked }
+  }
+
+  it('says an EARLIER request is open and what it was, and does not sign or report B', async () => {
+    const t = await declaredAThenB()
+    const out = await t.run('7', B)
+    expect(t.asked[0]).toMatchObject({ earlier: true, details: { winner: A }, sentAt: expect.any(Number) })
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(out.error.message).toMatch(/earlier request is not confirmed yet \(declare 0xa0a0/)
+    expect(out.error.message).toMatch(/Nothing new was sent/)
+    expect(out.error.resumable).toBe(true)
+  })
+
+  it('sending the earlier one from the wallet sends A, and still says B was not sent', async () => {
+    const t = await declaredAThenB('send')
+    const out = await t.run('7', B)
+    const { args } = decodeFunctionData({
+      abi: parseAbi(['function declareWinnerWithSig(uint256, address, address, bytes32, uint256, uint256, bytes)']),
+      data: t.sendTransaction.mock.calls[0][0].data,
+    })
+    expect(args[1].toLowerCase()).toBe(A)
+    expect(out.error.message).toContain('declare 0xa0a0…a0a0 the winner of wager 7')
+    expect(out.txHash).toBeUndefined()
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['NonceInvalidated', /cancelled.*new request was not sent/],
+    [null, /either done or cancelled.*declare 0xa0a0/],
+    ['IntentNonceUsed', /went through.*declare 0xa0a0/],
+  ])('the chain says %s: told so, B not sent in this run, and sent on the next', async (how, message) => {
+    const t = await declaredAThenB()
+    h.chain.used = true
+    h.chain.how = how
+    const out = await t.run('7', B)
+    expect(out.error.message).toMatch(message)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
+    await t.run('7', B)
+    expect(t.buildIntent).toHaveBeenCalledWith('7', B)
+  })
+
+  it('an earlier one that can never execute is dropped and B goes ahead', async () => {
+    const t = await declaredAThenB()
+    h.chain.timestamp = LATER
+    relayer({ relayIntent: vi.fn(async () => ({ intentId: 'in_2', status: 'confirmed', txHash: '0x2' })) })
+    const out = await t.run('7', B)
+    expect(t.buildIntent).toHaveBeenCalledWith('7', B)
+    expect(out.txHash).toBe('0x2')
+  })
+
+  it('if the dialog was asked and the earlier one then reads as never sent, B is still not sent unasked', async () => {
+    const lookupIntent = vi.fn(async () => null)
+    const t = await declaredAThenB('check')
+    lookupIntent.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue({ state: 'not_submitted' })
+    relayer({ lookupIntent })
+    const out = await t.run('7', B)
+    expect(out.error.message).toMatch(/did not go through/)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+  })
+})
+
+describe('accepted is not done', () => {
+  const stuck = () =>
+    relayer({
+      relayIntent: vi.fn(async () => ({ intentId: 'in_1', status: 'queued' })),
+      pollStatus: vi.fn(async () => ({ status: 'submitted' })),
+      lookupIntent: vi.fn(async () => ({ state: 'accepted', intentId: 'in_1' })),
+    })
+
+  it('is kept when polling ends, and the next press asks about it instead of signing a second', async () => {
+    stuck()
+    const t = setup()
+    expect((await t.run('7')).status).toBe('pending')
+    expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toHaveLength(1)
+    t.buildIntent.mockClear()
+    const asked = member()
+    const out = await t.run('7')
+    expect(asked[0]).toMatchObject({ earlier: true, accepted: true, canCancel: true })
+    expect(out.error.resumable).toBe(true)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['past its time and unused', { timestamp: LATER }, 'expired', 0],
+    ['past its time and the chain unreadable', { fail: true }, 'expired', 1],
+  ])('%s', async (_name, chain, status, kept) => {
+    stuck()
+    Object.assign(h.chain, chain)
+    const t = setup({ buildIntent: vi.fn(async () => claim({ validBefore: 1 })) })
+    expect((await t.run('7')).status).toBe(status)
+    expect(listUnsettled({ chainId: 137, action: 'claimPayout', subject: '7', signer: ME })).toHaveLength(kept)
+  })
+})
+
+describe('what confirmed carries', () => {
+  it('a cancelled nonce is never confirmed', async () => {
+    Object.assign(h.chain, { used: true, how: 'NonceInvalidated' })
+    relayer()
+    const t = setup()
+    const out = await t.run('7')
+    expect(out.error.cancelled).toBe(true)
+    expect(t.view.result.current.status).toBe(INTENT_STATUS.INVALIDATED)
+  })
+
+  it('a used nonce with unreadable events says done or cancelled, not either', async () => {
+    Object.assign(h.chain, { used: true, how: null })
+    relayer()
+    const t = setup()
+    const out = await t.run('7')
+    expect(out.error.message).toContain(DONE_OR_CANCELLED_MESSAGE)
+    expect(t.view.result.current.status).not.toBe(INTENT_STATUS.CONFIRMED)
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+  })
+
+  it('confirmed from the chain carries the transaction hash', async () => {
+    h.chain.used = true
+    relayer()
+    const t = setup()
+    expect((await t.run('7')).txHash).toBe('0xchain')
+  })
+
+  it('“already being sent” leaves the button usable, and an unmounted dialog releases the claim', async () => {
+    relayer()
+    let stop
+    const host = new Promise((resolve) => { stop = resolve })
+    const remove = setRelayDecisionHost(() => {
+      stop()
+      return new Promise(() => {})
+    })
+    const t = setup()
+    let first
+    let second
+    await act(async () => {
+      first = t.view.result.current.run('7')
+      await host
+      second = await t.view.result.current.run('7')
+      remove()
+      await first
+    })
+    expect(second.error.resumable).toBe(true)
+    const third = await t.run('7')
+    expect(third.error.message).not.toMatch(/already being sent/)
   })
 })
 

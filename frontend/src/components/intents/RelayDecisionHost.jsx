@@ -134,7 +134,7 @@ function RelayDecisionHost() {
 }
 
 function Question({ dialogRef, item, answer }) {
-  const { action, chainId, validBefore, canSend, canCancel, problem, earlier, sentAt, details } = item.request
+  const { action, chainId, validBefore, canSend, canCancel, problem, accepted, standalone, earlier, sentAt, details } = item.request
   const what = REQUESTS[action] ?? 'request'
   const network = networkOf(chainId)
   const coin = coinOf(chainId)
@@ -183,8 +183,10 @@ function Question({ dialogRef, item, answer }) {
           {earlier ? 'We could not confirm an earlier request' : 'We could not confirm your request'}
         </h2>
         <p id="relay-decision-body">
-          {earlier ? 'This is about a request you made before, not the one you just started. ' : ''}
-          The relayer did not answer, so we do not know whether your {what} was sent on {network}.{' '}
+          {earlier && !standalone ? 'This is about a request you made before, not the one you just started. ' : ''}
+          {accepted
+            ? `The relayer accepted your ${what} on ${network}, and it is not confirmed yet.`
+            : `The relayer did not answer, so we do not know whether your ${what} was sent on ${network}.`}{' '}
           {over
             ? `Its time limit, ${until}, has passed, but we could not read ${network} to confirm that it did not go through.`
             : `It can still go through until ${until}.`}
@@ -205,14 +207,26 @@ function Question({ dialogRef, item, answer }) {
           </p>
         ) : null}
         <ul className="relay-decision__options">
-          {option('check', 'Check again', `Asks the relayer and ${network}, at no cost. If your request was never sent, your action then carries on, and your wallet asks you before anything is signed or sent.`)}
+          {option(
+            'check',
+            'Check again',
+            earlier || standalone
+              ? `Asks the relayer and ${network}, at no cost. Nothing is sent.`
+              : `Asks the relayer and ${network}, at no cost. If your request was never sent, your action then carries on, and your wallet asks you before anything is signed or sent.`
+          )}
           {canSend && !over
             ? option('send', 'Send it from my wallet', `Sends the same signed request, so it takes effect only once, with any payment you signed for. ${fee}`)
             : null}
           {canCancel && !over
             ? option('cancel', 'Cancel it', `Once the cancellation is confirmed, the request cannot go through. If the request gets there first, it still takes effect. ${fee}`)
             : null}
-          {option('stop', 'Close', 'Sends nothing. The request may still go through. To return to it, do the same action again on this device.')}
+          {option(
+            'stop',
+            'Close',
+            standalone
+              ? 'Sends nothing. The request may still go through. The notice stays, so you can return to it.'
+              : 'Sends nothing. The request may still go through. To return to it, do the same action again on this device.'
+          )}
         </ul>
       </div>
     </div>

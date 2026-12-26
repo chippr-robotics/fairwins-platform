@@ -33,6 +33,7 @@ import { NavDrawerProvider } from './contexts/NavDrawerContext.jsx'
 import ActivityNotificationBridge from './components/notifications/ActivityNotificationBridge'
 import SignerRequestHost from './components/account/SignerRequestHost'
 import RelayDecisionHost from './components/intents/RelayDecisionHost'
+import UnsettledRequestNotice from './components/intents/UnsettledRequestNotice'
 import AppNavDrawer from './components/nav/AppNavDrawer'
 import AttentionFocus from './components/nav/AttentionFocus'
 import AssistantLauncher from './components/assistant/AssistantLauncher'
@@ -75,6 +76,8 @@ function AppLayout() {
             and ignores this padding, but everything below needs to clear it. */}
         <div className="app-shell">
           <Header appMode />
+          {/* B-054: the way back to a relayed request that is not confirmed. Renders nothing otherwise. */}
+          <UnsettledRequestNotice />
           <AppNavDrawer />
           {/* Spec 095: the opt-in assistant's floating entry point. Renders NOTHING unless the
               tenant enables it, a wallet is connected, that account opted in (default off), and its

@@ -37,6 +37,12 @@ const reads = new Interface([
   'function symbol() view returns (string)',
 ])
 
+// A used nonce alone proves nothing (cancelling uses it too): the app reads this event to know.
+const EXECUTED = new Interface(['event IntentNonceUsed(address indexed signer, bytes32 indexed nonce)']).getEvent(
+  'IntentNonceUsed'
+).topicHash
+const STANDING = '[data-testid="unsettled-notice"]'
+
 /** `world.used` is the one fact that changes: the chain records that the request took effect. */
 function answer(world, { method, params, id }) {
   const ok = (result) => ({ jsonrpc: '2.0', id, result })
@@ -46,7 +52,13 @@ function answer(world, { method, params, id }) {
   if (method === 'eth_getBlockByNumber') {
     return ok({ number: '0x10', timestamp: `0x${now.toString(16)}`, hash: `0x${'1'.repeat(64)}`, transactions: [] })
   }
-  if (method === 'eth_getLogs') return ok([])
+  if (method === 'eth_getLogs') {
+    const [topic0, signer, nonce] = params[0].topics || []
+    if (!world.used || topic0 !== EXECUTED) return ok([])
+    const hash = `0x${'2'.repeat(64)}`
+    const log = { address: POOL, topics: [topic0, signer, nonce], data: '0x', blockNumber: '0x10' }
+    return ok([{ ...log, blockHash: hash, transactionHash: hash, transactionIndex: '0x0', logIndex: '0x0', removed: false }])
+  }
   if (method === 'eth_sendTransaction' || method === 'eth_sendRawTransaction') world.walletSends += 1
   if (method !== 'eth_call') return ok('0x')
   let call
@@ -131,6 +143,9 @@ describe('A relayed request with no answer (B-054)', () => {
     cy.get(DIALOG).should('not.exist')
     cy.get(NOTICE).should('contain.text', 'can still go through')
     cy.a11yScan({ context: '.pool-page', label: 'pool page with an unconfirmed request' })
+    // The standing notice: a way back that does not depend on the button that made the request.
+    cy.get(STANDING).should('contain.text', 'A request is not confirmed yet').and('contain.text', 'Cancel pool')
+    cy.a11yScan({ context: STANDING, label: 'standing unconfirmed request' })
 
     // The way back: the same button asks about the same request and signs nothing new.
     cy.get(CANCEL).click()
@@ -144,6 +159,7 @@ describe('A relayed request with no answer (B-054)', () => {
     cy.get(DIALOG).should('not.exist')
     cy.get('[data-testid="pool-state"]', { timeout: 20000 }).should('contain.text', 'Cancel')
     cy.get(NOTICE).should('not.exist')
+    cy.get(STANDING).should('not.exist')
     cy.then(() => {
       expect(world.posts, 'requests posted').to.equal(1)
       expect(world.walletSends, 'transactions from the wallet').to.equal(0)

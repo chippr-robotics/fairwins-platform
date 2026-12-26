@@ -337,16 +337,18 @@ export function useVouchers() {
         }
         const result = await voucherTx.run(tokenId, termsHash)
         throwUnlessSettled(result)
-        setLastTxHash(result.txHash || lastTxHash)
+        // This request's own transaction or none: never an earlier one's.
+        const txHash = result.txHash ?? null
+        setLastTxHash(txHash)
         setStatus('success')
-        return { txHash: result.txHash || lastTxHash }
+        return { txHash }
       } catch (e) {
         setStatus('error')
         setError(e?.shortMessage || e?.message || 'Redemption failed.')
         throw e
       }
     },
-    [isPasskey, sendCalls, managerAddress, signer, voucherAvailable, voucherTx, lastTxHash]
+    [isPasskey, sendCalls, managerAddress, signer, voucherAvailable, voucherTx]
   )
 
   /**

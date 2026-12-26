@@ -30,6 +30,10 @@ import {
   describeRequest,
   detailsOf,
   findOut,
+  listOpen,
+  markInFlight,
+  subscribeUnsettled,
+  unsettledVersion,
   forgetUnsettled,
   listUnsettled,
   readState,
@@ -185,20 +189,44 @@ describe('the records', () => {
   })
 })
 
-describe('sameRequest', () => {
-  const wanted = { params: { wagerId: 5n, winner: OTHER.toUpperCase().replace('0X', '0x') }, targetContract: REGISTRY }
-
-  it('matches on every parameter, however it is typed', () => {
-    expect(sameRequest(intent(), wanted)).toBe(true)
+describe('what the standing notice reads', () => {
+  it('is this account’s records that nothing is working on, and it is told when that changes', () => {
+    const seen = vi.fn()
+    const stop = subscribeUnsettled(seen)
+    const before = unsettledVersion()
+    rememberUnsettled(intent())
+    expect(listOpen([OTHER, ME.toUpperCase().replace('0X', '0x')])).toHaveLength(1)
+    expect(listOpen([OTHER, null])).toHaveLength(0)
+    markInFlight(intent())
+    expect(listOpen([ME])).toHaveLength(0)
+    const told = seen.mock.calls.length
+    markInFlight(intent(), false) // the action let go of it: the notice has to hear
+    expect(seen.mock.calls.length).toBeGreaterThan(told)
+    expect(listOpen([ME])).toHaveLength(1)
+    expect(unsettledVersion()).toBeGreaterThan(before)
+    expect(seen).toHaveBeenCalled()
+    stop()
   })
+})
 
+describe('sameRequest', () => {
+  const signed = () =>
+    intent({
+      action: 'declareWinner',
+      params: { wagerId: '7', winner: OTHER, actor: ME, nonce: '0x1', validAfter: 0, validBefore: 5 },
+    })
+  const wanted = (over = {}) => ({ params: { wagerId: 7, winner: OTHER.toUpperCase().replace('0X', '0x') }, targetContract: signed().targetContract, ...over })
+
+  it('matches on every parameter, however it is typed, ignoring what signing adds', () => {
+    expect(sameRequest(signed(), wanted())).toBe(true)
+  })
   it.each([
-    ['another winner', { params: { wagerId: 5, winner: ME } }],
-    ['an extra parameter', { params: { ...wanted.params, extra: 1 } }],
-    ['another contract', { targetContract: OTHER }],
-    ['a payment', { value: 1n }],
+    ['another winner', { params: { wagerId: 7, winner: ME } }],
+    ['an extra parameter', { params: { wagerId: 7, winner: OTHER, note: 'x' } }],
+    ['another contract', { targetContract: ME }],
+    ['a payment', { value: 5n }],
   ])('does not match %s', (_name, over) => {
-    expect(sameRequest(intent(), { ...wanted, ...over })).toBe(false)
+    expect(sameRequest(signed(), wanted(over))).toBe(false)
   })
 })
 

@@ -12,6 +12,10 @@ import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from '..
 const h = vi.hoisted(() => ({
   makeRelayer: vi.fn(),
 }))
+vi.mock('../../chains/publicClient', () => ({
+  getPublicClient: () => ({ getBlock: async () => ({ number: 1n, timestamp: 1n }), getLogs: async () => [] }),
+}))
+vi.mock('../../chains/readContract', () => ({ readContract: async () => false }))
 vi.mock('../intentClient', () => ({
   makeRelayer: h.makeRelayer,
 }))

@@ -197,8 +197,11 @@ because a cancel from another account burns that account's nonce and changes not
 ### Earlier requests
 
 An unsettled request is kept on the device (`fw_relay_unsettled_v1`, not backed up) until it is
-settled, including one the relayer accepted and has not confirmed. The next run of the same action on
-the same thing, by the same signer, settles it before anything new is signed. It stands in for the new
+settled, including one the relayer accepted and has not confirmed. While nothing is working on it, a
+standing notice under the header (`UnsettledRequestNotice`) offers it for review: the button that made
+it may be gone, or a form check may refuse before anything looks. Settling there starts nothing new,
+and the page underneath is not re-read. The next run of the same action on the same thing, by the same
+signer, also settles it before anything new is signed. It stands in for the new
 request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
 told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they
 start it again. Signatures are dropped an hour after expiry. One send at a time per action and subject

@@ -262,6 +262,7 @@ describe('useGaslessWrite — the chain is named, not inherited (spec 110 T027)'
 
   it.each([
     ['the signer is another account', { address: OTHER }, /Switch back/],
+    ['only the signer’s own address says it is another account', { address: OTHER, account: ME }, /Switch back/],
     ['the wallet moved to another account and the signer is stale', { account: OTHER }, /Switch back/],
     [
       'the network changed after the wallet settled',

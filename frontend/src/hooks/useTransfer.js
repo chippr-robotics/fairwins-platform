@@ -422,7 +422,8 @@ export function useTransfer() {
               const receipt = await tx.wait()
               txHash = receipt?.hash ?? tx.hash
             } catch (selfErr) {
-              if (isIncompleteOutcome(selfErr)) throw selfErr
+              // Refused outright by the relayer: a declined or failed self-submit is just that.
+              if (isIncompleteOutcome(selfErr) || relayErr?.refused) throw selfErr
               // The relayer still holds a live authorization, so this is not "failed".
               const unsettled = new Error(
                 `We could not confirm this transfer on ${NETWORKS[Number(chainId)]?.name || `chain ${chainId}`}. It may have gone through already, or it can still go through until ${new Date(auth.validBefore * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Check your history before you send it again.`,

@@ -98,6 +98,14 @@ describe('RelayDecisionHost', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('does not say "no answer" about a request the relayer accepted', () => {
+    render(<RelayDecisionHost />)
+    ask({ accepted: true })
+    const text = screen.getByRole('alertdialog').textContent
+    expect(text).toMatch(/accepted your request to create a wager on Polygon, and it is not confirmed yet/)
+    expect(text).not.toMatch(/did not answer/)
+  })
+
   it('is mounted by the app: without it an unanswered request has no way on', () => {
     expect(appSource).toMatch(/<RelayDecisionHost \/>/)
   })

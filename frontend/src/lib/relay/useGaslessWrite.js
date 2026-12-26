@@ -6,9 +6,8 @@ import { settleWalletOn } from '../chains/submitOn'
 import { signIntent } from './intentClient'
 import { INTENT_ACTIONS } from './intentTypes'
 import { useIntentAction } from './useIntentAction'
-import { assertCompleteOutcome } from '../chains/receiptOutcome'
-import { getPublicClient } from '../chains/publicClient'
-import { signerOf, subjectOf } from './sentIntent'
+import { subjectOf } from './sentIntent'
+import { useIntentSender } from './useIntentSender'
 
 /** Strict chain name — never `getNetwork()`, which would name the default network for an unknown id. */
 const chainName = (id) => NETWORKS[Number(id)]?.name || `Chain ${Number(id)}`
@@ -76,7 +75,7 @@ const chainName = (id) => NETWORKS[Number(id)]?.name || `Chain ${Number(id)}`
  *   selfSubmitNow, reset }
  */
 export function useGaslessWrite(action, { chainId: targetChainId, params, payment, selfSubmit, onActivity, signer: signerOverride, targetContract: targetOverride, ...rest } = {}) {
-  const { signer, account: walletAccount, chainId: walletChainId, switchNetwork } = useWeb3()
+  const { signer, chainId: walletChainId, switchNetwork } = useWeb3()
   const verifier = INTENT_ACTIONS[action]?.verifier
   const chainId = targetChainId != null ? Number(targetChainId) : walletChainId
 
@@ -84,7 +83,7 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
   // read post-switch values, not the ones captured when the flow started.
   const latestRef = useRef({})
   useEffect(() => {
-    latestRef.current = { chainId: walletChainId, signer, account: walletAccount }
+    latestRef.current = { chainId: walletChainId, signer }
   })
 
   /**
@@ -121,6 +120,9 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
     return override === undefined ? signer : override
   }
 
+  // B-054: for an unanswered request. From whichever account is signing now.
+  const sendTransaction = useIntentSender({ signer: signerOverride })
+
   // The EIP-712 verifying contract is the action's target proxy (wagerRegistry | membershipManager).
   const targetContract = useMemo(() => {
     if (targetOverride) return targetOverride
@@ -132,41 +134,11 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
     }
   }, [targetOverride, verifier, chainId])
 
-  // B-054: the member sending (or cancelling) an unanswered request themselves. Account, signer
-  // and network are read at the moment of sending: a cancel from another account burns that
-  // account's nonce and leaves the request alive.
-  const sendTransaction = async (tx, intent) => {
-    const target = Number(intent.chainId)
-    const actor = String(signerOf(intent)).toLowerCase()
-    const otherAccount = () =>
-      new Error(`This request was signed by ${signerOf(intent)}. Switch back to that account, then try again.`)
-    const settled = await settleWalletOn(target, {
-      readWallet: () => latestRef.current,
-      switchNetwork,
-      chainName,
-      needsSigner: true,
-      subject: 'This transaction',
-    })
-    const sender = signerOverride === undefined ? settled.signer : resolveSigner()
-    if (!sender) throw new Error('No wallet is available to send this from.')
-    const connected = latestRef.current.account
-    if (sender === latestRef.current.signer && connected && String(connected).toLowerCase() !== actor) throw otherAccount()
-    if (String(await sender.getAddress()).toLowerCase() !== actor) throw otherAccount()
-    const network = await sender.provider?.getNetwork?.()
-    if (network && Number(network.chainId) !== target) {
-      throw new Error(`Your wallet is not on ${chainName(target)}. Switch to it, then try again.`)
-    }
-    const receipt = await (await sender.sendTransaction(tx)).wait()
-    await assertCompleteOutcome(receipt, () => getPublicClient(target))
-    if (!receipt || receipt.status === 0 || receipt.status === 'reverted') throw new Error('The transaction reverted.')
-    return receipt
-  }
-
   return useIntentAction({
     action,
     chainId,
     // A session with no transaction signer (passkey) is not offered it.
-    sendTransaction: signer || signerOverride !== undefined ? sendTransaction : undefined,
+    sendTransaction,
     subjectFor: (...runArgs) => {
       try {
         return subjectOf(typeof params === 'function' ? params(...runArgs) : params || {})
@@ -174,6 +146,12 @@ export function useGaslessWrite(action, { chainId: targetChainId, params, paymen
         return '' // buildIntent meets the same error and reports it
       }
     },
+    // What is being asked for now: an unanswered request stands in for it only when this is equal.
+    wantedFor: (...runArgs) => ({
+      params: typeof params === 'function' ? params(...runArgs) : params || {},
+      value: typeof payment === 'function' ? payment(...runArgs)?.value : undefined,
+      targetContract,
+    }),
     getAccount: async () => (await resolveSigner()?.getAddress?.()) ?? null,
     buildIntent: (...runArgs) =>
       signIntent({

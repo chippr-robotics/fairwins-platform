@@ -35,7 +35,7 @@ vi.mock('../../lib/transfer/eip3009Transfer', async (original) => ({
     from: FROM, to: TO, value: 1000000n, validAfter: 0, validBefore: 5000, nonce: NONCE, v: 27, r: NONCE, s: NONCE,
   }),
   relayGaslessTransfer: async () => {
-    throw new Error('Failed to fetch')
+    throw Object.assign(new Error('Failed to fetch'), { refused: Boolean(h.refused) })
   },
 }))
 vi.mock('../../lib/transfer/transferStore', () => ({
@@ -80,5 +80,17 @@ describe('useTransfer when the transfer relayer does not answer', () => {
     expect(out.code).toBe('OUTCOME_UNRESOLVED')
     expect(out.message).toMatch(/may have gone through/)
     expect(h.updates.at(-1).status).toBe('in-process')
+  })
+})
+
+describe('a transfer relayer that refused outright', () => {
+  it('leaves a declined self-submit as an ordinary error, not "may have gone through"', async () => {
+    h.refused = true
+    h.sendTransaction.mockRejectedValue(new Error('User rejected the request'))
+    const out = await send()
+    h.refused = false
+    expect(out.message).toMatch(/rejected/)
+    expect(out.code).toBeUndefined()
+    expect(h.updates.at(-1).status).toBe('failed')
   })
 })

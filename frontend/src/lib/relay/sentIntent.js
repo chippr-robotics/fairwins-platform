@@ -205,14 +205,17 @@ function canonical(value) {
   return /^0x[0-9a-fA-F]*$/.test(text) ? text.toLowerCase() : text
 }
 
+/** Fields signIntent adds to every message; fresh each time and not part of what is being asked. */
+const ADDED_BY_SIGNING = ['nonce', 'validAfter', 'validBefore', 'paymentNonce']
+
 /**
  * Whether the earlier signed intent asks for exactly what is being asked for now: every parameter,
  * the payment and the contract. Only then may it stand in for the new request. Anything that differs,
  * including a freshly computed deadline, is a different request.
  */
 export function sameRequest(intent, { params = {}, value, targetContract } = {}) {
-  const actor = INTENT_ACTIONS[intent.action]?.actorField
-  const strip = (p) => canonical(Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== actor && v !== undefined)))
+  const skip = [...ADDED_BY_SIGNING, INTENT_ACTIONS[intent.action]?.actorField]
+  const strip = (p) => canonical(Object.fromEntries(Object.entries(p).filter(([k, v]) => !skip.includes(k) && v !== undefined)))
   return (
     JSON.stringify(strip(intent.params)) === JSON.stringify(strip(params)) &&
     canonical(intent.authorization?.value) === canonical(value) &&
@@ -326,6 +329,45 @@ function load() {
   return records.filter((r) => isRecord(r) && r.at > cutoff).map(stripExpired)
 }
 
+// The standing notice reads these records, so it is told when they change.
+const listeners = new Set()
+let version = 0
+/** Being posted or polled by this tab now: not something to raise with the member yet. */
+const inFlight = new Set()
+
+function changed() {
+  version += 1
+  for (const listener of listeners) listener()
+}
+
+export const unsettledVersion = () => version
+
+export function subscribeUnsettled(listener) {
+  listeners.add(listener)
+  const onStorage = (event) => {
+    if (event.key === STORE_KEY || event.key === null) changed()
+  }
+  window.addEventListener('storage', onStorage) // another tab
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+export function markInFlight(intent, on = true) {
+  if (on) inFlight.add(intent.uniquenessMarker)
+  else inFlight.delete(intent.uniquenessMarker)
+  changed()
+}
+
+/** Every unsettled intent signed by one of these accounts that nothing is working on. */
+export function listOpen(signers) {
+  const own = new Set(signers.filter(Boolean).map((s) => String(s).toLowerCase()))
+  return load()
+    .map((r) => r.intent)
+    .filter((intent) => own.has(String(signerOf(intent)).toLowerCase()) && !inFlight.has(intent.uniquenessMarker))
+}
+
 function save(records) {
   try {
     if (records.length) window.localStorage.setItem(STORE_KEY, JSON.stringify(records))
@@ -334,6 +376,7 @@ function save(records) {
   } catch {
     unsaved = records
   }
+  changed()
 }
 
 const others = (intent) => load().filter((r) => r.intent.uniquenessMarker !== intent.uniquenessMarker)
@@ -346,7 +389,7 @@ export function forgetUnsettled(intent) {
   save(others(intent))
 }
 
-function recordedAt(intent) {
+export function recordedAt(intent) {
   return load().find((r) => r.intent.uniquenessMarker === intent.uniquenessMarker)?.at
 }
 
