@@ -31,14 +31,13 @@ const BackIcon = () => (
 )
 
 /**
- * CreateChallengePanel (spec 053) — the reusable open-challenge create panel, extracted from the
- * Open Challenge modal so it can render inline on the home screen (`embedded`) or inside the modal
- * chrome (`OpenChallengeModal`). Create a code-gated wager with no named opponent (Silver+).
+ * CreateChallengePanel (spec 053) — the open-challenge create form, shown on Payments ▸ Wager.
+ * Create a code-gated wager with no named opponent (Silver+).
  * Oracle settlement (spec 041, Polymarket) is a third, network-gated resolution path (spec 052)
  * that swaps to a market-search step when chosen. Taking a challenge lives in the unified lookup.
  *
  * Props:
- *   - embedded: render inline (home) vs. inside the modal shell (styling hook only).
+ *   - embedded: render inline, with no modal chrome around it (styling hook only).
  *   - onClose: dismiss (modal mode).
  *   - onDone: called after a successful create (defaults to onClose).
  *   - initialResolutionType: preselect a resolution path (e.g. oracle from the ticker).
@@ -52,7 +51,7 @@ function CreateChallengePanel({
   onOracleModeChange,
   // Connection is injected by the host so the panel stays presentational (and testable
   // without a WalletProvider). Defaults to connected: hosts that only mount it post-connect
-  // (e.g. the modal opened from the dashboard) need no wiring. The home screen passes the
+  // need no wiring. The home screen passes the
   // live state + a connect handler so tapping the primary button opens the connect panel as
   // part of the create flow (spec 053 feedback), then continues to create once connected.
   isConnected = true,

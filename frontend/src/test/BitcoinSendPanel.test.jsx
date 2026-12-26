@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-// Same environment mocks as TransferForm.test.jsx — the EVM stack is inert
-// here; these tests exercise ONLY the parallel Bitcoin path (spec 061 US3).
 vi.mock('../components/ui/AddressInput', () => ({
   default: ({ id, value, onChange, onResolvedChange, placeholder, disabled, bitcoinNetworkId }) => (
     <input
@@ -21,67 +19,18 @@ vi.mock('../components/ui/BlockiesAvatar', () => ({ default: () => <span data-te
 
 const showNotification = vi.fn()
 const screenOne = vi.fn().mockResolvedValue('clear')
-const switchChainAsync = vi.fn().mockResolvedValue({})
-
-vi.mock('wagmi', () => ({
-  useSwitchChain: () => ({ switchChainAsync, isPending: false }),
-  useAccount: () => ({ address: '0xAaAa000000000000000000000000000000000001', chainId: 137 }),
-}))
-vi.mock('../hooks/useWalletManagement', () => ({
-  useWallet: () => ({ address: '0xAaAa000000000000000000000000000000000001', chainId: 137 }),
-}))
-vi.mock('../hooks/useActiveAccount', () => ({
-  useActiveAccount: () => ({
-    identity: { mode: 'personal' },
-    isVault: false,
-    operateAsPersonal: vi.fn(),
-    operateAsVault: vi.fn(),
-  }),
-}))
-vi.mock('../hooks/useCustodyVaults', () => ({ useCustodyVaults: () => ({ vaults: [] }) }))
-vi.mock('../hooks/useAccountAssets', () => ({ useAccountAssets: () => ({ holdings: [], refresh: vi.fn() }) }))
-vi.mock('../hooks/usePortfolio', () => ({
-  default: () => ({
-    holdings: [],
-    status: 'ready',
-    priceMap: new Map([['BTC', { usd: 100000, source: 'chainlink', chainId: 137 }]]),
-  }),
-}))
 vi.mock('../hooks/useAddressScreening', () => ({
   useAddressScreening: () => ({ screenOne, getStatus: () => 'clear', screen: vi.fn(), search: vi.fn() }),
 }))
 vi.mock('../hooks/useUI', () => ({ useNotification: () => ({ showNotification }) }))
-vi.mock('../hooks/useTransfer', async () => {
-  const actual = await vi.importActual('../hooks/useTransfer')
-  return {
-    ...actual,
-    useTransfer: () => ({
-      send: vi.fn(),
-      status: 'idle',
-      error: null,
-      quoteGaslessForAsset: () => true, // EVM assets gasless — BTC must still say fee
-      balanceOf: () => '5',
-      refreshBalances: vi.fn(),
-      tokens: {
-        stable: 'USDC', stableName: 'USD Coin', stableDecimals: 6, stableAddress: '0xtoken',
-        native: 'MATIC', nativeName: 'MATIC', nativeDecimals: 18,
-        chainId: 137, networkName: 'Polygon',
-      },
-      isPasskey: true,
-    }),
-  }
-})
-
-// The Bitcoin wallet hook — fully controlled per test.
+// The Bitcoin wallet the panel is given, controlled per test.
 const getFeeQuote = vi.fn()
 const prepare = vi.fn()
 const confirmAndSend = vi.fn()
 let btcState
-vi.mock('../hooks/useBitcoinWallet', () => ({
-  useBitcoinWallet: () => btcState,
-}))
+import BitcoinSendPanel from '../components/wallet/BitcoinSendPanel'
 
-import TransferForm from '../components/wallet/TransferForm'
+const renderPanel = () => render(<BitcoinSendPanel btc={btcState} usdPerBtc={100000} />)
 
 const PLAN = {
   destination: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
@@ -98,12 +47,6 @@ const PLAN = {
 }
 
 const freshQuote = () => ({ rates: { fast: 10, normal: 5, slow: 1 }, tipHeight: 1, fetchedAt: Date.now() })
-
-async function selectBitcoinAsset(user) {
-  await user.click(screen.getByLabelText('Asset to send'))
-  const btcOption = await screen.findByRole('option', { name: /Bitcoin/ })
-  await user.click(btcOption)
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -125,13 +68,9 @@ beforeEach(() => {
   }
 })
 
-describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () => {
-  it('offers Bitcoin with an honest fee badge (never gasless) and spendable balance', async () => {
-    const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
-    expect(screen.getByLabelText('Asset to send')).toHaveTextContent('BTC')
-    expect(screen.getByText(/network fee applies/i)).toBeInTheDocument()
+describe('BitcoinSendPanel (spec 061 US3 — FR-011/012/013/015)', () => {
+  it('never claims a free send, and shows the spendable balance', async () => {
+    renderPanel()
     // No AFFIRMATIVE gasless claim anywhere ("never gasless" disclosure is fine)
     expect(screen.queryByText(/⚡ Gasless/)).not.toBeInTheDocument()
     expect(screen.queryByText(/no network fee/i)).not.toBeInTheDocument()
@@ -146,26 +85,15 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
   it('a send the network lost sight of is named, without calling it failed or offering a resend', async () => {
     const sent = { txid: 'aa', amountSats: 50_000_000, counterparty: PLAN.destination }
     btcState = { ...btcState, activity: [{ ...sent, status: 'unknown' }, { ...sent, txid: 'bb', status: 'pending' }] }
-    const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     const note = screen.getByText(/no longer knows your send of 0\.5 BTC/i)
     expect(note).toHaveTextContent(/can still go through, so do not send it again/i)
     expect(note).not.toHaveTextContent(/fail/i)
   })
 
-  it('hides Bitcoin entirely when the wallet is not ready (honest capability)', async () => {
-    btcState = { ...btcState, status: 'locked' }
-    const user = userEvent.setup()
-    render(<TransferForm />)
-    await user.click(screen.getByLabelText('Asset to send'))
-    expect(screen.queryByRole('option', { name: /Bitcoin/ })).not.toBeInTheDocument()
-  })
-
   it('preview quotes fees fresh, shows fee + total debit lines, and sends on confirm', async () => {
     const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
 
     await user.type(screen.getByLabelText('To'), PLAN.destination)
     await user.type(screen.getByLabelText('Amount'), '0.5')
@@ -202,8 +130,7 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
       message: 'This is a Bitcoin Testnet4 address — you are sending on Bitcoin.',
     })
     const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     await user.type(screen.getByLabelText('To'), 'tb1qsomewhere')
     await user.type(screen.getByLabelText('Amount'), '0.1')
     await user.click(screen.getByRole('button', { name: 'Preview' }))
@@ -213,8 +140,7 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
   it('explains shortfalls with the missing amount (FR-013)', async () => {
     prepare.mockReturnValue({ ok: false, error: 'insufficient_funds', shortfallSats: 2_500_000, spendableSats: 57_000_000 })
     const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     await user.type(screen.getByLabelText('To'), PLAN.destination)
     await user.type(screen.getByLabelText('Amount'), '0.6')
     await user.click(screen.getByRole('button', { name: 'Preview' }))
@@ -224,8 +150,7 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
   it('MAX prepares an everything-minus-fee send (FR-013)', async () => {
     prepare.mockReturnValue({ ok: true, plan: { ...PLAN, isMax: true, amountSats: 56_999_000 } })
     const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     await user.type(screen.getByLabelText('To'), PLAN.destination)
     await user.click(screen.getByRole('button', { name: 'MAX' }))
     await user.click(screen.getByRole('button', { name: 'Preview' }))
@@ -235,8 +160,7 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
   it('a stale quote at confirm forces re-preview, never a silent send (FR-012)', async () => {
     getFeeQuote.mockResolvedValue({ ok: true, quote: { ...freshQuote(), fetchedAt: Date.now() - 120_000 } })
     const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     await user.type(screen.getByLabelText('To'), PLAN.destination)
     await user.type(screen.getByLabelText('Amount'), '0.5')
     await user.click(screen.getByRole('button', { name: 'Preview' }))
@@ -250,9 +174,7 @@ describe('TransferForm Bitcoin path (spec 061 US3 — FR-011/012/013/015)', () =
 
   it('degraded stamps recognition is disclosed on the send surface (FR-019)', async () => {
     btcState = { ...btcState, stampsDegraded: true }
-    const user = userEvent.setup()
-    render(<TransferForm />)
-    await selectBitcoinAsset(user)
+    renderPanel()
     expect(screen.getByText(/Stamps recognition is degraded/)).toBeInTheDocument()
   })
 })

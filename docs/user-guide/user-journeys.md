@@ -16,7 +16,7 @@ sequenceDiagram
     participant App as FairWins app
     participant Chain as Polygon
 
-    A->>App: Dashboard → "Friends Decide (1v1)"
+    A->>App: Payments → Wager → "Friends Decide (1v1)"
     A->>App: terms, 10 USDC stake, "Either" resolution
     App->>Chain: approve USDC + createWager
     App-->>A: QR code + share link
@@ -30,7 +30,7 @@ sequenceDiagram
     A->>App: claim winnings (20 USDC)
 ```
 
-1. **Alex creates.** From the Dashboard, *Friends Decide (1v1)* opens the
+1. **Alex creates.** In **Payments → Wager**, *Friends Decide (1v1)* opens the
    wager form: description, 10 USDC stake each, an acceptance deadline
    (default 6 hours), an end time (default 1 day), and **Either** resolution —
    meaning either of them can declare the winner afterwards. Details:
@@ -77,7 +77,7 @@ stakes are never stranded.
 ## Journey 3: Make an Offer (asymmetric odds)
 
 The creator can offer asymmetric stakes — e.g. *my 30 USDC against your 10* —
-by choosing **Make an Offer** on the Dashboard and setting an odds multiplier.
+by choosing **Make an Offer** in **Payments → Wager** and setting an odds multiplier.
 The app derives the two stake amounts: whoever settles the wager puts up the
 majority (insurer) stake, so picking **Me** vs **Them** as the settler flips
 which side risks more. Everything else (sharing, acceptance, resolution) works
@@ -130,7 +130,7 @@ sequenceDiagram
     participant App as FairWins app
     participant Chain as Polygon
 
-    A->>App: Dashboard → "Open Challenge"
+    A->>App: Payments → Wager
     A->>App: terms, 10 USDC stake, "Either" resolution
     App->>Chain: approve USDC + createOpenWager
     App-->>A: four-word code + QR  (save it!)

@@ -42,7 +42,7 @@ frontend/src/
 |-------|------|-------|
 | `/` | LandingRoute | public marketing page — forwards returning visitors to `/app` (see below) |
 | `/terms`, `/risk`, `/privacy` | LegalDocPage | versioned, hash-linked legal documents |
-| `/app` (aliases `/main`, `/fairwins`) | Dashboard | main workspace, inside `AppLayout` (Header + EntryGate + Footer) |
+| `/app` (aliases `/main`, `/fairwins`) | HomeScreen | Payments: `?mode=pay\|request\|wager`, inside `AppLayout` (Header + EntryGate + Footer) |
 | `/wallet` | WalletPage | Account Center: Account / Membership / Security / Preferences / Swap tabs |
 | `/friend-market/accept` | MarketAcceptancePage | QR / deep-link wager acceptance (`?marketId=N`) |
 | `/admin` | AdminPanel | the operations control plane, grouped by operator area; role-gated (Admin / Guardian / Account Moderator / Role Manager / Compliance Officer) — see `docs/runbooks/operations-control-plane.md` |
@@ -121,7 +121,7 @@ contract chain-aware (`getContractAddressForChain(name, chainId)`):
 
 - **Open challenges (024)** — `hooks/useOpenChallengeCreate.js` and
   `hooks/useOpenChallengeAccept.js`, surfaced by
-  `components/fairwins/OpenChallengeModal.jsx`. Create generates a four-word
+  `components/fairwins/CreateChallengePanel.jsx` on Payments ▸ Wager. Create generates a four-word
   code client-side (`utils/claimCode/`), derives the on-chain `claimAuthority`,
   seals the terms under a code-keyed envelope, and calls `createOpenWager`.
   Take = `discover(code)` (read-only lookup + decrypt) then `accept(code,

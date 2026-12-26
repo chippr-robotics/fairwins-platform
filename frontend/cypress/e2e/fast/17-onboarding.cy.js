@@ -89,7 +89,7 @@ describe('Onboarding', () => {
   // ---------------------------------------------------------------------------
   // ONB-03: Welcome view without wallet
   // ---------------------------------------------------------------------------
-  // PENDING (#1019): asserts `.welcome-view` at /fairwins, which renders HomeScreen; those classes live in Dashboard.jsx. Decide what the no-wallet state should show.
+  // PENDING (#1019): asserts `.welcome-view`, which no longer exists (spec 127). Decide what the no-wallet state should show.
   it.skip('[ONB-03] Welcome view without wallet', () => {
     cy.visit('/fairwins')
     cy.get('body', { timeout: 10000 }).should('be.visible')

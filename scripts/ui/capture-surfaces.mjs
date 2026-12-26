@@ -185,6 +185,12 @@ const homeMode = (name) => async (page) => {
   await page.locator(`[role="radio"]:visible, .section-icon-nav button:visible`).filter({ hasText: name }).first().click({ timeout: 8000 })
   await page.waitForTimeout(700)
 }
+// Paying from a vault: the From control, then the vault's own option.
+const fromVault = async (page) => {
+  await page.getByRole('button', { name: 'Sending account' }).first().click({ timeout: 8000 })
+  await page.getByRole('option', { name: /family treasury/i }).first().click({ timeout: 8000 })
+  await page.waitForTimeout(2000)
+}
 const SURFACES = [
   { name: 'landing', url: '/?stay=1', guest: true },
   { name: 'home-guest', url: '/app', guest: true },
@@ -192,6 +198,7 @@ const SURFACES = [
   { name: 'home', url: '/app' },
   { name: 'home-request', url: '/app', act: homeMode(/request/i) },
   { name: 'home-wager', url: '/app', act: homeMode(/wager/i) },
+  { name: 'home-vault', url: '/app', act: fromVault },
   { name: 'nav-drawer', url: '/app', act: click('button', /menu|navigation/i) },
   tab('account-portfolio', 'account&view=portfolio'),
   tab('account-activity', 'account&view=activity'),
@@ -203,9 +210,7 @@ const SURFACES = [
   tab('collect', 'collectibles'),
   tab('predict', 'predict'),
   tab('predict-event', 'predict&event=fed-decision'),
-  tab('transfer', 'paytransfer'),
-  tab('transfer-bridge', 'paytransfer&view=bridge'),
-  tab('transfer-wagers', 'paytransfer&view=wagers'),
+  tab('trade-bridge', 'trade&view=bridge'),
   tab('protect', 'custody'),
   tab('address-book', 'addressbook'),
   tab('recovery', 'security'),

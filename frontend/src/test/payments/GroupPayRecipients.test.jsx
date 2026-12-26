@@ -1,5 +1,5 @@
 /**
- * GroupPayRecipients — the recipient-list editor shared by Home ▸ Pay and Transfer ▸ Send.
+ * GroupPayRecipients — the recipient-list editor used by Payments ▸ Pay.
  *
  * The list is ADDITIVE by design: row 1 is the form's existing To/amount fields, and this
  * component owns rows 2..N. That is what keeps the single-recipient journey — the overwhelming

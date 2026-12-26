@@ -40,12 +40,15 @@
  * resurrect a surface the app has decided not to offer.
  */
 
+import { PAY_PATH, TRADE_BRIDGE_PATH, WAGERS_PATH, homeModePath, isNavItemEnabledForTenant } from './appNav'
+import { isFeatureEnabled } from './tenant'
+
 /** Terms a nav ITEM answers to beyond its own label. */
 export const NAV_ITEM_TERMS = {
   // 'home' and 'portfolio' are the items' FORMER labels ("Payments" and "Accounts" now). They stay
   // as terms because members who learned the old names — and anyone following an older screenshot,
   // doc, or support answer — must still land on the same destination by typing them.
-  home: ['home', 'dashboard', 'start', 'overview'],
+  home: ['home', 'dashboard', 'start', 'overview', 'transfer', 'receive', 'money'],
   portfolio: ['portfolio', 'balances', 'holdings', 'assets', 'net worth', 'tokens', 'nfts', 'value'],
   earn: ['defi', 'yield', 'passive income', 'interest', 'apy'],
   trade: ['swap', 'exchange', 'dex', 'convert', 'buy', 'sell'],
@@ -68,7 +71,6 @@ export const NAV_ITEM_TERMS = {
     'events',
     'builder fee',
   ],
-  paytransfer: ['send', 'pay', 'receive', 'money', 'payment'],
   custody: ['safe', 'gnosis safe', 'multisig', 'vault', 'vaults', 'guard', 'policy', 'policies'],
   addressbook: ['contacts', 'recipients', 'nicknames', 'saved addresses', 'callsign', 'ens'],
   security: ['recovery', 'restore', 'passkey', 'keys', 'access'],
@@ -113,6 +115,32 @@ export const OFF_MENU_ITEMS = [
  * deep link; `hash` (cards only) names the accordion card so it lands OPEN.
  */
 export const NAV_DESTINATIONS = [
+  // ─── Payments (spec 127) ────────────────────────────────────────────────────────────────
+  {
+    id: 'home-pay',
+    navId: 'home',
+    label: 'Pay',
+    summary: 'Send any asset you hold to an address, a contact or a group.',
+    path: PAY_PATH,
+    keywords: ['send', 'pay', 'transfer', 'usdc', 'stablecoin', 'gasless', 'recipient', 'bitcoin', 'btc'],
+  },
+  {
+    id: 'home-request',
+    navId: 'home',
+    label: 'Request',
+    summary: 'Show a code that asks someone to pay you.',
+    path: homeModePath('request'),
+    keywords: ['request', 'receive', 'invoice', 'qr', 'get paid'],
+  },
+  // An optional tenant feature inside a section every tenant gets, so it is gated here.
+  ...(isNavItemEnabledForTenant('wagers') ? [{
+    id: 'home-wager',
+    navId: 'home',
+    label: 'Wager',
+    summary: 'Create or accept a peer-to-peer wager.',
+    path: WAGERS_PATH,
+    keywords: ['wager', 'wagers', 'bet', 'bets', 'challenge', 'p2p', 'escrow', 'stake against', 'oracle'],
+  }] : []),
   // ─── Payments ▸ Request ▸ Pool (spec 103) ───────────────────────────────────────────────
   {
     id: 'home-request-pool',
@@ -157,14 +185,15 @@ export const NAV_DESTINATIONS = [
   },
 
   // ─── Finance ▸ Trade (spec 082) ───────────────────────────────────────────────────────────
-  {
+  // An optional tenant feature inside a section every tenant gets, so it is gated here.
+  ...(isFeatureEnabled('swap') ? [{
     id: 'trade-swap',
     navId: 'trade',
     label: 'Swap',
     summary: 'Exchange one token for another.',
     path: '/wallet?tab=trade&view=swap',
     keywords: ['uniswap', 'etcswap', 'dex', 'swap', 'exchange', 'convert', 'slippage', 'quote', 'router'],
-  },
+  }] : []),
   {
     // Wrap moved here from Transfer (release 1.14.0) — the id doubles as the tabpanel's
     // `data-attention` marker, so it moved with the surface (`transfer-wrap` → `trade-wrap`).
@@ -174,6 +203,14 @@ export const NAV_DESTINATIONS = [
     summary: 'Wrap the network coin into its ERC-20 form, or unwrap it back.',
     path: '/wallet?tab=trade&view=wrap',
     keywords: ['wrap', 'unwrap', 'wrapped', 'weth', 'wmatic', 'wpol', 'wetc', 'deposit', 'withdraw', 'erc-20', 'erc20', 'native'],
+  },
+  {
+    id: 'trade-bridge',
+    navId: 'trade',
+    label: 'Bridge',
+    summary: 'Move funds between networks.',
+    path: TRADE_BRIDGE_PATH,
+    keywords: ['bridge', 'across', 'cross-chain', 'l2', 'move funds', 'relay'],
   },
   {
     id: 'trade-perps',
@@ -191,32 +228,6 @@ export const NAV_DESTINATIONS = [
     summary: 'Swap on the Ethereum Classic hashprice: hedge or take mining revenue.',
     path: '/wallet?tab=trade&view=hashprice',
     keywords: ['hashprice', 'hashrate', 'hash perp', 'hashperp', 'mining', 'miner', 'hedge', 'difficulty', 'etc', 'etc classic', 'ethereum classic', 'swap', 'perpetual'],
-  },
-
-  // ─── Finance ▸ Transfer (spec 067 / 073) ──────────────────────────────────────────────────
-  {
-    id: 'transfer-send',
-    navId: 'paytransfer',
-    label: 'Send',
-    summary: 'Send tokens to any address on the same network.',
-    path: '/wallet?tab=paytransfer&view=transfer',
-    keywords: ['send', 'pay', 'usdc', 'stablecoin', 'gasless', 'recipient', 'bitcoin', 'btc'],
-  },
-  {
-    id: 'transfer-bridge',
-    navId: 'paytransfer',
-    label: 'Bridge',
-    summary: 'Move funds between networks.',
-    path: '/wallet?tab=paytransfer&view=bridge',
-    keywords: ['bridge', 'across', 'cross-chain', 'l2', 'move funds', 'relay'],
-  },
-  {
-    id: 'transfer-wagers',
-    navId: 'paytransfer',
-    label: 'Wagers',
-    summary: 'Create or accept a peer-to-peer wager.',
-    path: '/wallet?tab=paytransfer&view=wagers',
-    keywords: ['wager', 'wagers', 'bet', 'bets', 'challenge', 'p2p', 'escrow', 'stake against', 'oracle'],
   },
 
   // ─── Tools ▸ Protect (specs 043 / 068 / 084 / 085) — AccordionSection cards ───────────────

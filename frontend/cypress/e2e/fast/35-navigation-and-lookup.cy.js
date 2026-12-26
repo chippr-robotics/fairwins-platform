@@ -132,7 +132,7 @@ describe('Getting around, and finding a wager (specs 081 / 064 / 037 / 032)', ()
      */
     chainWorld()
     connect()
-    cy.visit('/wallet?tab=paytransfer')
+    cy.visit('/app?mode=pay')
     waitForAccount()
 
     cy.get('.uas-trigger, [class*="uas-"]', { timeout: 40000 }).should('exist')

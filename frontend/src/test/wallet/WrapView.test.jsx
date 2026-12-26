@@ -1,5 +1,5 @@
 /**
- * Transfer ▸ Wrap — the view.
+ * Trade ▸ Wrap — the view.
  *
  * The hook is stubbed here: this file is about what the member is told, which is where wrapping can
  * mislead even when the transaction is correct. Specifically —

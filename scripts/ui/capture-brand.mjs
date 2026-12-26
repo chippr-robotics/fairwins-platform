@@ -204,11 +204,11 @@ const SHOTS = [
     note: 'Portfolio — balances, asset rows, the mono face on amounts and addresses',
   },
   {
-    name: 'transfer',
-    url: '/wallet?tab=paytransfer',
+    name: 'bridge',
+    url: '/wallet?tab=trade&view=bridge',
     wait: '.app-shell',
     frame: null,
-    note: 'Transfer — form controls, inputs, the address field in JetBrains Mono',
+    note: 'Bridge — form controls, inputs, the address field in JetBrains Mono',
   },
   {
     name: 'earn',

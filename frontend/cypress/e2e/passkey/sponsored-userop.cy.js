@@ -47,15 +47,7 @@ function pollBalance(address, check, tries = 40) {
   })
 }
 
-function sendUsdc(amount) {
-  cy.visit('/wallet?tab=paytransfer')
-  cy.get('.pt-form', { timeout: 40000 }).should('exist')
-  cy.get('.uas-trigger[aria-label="Asset to send"]').click()
-  cy.get('.uas-search').type('USDC')
-  cy.get('.uas-list').contains('.uas-sym', 'USDC').click()
-  cy.get('#pt-to').type(RECIPIENT)
-  cy.get('#pt-amount').type(amount)
-}
+const confirmPayment = () => cy.contains('[data-testid="pay-confirm"] button', /^Confirm$/).click()
 
 /** Sign in with a fresh passkey and fund the account. Native stays 0 unless asked for. */
 function signInAndFund({ native = '0' } = {}) {
@@ -100,13 +92,13 @@ function signInAndFund({ native = '0' } = {}) {
       expect(BigInt(m.native), 'the account holds NO native token, so it cannot pay its own gas').to.equal(0n)
     })
 
-    sendUsdc('5')
-    // The rail is disclosed before the amount is even committed, and again in the preview. Both
+    // The rail is disclosed before the amount is even committed, and again at the confirm. Both
     // are asserted because they are what the member reads before authorising.
-    cy.get('.pt-badge-gasless').should('have.text', 'Sponsored — no network fee')
-    cy.contains('button', /^Preview$/).click()
-    cy.get('.pt-preview', { timeout: 20000 }).should('contain.text', 'Sponsored — no network fee')
-    cy.contains('button', /^Send$/).click()
+    cy.visit('/app?mode=pay&chain=1337&token=USDC')
+    cy.get('.pay-asset-meta', { timeout: 40000 }).should('contain.text', 'Sponsored — no network fee')
+    cy.reviewPayment({ asset: 'USDC', to: RECIPIENT, amount: '5' })
+    cy.get('[data-testid="pay-confirm"]').should('contain.text', 'Sponsored — no network fee')
+    confirmPayment()
 
     cy.get('@recipientBefore').then((before) => {
       const want = BigInt(before.usdc) + FIVE
@@ -165,10 +157,9 @@ function signInAndFund({ native = '0' } = {}) {
       cy.task('passkeyStack', { action: 'deposit' }).as('poolBefore')
     })
 
-    sendUsdc('5')
-    cy.contains('button', /^Preview$/).click()
-    cy.get('.pt-preview', { timeout: 20000 }).should('exist')
-    cy.contains('button', /^Send$/).click()
+    cy.visit('/app?mode=pay')
+    cy.reviewPayment({ asset: 'USDC', to: RECIPIENT, amount: '5' })
+    confirmPayment()
 
     // NEVER STRANDED: the money still moves.
     cy.get('@recipientBefore').then((before) => {
@@ -192,13 +183,13 @@ function signInAndFund({ native = '0' } = {}) {
     })
 
     /*
-     * DISCLOSURE. The outcome notification carries "(gasless)" only when the batch was ACTUALLY
-     * sponsored (TransferForm.jsx:382 reads `res.route`, which useTransfer derives from
+     * DISCLOSURE. The outcome notification says "with no network fee" only when the batch was ACTUALLY
+     * sponsored (PayPanel reads `res.route`, which useTransfer derives from
      * `res.sponsored` — not from the build's configuration). SU-01 proves that suffix can appear
      * at all, which is what stops this absence check from being satisfied by a deleted string.
      */
     cy.get('.notification-message', { timeout: 60000 })
       .should('contain.text', 'Sent 5')
-      .and('not.contain.text', 'gasless')
+      .and('not.contain.text', 'no network fee')
   })
 })

@@ -423,7 +423,7 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   silently on refusal (a per-row alert names both chains). `operateAsVault({ address, chainIds })`:
   `active.chainId` follows the wallet's chain where the vault exists, else the pin; vault-mode
   `submit` switches first (settle loop, `useEarnSend.sendOnChain` precedent) and keeps spec 088's
-  no-fall-through. Cosmetics stay ONE address-keyed profile. Balances in Wrap/Transfer/asset picker
+  no-fall-through. Cosmetics stay ONE address-keyed profile. Balances in Wrap/Pay/asset picker
   render through `lib/format/amount.js#formatUnitsForDisplay` (null stays null, never `|| 0`; what is
   SENT is never rounded). See `docs/developer-guide/protect-policies.md` § "One vault, every network"
   + `specs/102-multisig-chain-abstraction/`.
@@ -505,7 +505,7 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   `docs/developer-guide/legacy-account-recovery.md` + `specs/062-legacy-account-recovery/`.
 - **Bridging + supplied liquidity (spec 067) route through TWO UUPS routers that never take custody.**
   `BridgeRouter` (`bridgeRouter`/`bridgeRouterImpl`, Across Protocol V3) powers the **Bridge** tab inside
-  **Transfer**; `LiquidityRouter` (`liquidityRouter`/`liquidityRouterImpl`, Uniswap V3 + Across HubPool)
+  **Trade**; `LiquidityRouter` (`liquidityRouter`/`liquidityRouterImpl`, Uniswap V3 + Across HubPool)
   powers the **Supply** section inside **Earn**. Both are now deployed and recorded on all five EVM
   mainnets (1/10/137/8453/42161); the admin handoff off the deployer EOA is still outstanding (issue
   #966), so treat `DEFAULT_ADMIN_ROLE` on these routers as held by a single hot key until that lands.
@@ -623,8 +623,8 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   **Wagers is deliberately NOT a mini-app and must not be converted** — most of its file closure
   is shared with the host-retained `HomeScreen`/Trade surfaces, because
   `HomeScreen` is itself a wager surface, so a package would mean two copies of `WagerTable`/
-  `wagerVm`/`wagerCardHelpers` drifting apart. It lives at **Finance ▸ Transfer ▸ Wagers**
-  (`WAGERS_VIEW`/`WAGERS_PATH` in `config/appNav.js`, rendered by `PayTransferPanel`); `/wagers`
+  `wagerVm`/`wagerCardHelpers` drifting apart. It is **Payments ▸ Wager**
+  (`WAGERS_VIEW`/`WAGERS_PATH` in `config/appNav.js`, rendered by `HomeScreen`, spec 127); `/wagers`
   redirects there. See the FR-030 amendment in `specs/073-miniapp-platform/spec.md`.
   See `docs/developer-guide/miniapps.md` + `docs/runbooks/miniapp-registry-operations.md` +
   `specs/073-miniapp-platform/`.
@@ -1322,6 +1322,18 @@ A subagent's report is a claim until `witness` has run the gates. The Copilot
   from the app, so every surface falls back to the spec-057 list and fixed-price ticket on a 404 —
   and that fallback follows rules (5)–(7) too. See `docs/developer-guide/predict-polymarket.md` +
   `specs/114-predict-live-markets/`.
+
+- **There is ONE send form and ONE wager entry point, and both are Payments (spec 127).** `/app` is
+  Pay | Request | Wager with the mode in the URL (`?mode=`); the Transfer section is retired. Four rules:
+  (1) **Never add a second send form.** The two that existed drifted until only one could choose the
+  sending account and only the other could read a payment request. A new way to send is a control in
+  `PayPanel`. (2) **Build links with `config/appNav.js`** (`homeModePath`, `payAssetPath`, `WAGERS_PATH`,
+  `TRADE_BRIDGE_PATH`), never a literal path. (3) **`LegacyMoneyRedirects.jsx` stays**: `/wagers` and
+  `?tab=paytransfer` are in shared links and on printed cards, and a redirect keeps the query and the
+  router state, because a shared challenge's four words ride in the query. (4) **Trade is not gated by
+  the tenant's `swap` feature** — only its Swap tab is; Wrap and Bridge remain. **Max comes from
+  the option's `exactBalance` string, never from the float `balance`** (`maxAmountString`). See `docs/developer-guide/home-pay-request.md` +
+  `specs/127-one-money-screen/`.
 
 - **Live game views (spec 115) are INFORMATION BESIDE A MARKET, and the freshest source leads.**
   The Predict event page shows a scoreboard, and for football a field and the last plays, from the

@@ -7,9 +7,11 @@ import { NETWORKS } from '../config/networks'
 import { getPortfolioRegistry } from '../config/assetTaxonomy'
 import { readBalancesSettled } from '../lib/portfolio/batchBalances'
 
+const NONE = []
+
 /**
  * Read the CONNECTED chain's transferable balances (native + curated ERC-20s, no NFTs) for an arbitrary
- * account address. This lets the Transfer form source its asset list + balances from whichever "From"
+ * account address. This lets a money form source its asset list + balances from whichever "From"
  * account is active — in particular a custody vault, which lives on the connected chain and is not part of
  * the connected wallet's cross-chain portfolio scan (usePortfolio). Returns holdings shaped like a
  * usePortfolio holding ({ asset, balance, network }), so callers treat vault and personal sources
@@ -33,7 +35,8 @@ export function useAccountAssets(accountAddress) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numericChainId, endpointRevision])
 
-  const [holdings, setHoldings] = useState([])
+  // Kept with the read that produced it, so one account's balances are never shown as another's.
+  const [result, setResult] = useState({ source: null, holdings: NONE })
 
   // Compute (never sets state) so the effect below can set state off the synchronous path.
   const compute = useCallback(async () => {
@@ -52,19 +55,22 @@ export function useAccountAssets(accountAddress) {
       .map(({ res, asset }) => ({
         asset,
         balance: Number(formatUnits(res.value, asset.decimals)),
+        balanceRaw: res.value,
         network: NETWORKS[asset.chainId]?.name || String(asset.chainId),
       }))
   }, [accountAddress, provider, registry, numericChainId])
 
   useEffect(() => {
     let active = true
-    compute().then((h) => { if (active) setHoldings(h) })
+    compute().then((holdings) => { if (active) setResult({ source: compute, holdings }) })
     return () => { active = false }
   }, [compute])
 
   const refresh = useCallback(() => {
-    compute().then((h) => setHoldings(h))
+    compute().then((holdings) => setResult({ source: compute, holdings }))
   }, [compute])
+
+  const holdings = result.source === compute ? result.holdings : NONE
 
   return useMemo(() => ({ holdings, refresh }), [holdings, refresh])
 }

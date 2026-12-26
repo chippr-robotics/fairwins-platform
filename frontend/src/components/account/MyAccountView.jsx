@@ -25,7 +25,7 @@ import './MyAccountView.css'
  * acting account; the active card carries the portfolio total). Bottom half:
  * ONE of three views of the selected account — Portfolio (the default),
  * Activity (the ledger feed), or Stats (tiles + P&L chart + breakdowns) —
- * driven by `?view=` so each is deep-linkable (the PayTransferPanel idiom).
+ * driven by `?view=` so each is deep-linkable (the TradeSection idiom).
  * The switcher is WalletPage's bottom icon bar on mobile and the tab strip
  * here on desktop; exactly one is visible at any width (the strip hides
  * ≤768px in CSS, SectionIconNav renders only ≤768px).

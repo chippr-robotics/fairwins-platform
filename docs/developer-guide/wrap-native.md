@@ -110,11 +110,10 @@ because "exceeds balance" would not be true.
 
 ## Where Activity went
 
-The Transfer section no longer has an Activity tab. Transfer history belongs to the activity ledger
+Payments has no Activity tab. Transfer history belongs to the activity ledger
 (spec 051) and **My Account ▸ Activity** renders it in full, for every class of entry; a
-transfer-only copy of the same feed inside this section only created two places to look for one
-answer. The `?view=activity` id is gone with it, so a saved link falls back to Transfer rather than
-opening an empty panel.
+transfer-only copy of the same feed only created two places to look for one answer. A saved
+`?tab=paytransfer&view=activity` link opens Payments ▸ Pay.
 
 Wrap results are reported in place (a notification plus an explorer link for the confirmed
 transaction) rather than written to the ledger — a wrap has no counterparty and no value change, so

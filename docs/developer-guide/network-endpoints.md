@@ -222,5 +222,5 @@ that answers `curl` may still refuse the browser until CORS is configured.
 Switching remains a wallet action via `wagmi.switchChain`, but it is framed as optional in
 the panel: assets carry their own chain, reads span all of them, and only *sending* on a
 network the wallet is not currently on requires a switch — which the sending surfaces
-(Transfer, Pay, Earn, ClearPath, custody) already prompt for at submit time. Bitcoin (spec
+(Pay, Earn, ClearPath, custody) already prompt for at submit time. Bitcoin (spec
 061) has no wallet switch at all and stays display-only here.

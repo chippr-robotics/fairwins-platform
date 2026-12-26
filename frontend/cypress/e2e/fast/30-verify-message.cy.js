@@ -199,19 +199,18 @@ describe('Verify a signature (spec 084)', () => {
      * reason shown in its place, rather than a button that fails on click.
      *
      * Reaching this state is the whole difficulty: the active identity is MEMORY-ONLY (spec 043 —
-     * nothing persists an operate-as choice, deliberately), and operate-as is offered only in
-     * Transfer. So the test switches there and then walks to Protect THROUGH THE APP. A cy.visit
+     * nothing persists an operate-as choice, deliberately). So the test switches there and then walks to Protect THROUGH THE APP. A cy.visit
      * would reload, drop the identity, and quietly test the personal-account path instead — which
      * passes, and proves nothing.
      */
     seedVault()
     cy.mockWeb3Provider({ account: ACCOUNT, preAuthorized: true, networkId: 137 })
-    cy.visit('/wallet?tab=paytransfer')
+    cy.visit('/app?mode=pay')
 
     // Operate as the vault.
     cy.get('[aria-label="Sending account"]', { timeout: 40000 }).click()
     cy.get('[role="listbox"][aria-label="Sending accounts"]').contains('[role="option"]', 'Test vault').click()
-    // The switch took effect — Transfer says so before we leave it, so a failure downstream is
+    // The switch took effect — Payments says so before we leave it, so a failure downstream is
     // never ambiguous about whether the identity was ever set.
     cy.contains('Sending creates a proposal', { timeout: 20000 }).should('exist')
 
@@ -220,8 +219,7 @@ describe('Verify a signature (spec 084)', () => {
       .first()
       .click({ force: true })
     /*
-     * Protect lives in the Tools group, and spec 081 folds every group that is not the active one
-     * — the active section here is Finance, because that is where the vault was selected. A
+     * Protect lives in the Tools group, and spec 081 folds every group that is not the active one. A
      * collapsed section is UNMOUNTED, not hidden, so the item genuinely is not in the DOM until
      * its heading is opened. Headings are named "<label> section" (a group and one of its items
      * can share a name).

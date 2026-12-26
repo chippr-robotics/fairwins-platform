@@ -11,9 +11,7 @@
 describe('Encryption & Key Registration (UI)', () => {
   beforeEach(() => {
     cy.mockWeb3Provider()
-    // Spec 073 moved the wager surface to Finance > Transfer > Wagers; `/fairwins` no longer
-    // hosts the create-wager cards, so openCreateWagerModal had nothing to click (bc294ec8).
-    cy.visit('/wagers')
+    cy.visitWagers()
   })
 
   describe('Happy Path', () => {

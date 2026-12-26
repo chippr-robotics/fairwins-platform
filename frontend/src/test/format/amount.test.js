@@ -7,7 +7,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { ethers } from 'ethers'
-import { formatUnitsForDisplay, formatDecimalForDisplay } from '../../lib/format/amount'
+import { formatUnits, parseUnits } from '../../lib/evm/units'
+import { formatUnitsForDisplay, formatDecimalForDisplay, maxAmountString, exceedsBalance } from '../../lib/format/amount'
 
 describe('formatUnitsForDisplay — the table', () => {
   it('null / undefined pass through as null (the caller renders "—")', () => {
@@ -109,7 +110,7 @@ describe('formatDecimalForDisplay — callers that already hold a decimal string
     expect(formatDecimalForDisplay('1.23456789', { maxFractionDigits: 2 })).toBe('1.23')
   })
 
-  it('accepts a plain number (TransferForm holds balances as numbers)', () => {
+  it('accepts a plain number (balances held as numbers)', () => {
     expect(formatDecimalForDisplay(2.006441459389172406)).toBe('2.0064')
     expect(formatDecimalForDisplay(100)).toBe('100')
     expect(formatDecimalForDisplay(0)).toBe('0')
@@ -125,5 +126,36 @@ describe('formatDecimalForDisplay — callers that already hold a decimal string
     expect(formatDecimalForDisplay(-Infinity)).toBeNull()
     expect(formatDecimalForDisplay({})).toBeNull()
     expect(formatDecimalForDisplay(5n)).toBeNull() // base units belong to formatUnitsForDisplay
+  })
+})
+
+describe('maxAmountString', () => {
+  it.each([
+    ['1.999999999999999999', '1.999999999999999999'],
+    ['0.123456789012345999', '0.123456789012345999'],
+    ['100.0', '100'],
+    ['1234.500000', '1234.5'],
+    ['5', '5'],
+    ['0.00000015', '0.00000015'],
+  ])('%s fills %s', (exact, expected) => {
+    expect(maxAmountString(exact)).toBe(expected)
+  })
+
+  it('has nothing for a balance that is unread, zero, or only known as a number', () => {
+    for (const v of [null, undefined, '', '0', '0.0', 'x', '1e-7', 2, NaN]) expect(maxAmountString(v)).toBeNull()
+  })
+
+  it('is exactly the balance in base units', () => {
+    for (let i = 1; i < 2000; i++) {
+      const raw = (BigInt(i) * 999999999999999989n ** 2n) % 10n ** BigInt(1 + (i % 24)) + 1n
+      expect(parseUnits(maxAmountString(formatUnits(raw, 18)), 18)).toBe(raw)
+    }
+  })
+})
+
+describe('exceedsBalance', () => {
+  it('sees one base unit, which a float cannot', () => {
+    expect(exceedsBalance('2', '1.999999999999999999', 18)).toBe(true)
+    expect(exceedsBalance('1.999999999999999999', '1.999999999999999999', 18)).toBe(false)
   })
 })

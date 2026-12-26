@@ -6,9 +6,19 @@
   flex-direction: column;
   align-items: stretch;
   gap: 1rem;
+  width: 100%;
   max-width: 560px;
+  height: 100%;
   margin: 0 auto;
   padding: 1rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+/* The column scrolls; its sections keep their own height. */
+.home-screen > * {
+  flex-shrink: 0;
 }
 
 .home-create {
@@ -17,22 +27,55 @@
   flex-direction: column;
 }
 
-.home-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-
-.home-action {
-  width: 100%;
-}
-
 /* Dock the ticker to the bottom of the view: the auto top-margin absorbs any
    spare vertical space in the full-height flex column, so the crawler stays
    pinned at the bottom instead of floating mid-screen (design feedback). */
 .home-ticker {
   margin-top: auto;
   padding-top: 0.5rem;
+}
+
+/* Pay: what the asset costs to send, and Max, under the asset control. */
+.pay-asset-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.pay-max {
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent-color);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pay-max:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.pay-from {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.pay-from .fm-label {
+  font-size: 0.8125rem;
+}
+
+.pay-from .fm-hint {
+  grid-column: 1 / -1;
 }
 
 /* ── Three-mode home (spec 058) ─────────────────────────────────────────── */
@@ -55,10 +98,9 @@
 
 /* Reserve room for the fixed mobile bottom bar (plus the device safe area) so
    the whole view — including the wager ticker docked at the column bottom —
-   scrolls clear of the nav instead of hiding behind it. The double class
-   outranks `.dashboard-container`'s own mobile padding on the same element. */
+   scrolls clear of the nav instead of hiding behind it. */
 @media (max-width: 768px) {
-  .dashboard-container.home-screen {
+  .home-screen {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 }

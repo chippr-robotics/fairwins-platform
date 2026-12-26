@@ -15,7 +15,7 @@ identical to named-opponent oracle wagers. The lifecycle proof lives in
 |---|---|---|
 | Create flow | `frontend/src/components/fairwins/OracleOpenChallengeModal.jsx` | Picker-first: `PolymarketBrowser` (inline) → side picker → stake → derived timeline. Gated on `capabilities.polymarketSidebets` + `isOracleModelExposed(Polymarket)`. |
 | Claimant view | `frontend/src/components/fairwins/TakeChallengePanel.jsx` | Bet summary (stake/payout for all open challenges) + oracle block: question, taker's side, "Settled automatically by Polymarket" badge, live context, accept gate. |
-| Shared result panel | `frontend/src/components/fairwins/ClaimCodeResultPanel.jsx` | Extracted from `OpenChallengeModal` — one code/QR/deep-link/vault-backup UX for both create flows. Don't fork it. |
+| Shared result panel | `frontend/src/components/fairwins/ClaimCodeResultPanel.jsx` | One code/QR/deep-link/vault-backup UX for both create flows. Don't fork it. |
 | Timeline derivation | `frontend/src/lib/openChallenge/oracleTimeline.js` | Pure. `accept = min(marketEnd, now+30d−1h)`, `resolve = min(marketEnd+7d, now+180d−1h)`, 1h minimum lead. Derived values can never fail the contract's `_checkDeadlines`. |
 | Live market fetch | `frontend/src/hooks/usePolymarketMarket.js` | One Gamma market by `condition_ids`; normalized via `normaliseGammaMarket`; errors degrade, never gate. |
 

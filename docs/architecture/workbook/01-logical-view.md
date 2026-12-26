@@ -147,9 +147,9 @@ Legend: **[$]** moves value · **[R]** read-only · **[flag]** tenant feature id
 ```
 Quick access
 ├── Payments            (id 'home', route /app)                                 [$]
-│   ├── Pay             — send to an address, a contact, a callsign or ENS
+│   ├── Pay             — send from any of your accounts, incl. Bitcoin            [$] [flag: bitcoin]
 │   ├── Request         — a one-time request, or a Pool (/app?kind=pool)          [flag: pools]
-│   └── Wager           — create a challenge from the home screen                 [flag: wagers]
+│   └── Wager           — create / accept / resolve / claim (the wager surface)   [$] [flag: wagers]
 └── Accounts            (id 'portfolio' → /wallet?tab=account&view=portfolio)
     ├── Portfolio       — holdings per account card, across cohort chains         [R]
     ├── Activity        — unified multi-chain activity ledger                     [R]
@@ -161,19 +161,16 @@ Finance
 │   ├── Rewards         — claim distributed bonus tokens                          [$]
 │   ├── Stake           — liquid + delegated staking                              [$] [flag: staking]
 │   └── Supply          — Uniswap V3 positions, Across bridge-LP (L1 only)        [$] [flag: bridge]
-├── Trade               (tab 'trade', alias 'swap')                               [flag: swap]
-│   ├── Swap            — DEX exchange                                            [$]
+├── Trade               (tab 'trade', alias 'swap')
+│   ├── Swap            — DEX exchange                                            [$] [flag: swap]
 │   ├── Wrap            — wrap/unwrap the base coin of any configured chain       [$]
+│   ├── Bridge          — cross-chain via Across                                  [$] [flag: bridge]
 │   └── Perps           — cross-venue perpetual market data, "manage on venue ↗"  [R]
 ├── Collect             (tab 'collectibles')     hides on chains without it       [flag: collect]
 │   ├── Portfolio       — NFT display                                             [R]
 │   └── Sell-side       — list / accept offers                                    [$]
-├── Predict             (tab 'predict')          Polygon only                     [flag: predict]
-│   └── Markets + order entry — Polymarket CLOB, member's wallet signs orders     [$]
-└── Transfer            (tab 'paytransfer')
-    ├── Send            — same-chain transfer (incl. Bitcoin send/receive)        [$] [flag: bitcoin]
-    ├── Bridge          — cross-chain via Across                                  [$] [flag: bridge]
-    └── Wagers          — create / accept / resolve / claim (the wager surface)    [$] [flag: wagers]
+└── Predict             (tab 'predict')          Polygon only                     [flag: predict]
+    └── Markets + order entry — Polymarket CLOB, member's wallet signs orders     [$]
 
 Tools
 ├── Protect             (tab 'custody')                                           [flag: protect]

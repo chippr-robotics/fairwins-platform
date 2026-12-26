@@ -9,13 +9,10 @@ It's the difference between *"hey Alice, 10 USDC says it rains tomorrow"* and
 *"10 USDC says it rains tomorrow — first taker gets the other side, here's the
 code."*
 
-> **The app opens right here.** Open challenges are FairWins' core mechanic, so the
-> **home screen is the create-a-challenge view itself** — an amount keypad, a memo, and
-> a resolution choice (either side settles, a third-party arbitrator, or an oracle where
-> available). "Accept a challenge" and "My rewards" sit alongside it. Every other wager
-> type (1v1, Make an Offer, group pools) lives under **Transfer → Wagers** — the same
-> place you send and bridge money, because a wager is the third thing you can do with it.
-> (It used to be its own **Wagers** menu entry; old `/wagers` links still take you there.)
+> **Where it is.** Open **Payments** and choose **Wager**. The form has an amount keypad, a memo and a
+> choice of who settles (either side, a third-party arbitrator, or an oracle where available). Under it
+> are **My Wagers**, **Accept a challenge** and every other type of wager (1v1, Make an Offer, group
+> pools). Old `/wagers` links open the same screen.
 
 ## How it works at a glance
 
@@ -45,7 +42,7 @@ sent to any server.
 
 ## Creating an open challenge
 
-1. From the Dashboard choose **Open Challenge**.
+1. Open **Payments** and choose **Wager**.
 2. Enter the wager **description**, the **stake** (each side stakes the same
    amount — equal stakes only), and **how it's resolved**:
     - *Either side submits the outcome*, or

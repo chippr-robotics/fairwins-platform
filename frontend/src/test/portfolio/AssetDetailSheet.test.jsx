@@ -133,12 +133,12 @@ describe('AssetDetailSheet actions', () => {
     expect(screen.getByText(/no in-app trading on this network/i)).toBeInTheDocument()
   })
 
-  it('enables Transfer for native coins and disables it for plain wrapped tokens', () => {
+  it('enables Pay for native coins and disables it for plain wrapped tokens', () => {
     renderSheet(ETH_AGG)
     fireEvent.click(screen.getAllByRole('radio')[0]) // native ETH
-    expect(screen.getByRole('button', { name: 'Transfer' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled()
     fireEvent.click(screen.getAllByRole('radio')[2]) // WETH on Polygon
-    expect(screen.getByRole('button', { name: 'Transfer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pay' })).toBeDisabled()
   })
 
   it('deep-links Earn to the lend view scoped to the instance (spec 050, US3)', () => {

@@ -2,7 +2,7 @@
 
 Two member surfaces, two per-network UUPS routers, two third-party protocols:
 
-- **Transfer → Bridge** (`frontend/src/components/wallet/BridgeView.jsx`) moves an asset a member
+- **Trade → Bridge** (`frontend/src/components/wallet/BridgeView.jsx`) moves an asset a member
   already holds to another network, settled by **Across Protocol V3**.
 - **Earn → Supply** (`frontend/src/components/earn/SupplyView.jsx`) supplies liquidity to curated
   pools — **Uniswap V3** full-range trading pools, and **Across HubPool** bridge pools.
@@ -275,7 +275,7 @@ failure: claiming availability we do not have, or hiding a surface that works.
 |---|---|---|
 | `capabilities.dex` | `SWAP_CHAIN_IDS.has(chainId) && Boolean(this.dex)` | In-app swapping: the Trade surface, the asset sheet's Swap action, DEX spot pricing |
 | `capabilities.liquidity` | `Boolean(this.dex?.positionManager)` | Earn → Supply (trading pools) |
-| `capabilities.bridge` | `Boolean(this.bridge?.spokePool)` | Transfer → Bridge |
+| `capabilities.bridge` | `Boolean(this.bridge?.spokePool)` | Trade → Bridge |
 
 `dex` is an **explicit allow-list**, not `Boolean(this.dex)`, because spec 067 adds `positionManager`
 addresses for liquidity — a different reason — and deriving the swap capability from the presence of
@@ -342,7 +342,7 @@ Composed, via `useBridgeAvailability` (`BRIDGE_UNAVAILABLE_REASON`) and the copy
 | Condition | Bridge shows | Supply shows |
 |---|---|---|
 | Capability false (ETC, Mordor, Bitcoin) | `no_protocol` / `bitcoin` — permanent here, not a fault, and names where it *is* available | Honest per-network empty state naming where pools exist |
-| Capability true, router **undeployed** | `router_undeployed` — a deployment state; Transfer works exactly as before | Network absent from the roster; other networks' pools still listed |
+| Capability true, router **undeployed** | `router_undeployed` — a deployment state; Trade and Payments work exactly as before | Network absent from the roster; other networks' pools still listed |
 | Router deployed, **unreachable** | `router_unreachable` — availability withheld, with "as of last read" framing | Same; existing positions still read directly from the protocol |
 | Router says **paused** | New bridges refused; in-flight tracking unaffected | New Uniswap supplies refused; positions still visible and withdrawable |
 | Route / pool **disabled** | Route not offered, with the reason | Pool shown as **closed to new deposits**, still visible and withdrawable |

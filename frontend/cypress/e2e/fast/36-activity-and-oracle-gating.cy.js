@@ -176,7 +176,7 @@ describe('Activity across chains, and honest capability gating (specs 092 / 051 
     chainWorld()
     subgraphWorld()
     connect(1, 'https://ethereum-rpc.publicnode.com')
-    cy.visit('/wallet?tab=paytransfer&view=wagers')
+    cy.visit('/app?mode=wager')
     waitForAccount()
 
     cy.contains('Make an Offer', { timeout: 40000 }).click()

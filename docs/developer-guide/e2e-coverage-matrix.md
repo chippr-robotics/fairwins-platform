@@ -29,9 +29,9 @@ See [the tiering policy](./e2e-testing-policy.md) for what belongs in which tier
 | Spec directories | 130 |
 | With a member-facing flow | 104 |
 | Member-facing flows | 262 |
-| 🟢 covered | 207 |
+| 🟢 covered | 211 |
 | 🟡 partial | 5 |
-| 🔴 absent | 41 |
+| 🔴 absent | 37 |
 | ⚪ out of scope | 9 |
 | **Covered but not proven** (status `covered`, depth below `flow`) | **13** |
 
@@ -40,7 +40,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 ## Custody — member funds are escrowed, moved, bridged, swept or sent
 
-101 flows — 🟢 75 · 🟡 5 · 🔴 13 · ⚪ 8 · covered-but-not-proven 0
+101 flows — 🟢 76 · 🟡 5 · 🔴 12 · ⚪ 8 · covered-but-not-proven 0
 
 ### `001-cypress-e2e-flows` — Core wager lifecycle (create → accept → resolve → claim/refund)
 
@@ -391,11 +391,11 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `money.bridge-in-trade` | Bridge is a Trade tab, its in-progress list always shows, and it remains when a tenant has no swap | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+| `money.bridge-in-trade` | Bridge is a Trade tab, and its in-progress list shows even when new bridges are unavailable | 🟢 covered | flow | `no-chain` | `40-account-add-wrap-move.cy.js` (TRADE-BRIDGE-01) |  |
 
 ## Disclosure — a member consents to a cost
 
-27 flows — 🟢 21 · 🟡 0 · 🔴 5 · ⚪ 1 · covered-but-not-proven 0
+27 flows — 🟢 22 · 🟡 0 · 🔴 4 · ⚪ 1 · covered-but-not-proven 0
 
 ### `050-sponsored-paymaster` — Sponsored paymaster
 
@@ -517,11 +517,11 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `money.send-any-account` | A member picks the account to send from on Payments, and the balances, assets and button wording follow it | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+| `money.send-any-account` | A member picks the account to send from on Payments, and the balances, assets and button wording follow it | 🟢 covered | settled | `on-chain` | `29-protect-custody.cy.js` (CV-08); `33-account-surfaces.cy.js` (AA-01) |  |
 
 ## Access — gating, identity and permission
 
-69 flows — 🟢 50 · 🟡 0 · 🔴 19 · ⚪ 0 · covered-but-not-proven 1
+69 flows — 🟢 52 · 🟡 0 · 🔴 17 · ⚪ 0 · covered-but-not-proven 1
 
 ### `003-polymarket-only-oracle-ui` — Polymarket-only oracle UI
 
@@ -769,8 +769,8 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `money.transfer-redirects` | Old Transfer, Bridge, Wrap and Wagers links open the new locations and keep their query and router state | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
-| `money.wager-entry` | Every wager type, join, accept and My Wagers is reachable from Payments ▸ Wager | 🔴 absent | none | — (proposed: no-chain) | #1806 |  |
+| `money.transfer-redirects` | Old Transfer, Bridge, Wrap and Wagers links open the new locations and keep their query and router state | 🟢 covered | flow | `no-chain` | `40-account-add-wrap-move.cy.js` (TRADE-WRAP-03, TRADE-WRAP-04); `23-home-modes.cy.js` (HMM-03) |  |
+| `money.wager-entry` | Every wager type, join, accept and My Wagers is reachable from Payments ▸ Wager | 🟢 covered | flow | `no-chain` | `13-dashboard.cy.js` (DSH-01); `23-home-modes.cy.js` (HMM-06) |  |
 
 ## Information — read-only surfaces
 
@@ -834,7 +834,7 @@ establish the outcome. They are listed in full at the end of this document.
 
 | Flow | What a member does | Status | Depth | Tier | Evidence / issue | Note |
 |---|---|---|---|---|---|---|
-| `wagers.empty-and-loading-states` | See honest empty and loading states rather than a blank grid | 🟢 covered | smoke | `no-chain` | `13-dashboard.cy.js` (DSH-08, DSH-09) |  |
+| `wagers.empty-and-loading-states` | See honest empty and loading states rather than a blank grid | 🟢 covered | smoke | `no-chain` | `13-dashboard.cy.js` (DSH-09, DSH-11, DSH-12) |  |
 
 ### `019-wager-auto-views` — Automatic wager views
 
@@ -1109,7 +1109,7 @@ another test added beside it.
 | `receive.show-address-qr` | `011-wallet-address-qr` | smoke | `12-sharing-ui.cy.js` (SHR-05, SHR-06, SHR-07, SHR-08) |
 | `home.quick-actions` | `014-quick-action-dashboard` | smoke | `13-dashboard.cy.js` (DSH-01, DSH-02, DSH-03, DSH-04) |
 | `wagers.browse-grid` | `017-wager-grid-redesign` | smoke | `13-dashboard.cy.js` (DSH-05, DSH-06, DSH-07) |
-| `wagers.empty-and-loading-states` | `018-wager-views-feedback` | smoke | `13-dashboard.cy.js` (DSH-08, DSH-09) |
+| `wagers.empty-and-loading-states` | `018-wager-views-feedback` | smoke | `13-dashboard.cy.js` (DSH-09, DSH-11, DSH-12) |
 | `wagers.auto-view-selection` | `019-wager-auto-views` | smoke | `23-home-modes.cy.js` (HMM-01, HMM-02, HMM-03, HMM-04, HMM-05) |
 | `account.see-stats` | `020-account-stats-dashboard` | smoke | `13-dashboard.cy.js` (DSH-10, DSH-11, DSH-12) |
 | `ui.consistent-controls` | `038-ux-consistency` | smoke | `22-accessibility.cy.js` (A11Y-01, A11Y-02, A11Y-03) |

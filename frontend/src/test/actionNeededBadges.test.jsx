@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Dashboard from '../components/fairwins/Dashboard'
+import WagerActions from '../components/fairwins/WagerActions'
 import MyMarketsModal from '../components/fairwins/MyMarketsModal'
 import WagerTable from '../components/fairwins/WagerTable'
 import {
@@ -63,7 +63,7 @@ vi.mock('../hooks/useEncryption', () => ({
   }))
 }))
 
-// Keep the heavy create-wager modal out of the Dashboard tree.
+// Keep the heavy create-wager modal out of the tree.
 vi.mock('../components/fairwins/FriendMarketsModal', () => ({
   default: () => null
 }))
@@ -208,10 +208,10 @@ describe('Action-needed badges (spec 012 T023, FR-007)', () => {
     useWalletConnection.mockReturnValue({ connectWallet: vi.fn() })
   })
 
-  describe('Dashboard My Wagers entry point', () => {
+  describe('Payments ▸ Wager: the My Wagers entry', () => {
     it('badges the My Wagers quick action with accessible text when actions are needed', () => {
       activityRef.current = baseActivity({ actionNeededCount: 2 })
-      render(withProviders(<Dashboard />))
+      render(withProviders(<WagerActions onOpenLookup={vi.fn()} onOpenMyWagers={vi.fn()} />))
 
       const card = screen.getByRole('button', { name: /my wagers/i })
       expect(within(card).getByText('2')).toBeInTheDocument()
@@ -220,7 +220,7 @@ describe('Action-needed badges (spec 012 T023, FR-007)', () => {
 
     it('uses the singular form for a single action-needed wager', () => {
       activityRef.current = baseActivity({ actionNeededCount: 1 })
-      render(withProviders(<Dashboard />))
+      render(withProviders(<WagerActions onOpenLookup={vi.fn()} onOpenMyWagers={vi.fn()} />))
 
       const card = screen.getByRole('button', { name: /my wagers/i })
       expect(within(card).getByText('1 wager needs action')).toBeInTheDocument()
@@ -228,7 +228,7 @@ describe('Action-needed badges (spec 012 T023, FR-007)', () => {
 
     it('shows no badge when nothing needs action', () => {
       activityRef.current = baseActivity({ actionNeededCount: 0 })
-      render(withProviders(<Dashboard />))
+      render(withProviders(<WagerActions onOpenLookup={vi.fn()} onOpenMyWagers={vi.fn()} />))
 
       expect(screen.getByRole('button', { name: /my wagers/i })).toBeInTheDocument()
       expect(screen.queryByText(/needs? action/)).not.toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('Action-needed badges (spec 012 T023, FR-007)', () => {
 
     it('renders without crashing (and without badges) outside the provider', () => {
       activityRef.current = null
-      render(withProviders(<Dashboard />))
+      render(withProviders(<WagerActions onOpenLookup={vi.fn()} onOpenMyWagers={vi.fn()} />))
 
       expect(screen.getByRole('button', { name: /my wagers/i })).toBeInTheDocument()
       expect(screen.queryByText(/needs? action/)).not.toBeInTheDocument()

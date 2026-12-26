@@ -3,6 +3,7 @@ import { useSwitchChain } from 'wagmi'
 import { useNavigate } from 'react-router-dom'
 import { getSelectableNetworks, getNetwork } from '../../config/networks'
 import { getNetworkFeatures } from '../../config/networkCapabilities'
+import { payAssetPath } from '../../config/appNav'
 import {
   BITCOIN_NETWORKS,
   getActiveBitcoinNetworkId,
@@ -40,7 +41,7 @@ const BITCOIN_FEATURE_TAGS = [
  * (network-registry rule 2), and its string id must never reach an EVM seam.
  * The card for the app's current testnet/mainnet mode (`actionable`) carries a
  * "Use <network>" action that deep-links to the Bitcoin wallet surface —
- * Transfer, where the BTC asset's send/receive/balance live — which is exactly
+ * Payments, where the BTC asset's send/receive/balance live — which is exactly
  * how the Bitcoin surfaces have always activated (per feature, never by
  * mutating a global chain id). The pair's other side renders display-only so
  * only ONE Bitcoin network is ever offered (constitution III: the active
@@ -115,7 +116,7 @@ function BitcoinNetworkCard({ net, actionable = false, onOpen }) {
 
       <p className="network-display-only-note">
         {actionable
-          ? 'Send and receive Bitcoin from Transfer. You always pay the Bitcoin network fee.'
+          ? 'Send and receive Bitcoin in Payments. You always pay the Bitcoin network fee.'
           : `Not available while your wallet is on a ${net.isTestnet ? 'main' : 'test'} network.`}
       </p>
     </li>
@@ -157,7 +158,7 @@ function NetworkPanel() {
     // Type guard at the boundary: a Bitcoin string id activates its own
     // surface by navigation and must never fall through to wagmi switchChain.
     if (!isBitcoinNetworkId(id)) return
-    navigate('/wallet?tab=paytransfer')
+    navigate(payAssetPath(id, 'BTC'))
   }
   const pendingChainId = isPending ? variables?.chainId : null
   const { entryFor, describe, save, reset, probe, reloadRecommended } = useRpcEndpoints()

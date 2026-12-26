@@ -23,6 +23,16 @@ vi.mock('../components/fairwins/CreateChallengePanel', () => ({
 }))
 vi.mock('../components/fairwins/UnifiedLookupModal', () => ({ default: () => null }))
 vi.mock('../components/fairwins/MyMarketsModal', () => ({ default: () => null }))
+vi.mock('../components/fairwins/FriendMarketsModal', () => ({ default: () => null }))
+vi.mock('../components/fairwins/GroupPoolModal', () => ({ default: () => null }))
+vi.mock('../hooks/useRoleDetails', () => ({ useRoleDetails: () => ({ getRoleDetails: () => ({ isActive: false }) }) }))
+vi.mock('../hooks/useAccountSwitcher', async (importOriginal) => {
+  const accounts = [
+    { id: 'personal', kind: 'personal', address: '0x5555555555555555555555555555555555555555', label: 'Personal wallet' },
+    { id: 'vault:1', kind: 'vault', address: '0x6666666666666666666666666666666666666666', label: 'Ops' },
+  ]
+  return { ...(await importOriginal()), useAccountSwitcher: () => ({ accounts, currentId: 'personal', hasChoices: true, choose: vi.fn() }) }
+})
 vi.mock('../components/fairwins/PolymarketTickerCrawler', () => ({
   default: () => <div>ticker</div>,
 }))
@@ -30,6 +40,7 @@ vi.mock('../components/fairwins/PolymarketTickerCrawler', () => ({
 vi.mock('../hooks', () => ({
   useWallet: () => ({ isConnected: true, address: '0x5555555555555555555555555555555555555555', chainId: 137, openConnectModal: vi.fn() }),
   useWalletConnection: () => ({ connectWallet: vi.fn() }),
+  useWalletRoles: () => ({ blockchainSynced: true }),
 }))
 // HomeScreen mounts the FR-021 creation-moment DeviceLossWarning (issue #1405), which reads the
 // session through usePasskeyAccount → useWallet — the useWalletManagement module, not the `hooks`

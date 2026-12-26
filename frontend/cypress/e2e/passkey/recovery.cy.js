@@ -55,18 +55,11 @@ function pollBalance(address, check, tries = 40) {
   })
 }
 
-/** Drive the member-facing send: asset → recipient → amount → preview → send. */
+/** Drive the member-facing send: asset → recipient → amount → review → confirm. */
 function sendUsdc(amount) {
-  cy.visit('/wallet?tab=paytransfer')
-  cy.get('.pt-form', { timeout: 40000 }).should('exist')
-  cy.get('.uas-trigger[aria-label="Asset to send"]').click()
-  cy.get('.uas-search').type('USDC')
-  cy.get('.uas-list').contains('.uas-sym', 'USDC').click()
-  cy.get('#pt-to').type(RECIPIENT)
-  cy.get('#pt-amount').type(amount)
-  cy.contains('button', /^Preview$/).click()
-  cy.get('.pt-preview', { timeout: 20000 }).should('exist')
-  cy.contains('button', /^Send$/).click()
+  cy.visit('/app?mode=pay')
+  cy.reviewPayment({ asset: 'USDC', to: RECIPIENT, amount })
+  cy.contains('[data-testid="pay-confirm"] button', /^Confirm$/).click()
 }
 
 ;(isChromium ? describe : describe.skip)('Device-loss recovery (US5)', () => {

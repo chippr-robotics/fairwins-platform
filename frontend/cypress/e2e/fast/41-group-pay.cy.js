@@ -1,6 +1,6 @@
 // =============================================================================
 // 41-group-pay.cy.js
-// Fast-tier E2E for group pay (release 1.14.0) on Transfer ▸ Send.
+// Fast-tier E2E for group pay (release 1.14.0) on Payments ▸ Pay.
 //
 // NO CHAIN, and deliberately so. Everything here happens BEFORE a signature: how a
 // recipient list is built and torn down, which recipients are refused and with what
@@ -18,8 +18,8 @@ const PAYEE_ONE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'
 const PAYEE_TWO = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC'
 const BITCOIN_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
 
-const addrRow = (n) => cy.get('input[id^="pt-gp-addr-"]').eq(n - 2)
-const amtRow = (n) => cy.get('input[id^="pt-gp-amt-"]').eq(n - 2)
+const addrRow = (n) => cy.get('input[id^="pay-gp-addr-"]').eq(n - 2)
+const amtRow = (n) => cy.get('input[id^="pay-gp-amt-"]').eq(n - 2)
 
 // ── Issue #1441: the affordance this file drives is WITHDRAWN ────────────────────────────────
 // `GROUP_PAY_ENABLED` in `frontend/src/lib/payments/groupPay.js` is false, so no send surface
@@ -35,8 +35,8 @@ const GROUP_PAY_ENABLED = false
 const groupPayDescribe = GROUP_PAY_ENABLED ? describe : describe.skip
 
 const draftPrimary = (amount = '1') => {
-  cy.get('#pt-to', { timeout: 20000 }).type(PAYEE_ONE, { delay: 0 })
-  cy.get('#pt-amount').type(amount, { delay: 0 })
+  cy.get('#pay-to', { timeout: 20000 }).type(PAYEE_ONE, { delay: 0 })
+  cy.enterAmountViaKeypad('pay-amount', amount)
 }
 
 groupPayDescribe('Group pay — building the recipient list (release 1.14.0)', () => {
@@ -44,15 +44,15 @@ groupPayDescribe('Group pay — building the recipient list (release 1.14.0)', (
     cy.clearLocalStorage()
     cy.clearCookies()
     cy.mockWeb3Provider({ account: TEST_ACCOUNT, preAuthorized: true })
-    cy.visit('/wallet?tab=paytransfer')
+    cy.visit('/app?mode=pay')
     cy.get('[data-testid="group-pay-add"]', { timeout: 20000 }).should('be.visible')
   })
 
-  it('[GP-01] the send form starts as a single-recipient form with one new control', () => {
+  it('[GP-01] the pay form starts as a single-recipient form with one new control', () => {
     // The list is additive: nothing exists until the member asks for it.
     cy.get('[data-testid="group-pay-row"]').should('not.exist')
-    cy.get('#pt-to').should('exist')
-    cy.get('#pt-amount').should('exist')
+    cy.get('#pay-to').should('exist')
+    cy.get('#pay-amount-hero').should('exist')
   })
 
   it('[GP-02] adding and removing a recipient is reversible, and the action names the count', () => {
@@ -64,15 +64,15 @@ groupPayDescribe('Group pay — building the recipient list (release 1.14.0)', (
     amtRow(2).type('2', { delay: 0 })
 
     // Two recipients — the confirm step names how many people are being paid.
-    cy.contains('button', 'Preview').should('be.enabled').click()
-    cy.contains('button', /send to 2 recipients/i).should('exist')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.enabled').click()
+    cy.contains('button', /^Confirm$/).should('exist')
     cy.contains('button', 'Back').click()
 
     cy.get('[aria-label="Remove recipient 2"]').click()
     cy.get('[data-testid="group-pay-row"]').should('not.exist')
     // Back to the single-recipient journey, unchanged.
-    cy.contains('button', 'Preview').click()
-    cy.contains('button', 'Send').should('exist')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).click()
+    cy.get('[data-testid="pay-confirm"]').should('contain.text', '1 USDC')
     cy.get('[data-testid="group-pay-confirm"]').should('not.exist')
   })
 
@@ -87,7 +87,7 @@ groupPayDescribe('Group pay — building the recipient list (release 1.14.0)', (
     cy.get('[data-testid="group-pay-row"]')
       .find('[role="alert"]')
       .should('contain.text', 'Bitcoin')
-    cy.contains('button', 'Preview').should('be.disabled')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.disabled')
   })
 
   it('[GP-04] a duplicate recipient is FLAGGED, not refused', () => {
@@ -99,16 +99,16 @@ groupPayDescribe('Group pay — building the recipient list (release 1.14.0)', (
     cy.get('[data-testid="group-pay-row"]').should('contain.text', 'appears more than once')
     // Paying one person two amounts is a legitimate thing to want, so it stays possible.
     cy.get('[data-testid="group-pay-row"]').find('[role="alert"]').should('not.exist')
-    cy.contains('button', 'Preview').should('be.enabled')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.enabled')
   })
 
   it('[GP-05] an incomplete row blocks the payment until it is filled or removed', () => {
     draftPrimary('1')
     cy.get('[data-testid="group-pay-add"]').click()
-    cy.contains('button', 'Preview').should('be.disabled')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.disabled')
     addrRow(2).type(PAYEE_TWO, { delay: 0 })
     amtRow(2).type('2', { delay: 0 })
-    cy.contains('button', 'Preview').should('be.enabled')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.enabled')
   })
 })
 
@@ -117,13 +117,13 @@ groupPayDescribe('Group pay — what the confirm screen discloses (release 1.14.
     cy.clearLocalStorage()
     cy.clearCookies()
     cy.mockWeb3Provider({ account: TEST_ACCOUNT, preAuthorized: true })
-    cy.visit('/wallet?tab=paytransfer')
+    cy.visit('/app?mode=pay')
     cy.get('[data-testid="group-pay-add"]', { timeout: 20000 }).should('be.visible')
     draftPrimary('1')
     cy.get('[data-testid="group-pay-add"]').click()
     addrRow(2).type(PAYEE_TWO, { delay: 0 })
     amtRow(2).type('2', { delay: 0 })
-    cy.contains('button', 'Preview').should('be.enabled').click()
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.enabled').click()
     cy.get('[data-testid="group-pay-confirm"]', { timeout: 20000 }).should('be.visible')
   })
 
@@ -147,13 +147,13 @@ groupPayDescribe('Group pay — what the confirm screen discloses (release 1.14.
   it('[GP-08] Back returns to the editable draft with every recipient intact', () => {
     cy.contains('button', 'Back').click()
     cy.get('[data-testid="group-pay-confirm"]').should('not.exist')
-    cy.get('#pt-to').should('have.value', PAYEE_ONE)
+    cy.get('#pay-to').should('have.value', PAYEE_ONE)
     addrRow(2).should('have.value', PAYEE_TWO)
     amtRow(2).should('have.value', '2')
   })
 
   it('[GP-09] the group confirm has no serious or critical accessibility violations', () => {
-    cy.a11yScan({ context: '.pt-form', label: 'group pay confirm' })
+    cy.a11yScan({ context: 'section[aria-label="Pay"]', label: 'group pay confirm' })
   })
 })
 
@@ -167,19 +167,19 @@ describe('Group pay — withdrawn from the send surfaces (#1441)', () => {
     cy.mockWeb3Provider({ account: TEST_ACCOUNT, preAuthorized: true })
   })
 
-  it('[GP-10] Transfer \u25b8 Send offers no multi-recipient control', () => {
-    cy.visit('/wallet?tab=paytransfer')
-    cy.get('#pt-to', { timeout: 20000 }).should('exist')
+  it('[GP-10] Payments \u25b8 Pay offers no multi-recipient control', () => {
+    cy.visit('/app?mode=pay')
+    cy.get('#pay-to', { timeout: 20000 }).should('exist')
     cy.get('[data-testid="group-pay-add"]').should('not.exist')
     cy.get('[data-testid="group-pay-row"]').should('not.exist')
   })
 
-  it('[GP-11] a single-recipient send still previews exactly as it always did', () => {
-    cy.visit('/wallet?tab=paytransfer')
+  it('[GP-11] a single-recipient send still has one confirm step', () => {
+    cy.visit('/app?mode=pay')
     draftPrimary('1')
-    cy.contains('button', 'Preview').should('be.enabled').click()
-    // "Send", never "Send to N recipients" — and no group confirm anywhere.
-    cy.contains('button', 'Send').should('exist')
+    cy.contains('section[aria-label="Pay"] button', /^Pay( \d+ recipients)?$/).should('be.enabled').click()
+    // One payment, and no group confirm anywhere.
+    cy.get('[data-testid="pay-confirm"]').should('contain.text', '1 USDC')
     cy.get('[data-testid="group-pay-confirm"]').should('not.exist')
   })
 })

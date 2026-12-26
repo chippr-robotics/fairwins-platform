@@ -1,25 +1,19 @@
 /**
- * TradeSection (spec 082 + release 1.14.0) — the Trade tab's view switcher: Swap (the existing
- * TradePanel, untouched and still the default) | Wrap (the existing WrapView, moved here from
- * Transfer) | Perps (the cross-venue perpetual-futures view) |
- * Hashprice (spec 124, the ETC hashprice swap; tenant feature `hashperp` and a market recorded on
- * the network the wallet is on, or else on the build's own cohort).
+ * TradeSection — the Trade tab's views: Swap | Wrap | Bridge | Perps | Hashprice.
  *
- * The active view derives from `?view=` (the PayTransferPanel/EarnPanel idiom) so
- * `/wallet?tab=trade&view=perps` and `/wallet?tab=trade&view=wrap` are direct links and
- * back/forward keep working. Wrap is unconditional — it needs no gateway, only the connected
- * network's wrapped-native config, which WrapView resolves and explains itself. The Perps tab
- * renders only when the surface can exist at all (gateway configured — `perpsGatewayUrl()`);
- * cohort honesty (testnet ⇒ mainnet-only notice) is handled INSIDE PerpsView so a testnet member
- * gets an explanation, not a vanished tab. An unknown `?view=` falls back to Swap on its own.
+ * The view derives from `?view=`, so each is a direct link. An unknown value falls back to the first
+ * view on offer.
  *
- * Wrap's old home was Transfer (`?tab=paytransfer&view=wrap`); PayTransferPanel redirects that
- * saved link to TRADE_WRAP_PATH so nothing bookmarked goes dead.
+ * Wrap and Bridge are always here. Bridge explains per asset what it cannot do, and its in-progress
+ * list has to stay reachable whatever else is switched off. Swap is a tenant feature (`swap`). Perps
+ * needs a configured gateway. Hashprice (spec 124) needs the tenant feature `hashperp` and a market
+ * recorded on the wallet's network or the build's own cohort.
  */
 import { useSearchParams } from 'react-router-dom'
 import TradePanel from './TradePanel'
 import PerpsView from '../perps/PerpsView'
 import WrapView from '../wallet/WrapView'
+import BridgePanel from '../wallet/BridgePanel'
 import { perpsGatewayUrl } from '../../config/perps'
 import HashPerpView from '../hashperp/HashPerpView'
 import { useHashPerpChainId } from '../../hooks/useHashPerpChainId'
@@ -32,17 +26,18 @@ export default function TradeSection() {
   const hashpricePossible = isFeatureEnabled('hashperp') && hashpriceChainId != null
 
   const TABS = [
-    { id: 'swap', label: 'Swap' },
+    ...(isFeatureEnabled('swap') ? [{ id: 'swap', label: 'Swap' }] : []),
     { id: 'wrap', label: 'Wrap' },
+    { id: 'bridge', label: 'Bridge' },
     ...(perpsPossible ? [{ id: 'perps', label: 'Perps' }] : []),
     ...(hashpricePossible ? [{ id: 'hashprice', label: 'Hashprice' }] : []),
   ]
   const requested = searchParams.get('view')
-  const view = TABS.some((t) => t.id === requested) ? requested : 'swap'
+  const view = TABS.some((t) => t.id === requested) ? requested : TABS[0].id
 
   const setView = (next) => {
     const params = new URLSearchParams(searchParams)
-    if (next === 'swap') params.delete('view')
+    if (next === TABS[0].id) params.delete('view')
     else params.set('view', next)
     setSearchParams(params, { replace: true })
   }
@@ -71,6 +66,11 @@ export default function TradeSection() {
       {view === 'wrap' && (
         <div role="tabpanel" aria-label="Wrap" className="form-column" data-attention="trade-wrap">
           <WrapView />
+        </div>
+      )}
+      {view === 'bridge' && (
+        <div role="tabpanel" aria-label="Bridge" className="form-column" data-attention="trade-bridge">
+          <BridgePanel />
         </div>
       )}
       {view === 'perps' && (

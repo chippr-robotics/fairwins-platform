@@ -197,14 +197,12 @@ function actAsVault(label) {
  * has its say at EXECUTION, which is where a lane refusal shows up.
  */
 function transferStableAsVault(vaultAddress, vaultLabel, to, amount) {
-  cy.visit('/wallet?tab=paytransfer')
+  cy.visit('/app?mode=pay')
   actAsVault(vaultLabel)
 
-  cy.get('#pt-to', { timeout: 20000 }).clear().type(to)
-  cy.get('#pt-amount').clear().type(amount)
-  cy.contains('.pt-actions button', 'Preview').click()
-  cy.get('.pt-preview').should('contain.text', 'Vault proposal')
-  cy.contains('.pt-actions button', 'Propose').click()
+  cy.reviewPayment({ to, amount })
+  cy.get('[data-testid="pay-confirm"]').should('contain.text', 'vault proposal')
+  cy.contains('[data-testid="pay-confirm"] button', 'Propose').click()
   cy.get('.notification-message', { timeout: 30000 }).should('contain.text', 'Proposed sending')
 
   cy.visit('/wallet?tab=custody')

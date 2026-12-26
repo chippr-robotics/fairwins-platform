@@ -20,9 +20,7 @@ describe('Accessibility', () => {
    */
   function connectAndVisit() {
     cy.mockWeb3Provider({ account: TEST_ACCOUNT })
-    // Spec 073 moved the wager surface to Finance > Transfer > Wagers; `/fairwins` no longer
-    // renders the quick-action grid these checks walk (same fix as bc294ec8 and siblings).
-    cy.visit('/wagers')
+    cy.visitWagers()
     cy.get('body', { timeout: 10000 }).should('be.visible')
 
     cy.get('.wallet-connect-button, button[aria-label="Connect Wallet"]', { timeout: 10000 })
@@ -88,7 +86,7 @@ describe('Accessibility', () => {
       .should('be.visible')
 
     // Key content areas should be visible.
-    cy.get('.welcome-view, .dashboard-container', { timeout: 10000 })
+    cy.get('.home-screen', { timeout: 10000 })
       .should('be.visible')
   })
 
@@ -112,7 +110,7 @@ describe('Accessibility', () => {
     // Header and content should render.
     cy.get('.site-header, header[role="banner"]', { timeout: 5000 })
       .should('be.visible')
-    cy.get('.welcome-view, .dashboard-container', { timeout: 10000 })
+    cy.get('.home-screen', { timeout: 10000 })
       .should('be.visible')
   })
 
@@ -187,7 +185,7 @@ describe('Accessibility', () => {
      * catch branch, which calls showNotification(...) — a genuine [role="alert"] toast.
      */
     cy.mockWeb3Provider({ account: TEST_ACCOUNT, networkId: 56, rejectChainSwitch: true })
-    cy.visit('/wagers')
+    cy.visitWagers()
     cy.get('body', { timeout: 10000 }).should('be.visible')
     cy.get('.wallet-connect-button, button[aria-label="Connect Wallet"]', { timeout: 10000 }).click()
     cy.selectInjectedConnector()
@@ -235,33 +233,16 @@ describe('Accessibility', () => {
   // ---------------------------------------------------------------------------
   // A11Y-07: Keyboard navigation
   // ---------------------------------------------------------------------------
-  // PENDING (#1019): keyboard traversal order changed with the relocated surface.
-  it.skip('[A11Y-07] Keyboard navigation', () => {
+  it('[A11Y-07] Every wager action is a named button a keyboard can open', () => {
     connectAndVisit()
 
-    // Tab through the quick action cards.
-    cy.get('.quick-action-card').first().focus()
-    cy.get('.quick-action-card').first().should('have.focus')
-
-    // Each card should be focusable (they are buttons).
-    cy.get('.quick-action-card').each(($card) => {
-      cy.wrap($card).should('have.prop', 'tagName').and('match', /BUTTON/i)
+    cy.get('.quick-action-card').should('have.length.greaterThan', 0).each(($card) => {
+      expect($card.prop('tagName')).to.equal('BUTTON')
+      expect($card.attr('aria-label')).to.be.a('string').and.not.equal('')
+      expect($card.prop('tabIndex')).to.equal(0)
     })
-
-    // Verify the cards have aria-label attributes.
-    cy.get('.quick-action-card').each(($card) => {
-      expect($card.attr('aria-label')).to.exist
-    })
-
-    // Tab navigation should work — press Tab and verify focus moves.
-    cy.get('.quick-action-card').first().focus()
-    cy.realPress ? cy.realPress('Tab') : cy.focused().tab()
-    // We can't reliably test Tab without cy.realPress, so just verify
-    // the cards are keyboard-accessible with Enter.
-    cy.get('.quick-action-card').first().focus()
-    cy.get('.quick-action-card').first().type('{enter}')
-
-    // The modal should open.
+    cy.contains('.quick-action-card', 'My Wagers').focus()
+    cy.focused().should('contain.text', 'My Wagers').type('{enter}')
     cy.get('[role="dialog"]', { timeout: 5000 }).should('be.visible')
   })
 
@@ -299,7 +280,7 @@ describe('Accessibility', () => {
     cy.get('.error-boundary').should('not.exist')
 
     // Verify the page content renders (not stuck in error state).
-    cy.get('.welcome-view, .dashboard-container, .site-header', { timeout: 10000 })
+    cy.get('.home-screen, .site-header', { timeout: 10000 })
       .should('be.visible')
   })
 
@@ -336,39 +317,17 @@ describe('Accessibility', () => {
   // ---------------------------------------------------------------------------
   // A11Y-11: Scrolling behavior
   // ---------------------------------------------------------------------------
-  // PENDING (#1019): `.how-it-works-card` exists nowhere in src — decide whether the section stays (same as DSH-08).
-  it.skip('[A11Y-11] Scrolling behavior', () => {
+  it('[A11Y-11] the page still scrolls after a dialog closes', () => {
     connectAndVisit()
-
-    // The dashboard should have scrollable content.
-    cy.get('.dashboard-container', { timeout: 10000 }).should('be.visible')
-
-    // Scroll to the bottom of the page.
-    cy.scrollTo('bottom')
-
-    // The how-it-works section should be near the bottom.
-    cy.get('.how-it-works-card', { timeout: 5000 }).should('be.visible')
-
-    // Scroll back to top.
-    cy.scrollTo('top')
-
-    // The quick actions should be visible again.
-    cy.get('.quick-actions-grid', { timeout: 5000 }).should('be.visible')
-
-    // Test modal scrolling — open My Wagers which can have scrollable content.
-    cy.get('.quick-action-card').contains('My Wagers').click()
-    cy.get('[role="dialog"], .my-markets-modal', { timeout: 5000 }).should('be.visible')
-
-    // The modal content area should exist and be scrollable if content overflows.
+    cy.contains('.quick-action-card', 'Group Pool').scrollIntoView().should('be.visible')
+    cy.contains('.quick-action-card', 'My Wagers').click()
     cy.get('.mm-content', { timeout: 5000 }).should('be.visible')
-
-    // Close the modal.
-    cy.get('.mm-close-btn, button[aria-label="Close modal"]').click()
+    cy.get('.mm-close-btn, button[aria-label="Close modal"]').first().click()
     cy.get('.my-markets-modal').should('not.exist')
-
-    // Page should still be scrollable after modal closes.
+    cy.scrollTo('top')
+    cy.window().its('scrollY').should('eq', 0)
     cy.scrollTo('bottom')
-    cy.get('.how-it-works-card').should('exist')
+    cy.window().its('scrollY').should('be.greaterThan', 0)
   })
 
   // ---------------------------------------------------------------------------
@@ -384,16 +343,12 @@ describe('Accessibility', () => {
   const KNOWN = [
     // The menu trigger has no accessible name; the name itself is still undecided (#1019).
     { rule: 'button-name', issue: '#1019' },
-    // #1247's color-contrast suppression came off here: the quick-action group headers
-    // and their secondary/tag text now read from --accent-color / --text-secondary
-    // (Dashboard.css), both audited ≥4.5:1 on every background they render over in
-    // both themes (frontend/src/test/brand/tokenContrast.test.js).
   ]
 
-  it('[A11Y-12] Dashboard has no serious or critical violations', () => {
+  it('[A11Y-12] The wager screen has no serious or critical violations', () => {
     connectAndVisit()
-    cy.get('.quick-actions-grid', { timeout: 10000 }).should('be.visible')
-    cy.a11yScan({ disableRules: KNOWN, label: 'wagers dashboard' })
+    cy.get('.quick-action-card', { timeout: 10000 }).should('be.visible')
+    cy.a11yScan({ disableRules: KNOWN, label: 'wager screen' })
   })
 
   it('[A11Y-13] The landing page has no serious or critical violations', () => {
@@ -417,12 +372,12 @@ describe('Accessibility', () => {
     })
   })
 
-  it('[A11Y-15] Every control the dashboard needs is reachable at the active viewport', () => {
+  it('[A11Y-15] Every control the wager screen needs is reachable at the active viewport', () => {
     connectAndVisit()
 
     // Present is not reachable: `be.visible` passes for an element scrolled outside a clipping
     // ancestor, which is exactly how a phone layout breaks without any test noticing.
-    cy.assertReachable('.quick-actions-grid')
+    cy.assertReachable('.home-wager-rows')
     cy.assertReachable('.theme-toggle')
     cy.assertReachable('.wallet-account-button, button[aria-label="Wallet Account"]')
   })

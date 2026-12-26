@@ -197,9 +197,9 @@ function executeTop(address, expectedNonce) {
  * asset and still look like a passing test.
  */
 function pickNativeAsset() {
-  cy.get('[aria-label="Asset to send"]', { timeout: 20000 }).should('not.be.disabled').click()
+  cy.get('section[aria-label="Pay"] .uas-trigger', { timeout: 20000 }).should('not.be.disabled').click()
   cy.contains('.uas-popover [role="option"] .uas-sym', new RegExp(`^${NATIVE_SYMBOL}$`)).click()
-  cy.get('[aria-label="Asset to send"]').should('contain.text', NATIVE_SYMBOL)
+  cy.get('section[aria-label="Pay"] .uas-trigger').should('contain.text', NATIVE_SYMBOL)
 }
 
 /**
@@ -207,18 +207,18 @@ function pickNativeAsset() {
  * stays a single-recipient form and the list is additive); the rest are added rows.
  */
 function draftGroup(recipients) {
-  cy.get('#pt-to', { timeout: 20000 }).clear().type(recipients[0].address, { delay: 0 })
-  cy.get('#pt-amount').clear().type(recipients[0].amount, { delay: 0 })
+  cy.get('#pay-to', { timeout: 20000 }).clear().type(recipients[0].address, { delay: 0 })
+  cy.enterAmountViaKeypad('pay-amount', recipients[0].amount)
   recipients.slice(1).forEach((r, i) => {
     cy.get('[data-testid="group-pay-add"]').click()
-    cy.get('input[id^="pt-gp-addr-"]').eq(i).type(r.address, { delay: 0 })
-    cy.get('input[id^="pt-gp-amt-"]').eq(i).type(r.amount, { delay: 0 })
+    cy.get('input[id^="pay-gp-addr-"]').eq(i).type(r.address, { delay: 0 })
+    cy.get('input[id^="pay-gp-amt-"]').eq(i).type(r.amount, { delay: 0 })
   })
   cy.get('[data-testid="group-pay-row"]').should('have.length', recipients.length - 1)
 }
 
 function preview() {
-  cy.contains('.pt-actions button', 'Preview').should('not.be.disabled').click()
+  cy.contains('section[aria-label="Pay"] button', /^Pay \d+ recipients$/).should('not.be.disabled').click()
   cy.get('[data-testid="group-pay-confirm"]', { timeout: 20000 }).should('be.visible')
 }
 
@@ -266,7 +266,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
         nativeBalanceOf(PAYEE_ONE).then((oneBefore) => {
           nativeBalanceOf(PAYEE_TWO).then((twoBefore) => {
             cy.mockWeb3Provider({ account: MEMBER, preAuthorized: true, realBalances: true })
-            cy.visit('/wallet?tab=paytransfer')
+            cy.visit('/app?mode=pay')
             pickNativeAsset()
 
             draftGroup([
@@ -281,7 +281,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
               .should('have.attr', 'data-shape', 'sequential')
               .and('contain.text', '3 separate transactions')
 
-            cy.contains('.pt-actions button', /send to 3 recipients/i).click()
+            cy.contains('.pay-confirm-actions button', 'Confirm').click()
 
             // Three sequential sends, each awaited to inclusion, so the outcome panel only renders
             // once every leg has an answer.
@@ -358,7 +358,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
           openProtect()
           loadVault(address, 'Batch Vault')
 
-          cy.visit('/wallet?tab=paytransfer')
+          cy.visit('/app?mode=pay')
           actAsVault('Batch Vault')
           pickNativeAsset()
 
@@ -373,7 +373,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
             .should('have.attr', 'data-shape', 'batch')
             .and('contain.text', 'One proposal covering all 2 payments')
 
-          cy.contains('.pt-actions button', /propose 2 payments/i).click()
+          cy.contains('.pay-confirm-actions button', 'Propose').click()
           cy.get('[data-testid="group-pay-outcomes"]', { timeout: 60000 }).should('be.visible')
           cy.get('[data-testid="group-pay-summary"]').should('contain.text', '2 proposed')
           cy.get('[data-testid="group-pay-outcome"]').should('have.length', 2)
@@ -456,7 +456,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
           openProtect()
           loadVault(address, 'Policy Vault')
 
-          cy.visit('/wallet?tab=paytransfer')
+          cy.visit('/app?mode=pay')
           actAsVault('Policy Vault')
           pickNativeAsset()
 
@@ -476,7 +476,7 @@ groupPayDescribe('Group settlement — how a group payment actually settles (spe
             .and('contain.text', '2 separate proposals')
             .and('contain.text', 'does not allow batched transactions')
 
-          cy.contains('.pt-actions button', /propose 2 payments/i).click()
+          cy.contains('.pay-confirm-actions button', 'Propose').click()
           cy.get('[data-testid="group-pay-outcomes"]', { timeout: 60000 }).should('be.visible')
           cy.get('[data-testid="group-pay-summary"]').should('contain.text', '2 proposed')
 

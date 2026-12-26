@@ -67,7 +67,7 @@ through: in personal mode it sends via the connected signer; in vault mode it bu
 `approve + action` via MultiSendCallOnly when needed), broadcasts it, and records the proposer's approval —
 returning a **pending proposal**, never an immediate execution. Not-yet-approved actions surface **only** in
 the vault queue (FR-022b). A persistent `OperateAsIndicator` banner shows the active identity app-wide with a
-switch-back control. Wired surfaces today: **Pay & Transfer** and **wager creation**; the remaining chokepoints
+switch-back control. Wired surfaces today: **Payments** and **wager creation**; the remaining chokepoints
 (Membership, Token Mint, ClearPath, Trade/Swap, wager accept + claim routing) are tracked in
 [`tasks.md`](../../specs/043-safe-multisig-custody/tasks.md).
 

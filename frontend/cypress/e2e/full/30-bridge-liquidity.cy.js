@@ -45,7 +45,7 @@ const USDC_ON_SEPOLIA = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
 const DEST_CHAIN_ID = 11155111
 
 const SUPPLY_URL = '/wallet?tab=earn&view=supply'
-const BRIDGE_URL = '/wallet?tab=paytransfer&view=bridge'
+const BRIDGE_URL = '/wallet?tab=trade&view=bridge'
 
 const task = (name) => (action, args = {}) =>
   cy.task(name, { action, args }).then((r) => {

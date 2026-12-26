@@ -39,7 +39,7 @@ describe('useChainTokens on the Ethereum family (spec 048 FR-009)', () => {
     const t = readTokens()
     expect(t.native).toBe('ETH')
     expect(t.isTestnet).toBe(true)
-    // No configured stablecoin → address is null so TransferForm defaults to native (FR-009 edge).
+    // No configured stablecoin → address is null so the form defaults to native (FR-009 edge).
     expect(t.stableAddress).toBeNull()
   })
 

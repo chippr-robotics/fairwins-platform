@@ -53,7 +53,7 @@ describe('AppNavDrawer — collapsible sections (spec 081 US1)', () => {
 
     // Finance is open: its items are rendered.
     expect(screen.getByRole('button', { name: 'Trade' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Transfer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Earn' })).toBeInTheDocument()
     // Quick Access is open.
     expect(screen.getByRole('button', { name: 'Accounts' })).toBeInTheDocument()
 

@@ -1,4 +1,4 @@
-import { formatUnits } from '../evm/units'
+import { formatUnits, parseUnits } from '../evm/units'
 /**
  * Display formatting for token amounts (spec 102, FR-018 / plan D7).
  *
@@ -82,4 +82,26 @@ export function formatUnitsForDisplay(raw, decimals = 18, opts = {}) {
     return null
   }
   return formatDecimalForDisplay(decimal, opts)
+}
+
+/**
+ * The amount string for "Max": all of `exact`, never more. It takes the exact decimal string of a
+ * balance and refuses a number, because a balance that has been through a float can already be more
+ * than the account holds (1.999999999999999999 reads as 2). `null` when there is nothing to fill in.
+ */
+export function maxAmountString(exact) {
+  if (typeof exact !== 'string' || !/^\d+(?:\.\d+)?$/.test(exact)) return null
+  const [int, frac = ''] = exact.split('.')
+  const digits = frac.replace(/0+$/, '')
+  if (/^0*$/.test(int) && !digits) return null
+  return digits ? `${int}.${digits}` : int
+}
+
+/** Whether a typed amount is more than an exact balance, compared in base units. */
+export function exceedsBalance(amount, exact, decimals) {
+  try {
+    return parseUnits(amount, decimals) > parseUnits(exact, decimals)
+  } catch {
+    return Number(amount) > Number(exact)
+  }
 }

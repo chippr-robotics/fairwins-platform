@@ -1,6 +1,6 @@
 // ── Wager timeline formatters (compact-chips redesign) ──────────────
 // Shared by the 1v1 create-wager end-date timeline (FriendMarketsModal) and the
-// open-challenge deadline timeline (OpenChallengeModal). Each stat tile shows a
+// open-challenge deadline timeline (DeadlineTimeline). Each stat tile shows a
 // short clock + day so the timeline reads at a glance without a tall stack of
 // labelled read-only rows.
 

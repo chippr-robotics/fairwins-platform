@@ -88,9 +88,24 @@ describe('Wrap inside Trade (release 1.14.0)', () => {
     cy.get('[data-attention="trade-wrap"]').should('exist')
   })
 
-  it('[TRADE-WRAP-04] Transfer no longer offers a Wrap tab of its own', () => {
-    cy.visit('/wallet?tab=paytransfer')
-    cy.contains('[role="tab"]', 'Transfer', { timeout: 15000 }).should('exist')
-    cy.contains('[role="tab"]', 'Wrap').should('not.exist')
+  it('[TRADE-WRAP-04] money.transfer-redirects — every other Transfer link opens what replaced it, with its query', () => {
+    const moved = [
+      ['/wallet?tab=paytransfer', '/app?mode=pay'],
+      ['/wallet?tab=paytransfer&view=wagers', '/app?mode=wager'],
+      ['/wallet?tab=paytransfer&view=bridge', '/wallet?tab=trade&view=bridge'],
+      ['/wallet?tab=paytransfer&chain=137&token=USDC', '/app?mode=pay&chain=137&token=USDC'],
+    ]
+    moved.forEach(([from, to]) => {
+      cy.visit(from)
+      cy.location({ timeout: 15000 }).should((loc) => expect(loc.pathname + loc.search).to.equal(to))
+    })
+  })
+
+  it('[TRADE-BRIDGE-01] money.bridge-in-trade — Bridge is a Trade tab', () => {
+    cy.visit('/wallet?tab=trade')
+    cy.contains('[role="tab"]', 'Bridge', { timeout: 15000 }).click()
+    cy.location('search').should('eq', '?tab=trade&view=bridge')
+    // The transfers already moving are listed whatever the state of new ones (FR-053).
+    cy.get('[data-attention="trade-bridge"]').find('.bridge-status-state, .bridge-status', { timeout: 20000 }).should('exist')
   })
 })

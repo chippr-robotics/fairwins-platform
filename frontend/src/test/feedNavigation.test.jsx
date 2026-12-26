@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, act, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Dashboard from '../components/fairwins/Dashboard'
+import HomeScreen from '../components/fairwins/HomeScreen'
 import MyMarketsModal from '../components/fairwins/MyMarketsModal'
 import {
   WalletContext,
@@ -59,10 +59,15 @@ vi.mock('../hooks/useEncryption', () => ({
   }))
 }))
 
-// Keep the heavy create-wager modal out of the Dashboard tree.
+// Keep the heavy create-wager modal out of the tree.
 vi.mock('../components/fairwins/FriendMarketsModal', () => ({
   default: () => null
 }))
+
+// The screen's own forms are not under test here.
+vi.mock('../components/fairwins/PayPanel', () => ({ default: () => null }))
+vi.mock('../components/fairwins/RequestPanel', () => ({ default: () => null }))
+vi.mock('../components/fairwins/CreateChallengePanel', () => ({ default: () => null }))
 
 import { useWallet, useWeb3, useWalletRoles, useWalletConnection } from '../hooks'
 
@@ -178,11 +183,11 @@ describe('Feed → wager navigation (spec 012 T018, FR-004/FR-016)', () => {
     </ThemeContext.Provider>
   )
 
-  const renderDashboard = async (initialEntries, friendMarkets) => {
+  const renderHome = async (initialEntries, friendMarkets) => {
     await act(async () => {
       render(
         <MemoryRouter initialEntries={initialEntries}>
-          {withProviders(<Dashboard />, friendMarkets)}
+          {withProviders(<HomeScreen />, friendMarkets)}
         </MemoryRouter>
       )
     })
@@ -199,7 +204,7 @@ describe('Feed → wager navigation (spec 012 T018, FR-004/FR-016)', () => {
   })
 
   it('auto-opens My Wagers at the wager detail view from router state', async () => {
-    await renderDashboard(
+    await renderHome(
       [{ pathname: '/app', state: { openWagerId: '42' } }],
       [wager42()]
     )
@@ -212,7 +217,7 @@ describe('Feed → wager navigation (spec 012 T018, FR-004/FR-016)', () => {
   })
 
   it('closing the wager modal after a feed open does not reopen it (regression: back/click-away error)', async () => {
-    await renderDashboard(
+    await renderHome(
       [{ pathname: '/app', state: { openWagerId: '42' } }],
       [wager42()]
     )
@@ -235,7 +240,7 @@ describe('Feed → wager navigation (spec 012 T018, FR-004/FR-016)', () => {
   })
 
   it('marks the wager read when opened via router state (FR-004)', async () => {
-    await renderDashboard(
+    await renderHome(
       [{ pathname: '/app', state: { openWagerId: '42' } }],
       [wager42()]
     )
@@ -245,7 +250,7 @@ describe('Feed → wager navigation (spec 012 T018, FR-004/FR-016)', () => {
   })
 
   it('marks the wager read when the user clicks a wager row (FR-004)', async () => {
-    await renderDashboard(['/app'], [wager42()])
+    await renderHome(['/app?mode=wager'], [wager42()])
 
     // Open My Wagers normally via the quick action.
     await act(async () => {

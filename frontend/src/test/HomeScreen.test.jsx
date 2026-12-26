@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 
 // Stub the heavy children to assert the HomeScreen wiring (not their internals).
 vi.mock('../components/fairwins/CreateChallengePanel', () => ({
@@ -22,10 +22,10 @@ vi.mock('../components/fairwins/CreateChallengePanel', () => ({
 vi.mock('../components/fairwins/PayPanel', async () => {
   const { useState } = await import('react')
   return {
-    default: () => {
+    default: ({ initialChainId, initialToken }) => {
       const [draft, setDraft] = useState('')
       return (
-        <div data-testid="pay-panel">
+        <div data-testid="pay-panel" data-asset={`${initialChainId ?? ''}:${initialToken ?? ''}`}>
           <input aria-label="Pay draft" value={draft} onChange={(e) => setDraft(e.target.value)} />
         </div>
       )
@@ -51,7 +51,27 @@ vi.mock('../components/fairwins/UnifiedLookupModal', () => ({
   ) : null,
 }))
 vi.mock('../components/fairwins/MyMarketsModal', () => ({
-  default: ({ isOpen }) => isOpen ? <div data-testid="my-wagers-modal" /> : null,
+  default: ({ isOpen, initialSelectedMarketId }) => isOpen
+    ? <div data-testid="my-wagers-modal" data-wager={initialSelectedMarketId ?? ''} />
+    : null,
+}))
+vi.mock('../components/fairwins/FriendMarketsModal', () => ({
+  default: ({ isOpen, initialType, resolutionCategory }) => isOpen
+    ? <div data-testid="friend-modal" data-initial-type={initialType} data-resolution-category={resolutionCategory} />
+    : null,
+}))
+vi.mock('../components/fairwins/GroupPoolModal', () => ({
+  default: ({ isOpen }) => isOpen ? <div data-testid="pool-modal" /> : null,
+}))
+const scanHolder = { payload: '' }
+vi.mock('../components/ui/QRScanner', () => ({
+  default: ({ isOpen, onScanSuccess }) => isOpen
+    ? <button type="button" onClick={() => onScanSuccess(scanHolder.payload)}>simulate scan</button>
+    : null,
+}))
+const roleHolder = { details: null }
+vi.mock('../hooks/useRoleDetails', () => ({
+  useRoleDetails: () => ({ getRoleDetails: () => roleHolder.details }),
 }))
 vi.mock('../components/fairwins/PolymarketTickerCrawler', () => ({
   default: ({ onSelectMarket }) => (
@@ -63,6 +83,7 @@ const walletHolder = { isConnected: true, connectWallet: vi.fn() }
 vi.mock('../hooks', () => ({
   useWallet: () => ({ isConnected: walletHolder.isConnected, account: '0xabc' }),
   useWalletConnection: () => ({ connectWallet: walletHolder.connectWallet }),
+  useWalletRoles: () => ({ blockchainSynced: true }),
 }))
 // The screen mounts the FR-021 creation-moment DeviceLossWarning (issue #1405), which reads the
 // passkey session through usePasskeyAccount → useWallet (the useWalletManagement module, NOT the
@@ -72,7 +93,11 @@ vi.mock('../hooks/useWalletManagement', () => ({
     address: '0xabc', chainId: 137, loginMethod: 'wallet', isConnected: true, provider: null,
   }),
 }))
-vi.mock('../hooks/useUI', () => ({ useModal: () => ({ showModal: vi.fn(), hideModal: vi.fn() }) }))
+const uiHolder = { showModal: vi.fn(), showNotification: vi.fn() }
+vi.mock('../hooks/useUI', () => ({
+  useModal: () => ({ showModal: uiHolder.showModal, hideModal: vi.fn() }),
+  useNotification: () => ({ showNotification: uiHolder.showNotification }),
+}))
 vi.mock('../contexts/FriendMarketsContext.js', () => ({ useFriendMarkets: () => ({ friendMarkets: [] }) }))
 
 const mediaHolder = { isMobile: false }
@@ -83,7 +108,13 @@ import { OPEN_RESOLUTION_TYPES } from '../hooks/useOpenChallengeCreate'
 import { setDefaultHomeMode } from '../utils/homePreference'
 
 const renderHome = (entries = ['/app']) =>
-  render(<MemoryRouter initialEntries={entries}><HomeScreen /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={entries}><HomeScreen /><LocationProbe /></MemoryRouter>)
+
+function LocationProbe() {
+  const { pathname, search } = useLocation()
+  return <span data-testid="loc">{`${pathname}${search}`}</span>
+}
+const url = () => screen.getByTestId('loc').textContent
 
 /** Switch the home surface via the desktop segmented switcher. */
 const switchMode = (name) => fireEvent.click(screen.getByRole('radio', { name }))
@@ -98,6 +129,9 @@ describe('HomeScreen (specs 053 + 058) — the three-mode money landing', () => 
     mediaHolder.isMobile = false
     walletHolder.isConnected = true
     walletHolder.connectWallet = vi.fn()
+    roleHolder.details = { isActive: true }
+    uiHolder.showModal = vi.fn()
+    uiHolder.showNotification = vi.fn()
   })
 
   describe('mode hosting (spec 058 foundational)', () => {
@@ -192,12 +226,70 @@ describe('HomeScreen (specs 053 + 058) — the three-mode money landing', () => 
   describe('wager mode — the spec-053 behavior, unchanged (FR-012)', () => {
     beforeEach(() => { setDefaultHomeMode('wager') })
 
-    it('renders the inline create view as the wager mode content — no quick-action grid', () => {
+    it('puts the create form first and every other wager action after it', () => {
       renderHome()
-      expect(screen.getByTestId('create-panel')).toHaveAttribute('data-embedded', 'true')
-      expect(screen.queryByText('Make an Offer')).toBeNull()
-      expect(screen.queryByText('Group Pool')).toBeNull()
-      expect(screen.queryByText('Open Oracle Challenge')).toBeNull()
+      const create = screen.getByTestId('create-panel')
+      expect(create).toHaveAttribute('data-embedded', 'true')
+      const actions = ['My Wagers', 'Accept a challenge', 'Scan QR Code', 'Friends Decide (1v1)', 'Oracle Settles (1v1)', 'Make an Offer', 'Group Pool']
+      for (const name of actions) {
+        const action = screen.getByRole('button', { name })
+        expect(create.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING, name).toBeTruthy()
+      }
+    })
+
+    it('says in visible text what an open challenge is and what it needs', () => {
+      renderHome()
+      const note = screen.getByText(/can take the other side, for an equal stake/i)
+      expect(note).toHaveTextContent(/reclaim yours if the wager is never accepted or resolved/i)
+      expect(note).toHaveTextContent(/needs a Silver membership or above/i)
+    })
+
+    it.each([
+      ['Friends Decide (1v1)', 'oneVsOne', 'participant'],
+      ['Oracle Settles (1v1)', 'oneVsOne', 'oracle'],
+      ['Make an Offer', 'offer', 'all'],
+    ])('%s opens the create form on its own type', (name, type, category) => {
+      renderHome()
+      expect(screen.queryByTestId('friend-modal')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name }))
+      const modal = screen.getByTestId('friend-modal')
+      expect(modal).toHaveAttribute('data-initial-type', type)
+      expect(modal).toHaveAttribute('data-resolution-category', category)
+    })
+
+    it('Group Pool opens the pool form', () => {
+      renderHome()
+      fireEvent.click(screen.getByRole('button', { name: 'Group Pool' }))
+      expect(screen.getByTestId('pool-modal')).toBeInTheDocument()
+    })
+
+    it('a scanned link of ours opens in the app, and one that is not a link is named', () => {
+      renderHome()
+      const scan = (payload) => {
+        scanHolder.payload = payload
+        fireEvent.click(screen.getByRole('button', { name: 'Scan QR Code' }))
+        fireEvent.click(screen.getByRole('button', { name: 'simulate scan' }))
+      }
+      scan('utter garbage')
+      expect(uiHolder.showNotification).toHaveBeenCalledWith(expect.stringMatching(/isn't a wager link/), 'info')
+      scan(`${window.location.origin}/app?oc=take&code=river%20tiger%20kite%20zoo`)
+      expect(screen.getByTestId('unified-modal')).toHaveAttribute('data-phrase', 'river tiger kite zoo')
+    })
+
+    it('offers a membership only when the account definitely has none', () => {
+      const banner = () => screen.queryByRole('button', { name: 'Get Membership' })
+      for (const details of [null, { isActive: true }, { isActive: false, readable: false }]) {
+        roleHolder.details = details
+        const { unmount } = renderHome()
+        expect(banner()).toBeNull()
+        unmount()
+      }
+      roleHolder.details = { isActive: false }
+      renderHome()
+      fireEvent.click(banner())
+      expect(uiHolder.showModal).toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(banner()).toBeNull()
     })
 
     it('Accept a challenge opens the unified phrase lookup', () => {
@@ -242,13 +334,63 @@ describe('HomeScreen (specs 053 + 058) — the three-mode money landing', () => 
     })
   })
 
-  describe('deep links land in wager mode regardless of the default (FR-012)', () => {
-    it('a ?oc=take&code= deep link switches to wager and opens the unified lookup prefilled + auto-resolving', () => {
-      renderHome(['/app?oc=take&code=river%20tiger%20kite%20zoo'])
+  describe('the mode is in the URL (spec 127)', () => {
+    it('opens the mode a link names, whatever the default, and falls back on an unknown one', () => {
+      setDefaultHomeMode('request')
+      const { unmount } = renderHome(['/app?mode=wager'])
+      expect(wagerSection()).not.toHaveAttribute('hidden')
+      unmount()
+      renderHome(['/app?mode=nonsense'])
+      expect(requestSection()).not.toHaveAttribute('hidden')
+    })
+
+    it('writes the chosen mode, and drops the asset a link had asked for', () => {
+      renderHome(['/app?mode=pay&chain=137&token=USDC&keep=1'])
+      expect(screen.getByTestId('pay-panel')).toHaveAttribute('data-asset', '137:USDC')
+      switchMode(/request/i)
+      expect(url()).toBe('/app?mode=request&keep=1')
+    })
+
+    it('a shared challenge opens the lookup, resolves it, and takes the code out of the URL', () => {
+      renderHome(['/app?mode=wager&oc=take&code=river%20tiger%20kite%20zoo'])
       const modal = screen.getByTestId('unified-modal')
       expect(modal).toHaveAttribute('data-phrase', 'river tiger kite zoo')
       expect(modal).toHaveAttribute('data-auto', 'true')
       expect(wagerSection()).not.toHaveAttribute('hidden')
+      expect(url()).toBe('/app?mode=wager')
     })
+
+    it('a pool link opens Request, and an activity notice opens its wager', () => {
+      const { unmount } = renderHome(['/app?kind=pool'])
+      expect(requestSection()).not.toHaveAttribute('hidden')
+      expect(url()).toBe('/app?mode=request')
+      unmount()
+      renderHome([{ pathname: '/app', state: { openWagerId: '42' } }])
+      expect(screen.getByTestId('my-wagers-modal')).toHaveAttribute('data-wager', '42')
+      expect(wagerSection()).not.toHaveAttribute('hidden')
+    })
+  })
+})
+
+// The mode list is built from the frozen tenant manifest, so another tenant means a fresh import.
+describe('a tenant without wagers', () => {
+  afterEach(() => {
+    vi.doUnmock('../config/tenant')
+    vi.resetModules()
+  })
+
+  it('has no Wager mode, and a link to it opens Pay', async () => {
+    localStorage.clear()
+    mediaHolder.isMobile = false
+    vi.resetModules()
+    vi.doMock('../config/tenant', async (importOriginal) => {
+      const actual = await importOriginal()
+      return { ...actual, isFeatureEnabled: (id) => id !== 'wagers' && actual.isFeatureEnabled(id) }
+    })
+    const Screen = (await import('../components/fairwins/HomeScreen')).default
+    render(<MemoryRouter initialEntries={['/app?mode=wager']}><Screen /></MemoryRouter>)
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Pay', 'Request'])
+    expect(paySection()).not.toHaveAttribute('hidden')
+    expect(screen.queryByTestId('create-panel')).toBeNull()
   })
 })

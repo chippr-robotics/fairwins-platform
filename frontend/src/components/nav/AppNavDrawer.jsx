@@ -9,7 +9,6 @@ import Footer from '../Footer'
 import {
   HOME_ITEM,
   PORTFOLIO_ITEM,
-  WAGERS_VIEW,
   NAV_GROUPS,
   pathForNavItem,
   visibleNavGroups,
@@ -52,8 +51,6 @@ import './AppNavDrawer.css'
 // (T029) — only in the conversion tasks that actually publish those packages, and not
 // before: an alias pointing at a mini-app nobody has registered turns a working deep link
 // into a dead end, and the catalog would be claiming a verified package that does not exist.
-// Wagers is NOT in that map and never will be — it did not become a package (see WAGERS_VIEW in
-// config/appNav.js); it moved into Finance ▸ Transfer, and `/wagers` redirects there from App.jsx.
 
 /**
  * Tabs that have become mini-apps (spec 073 T027) — kept in parity with the same map in
@@ -72,12 +69,6 @@ const TAB_TO_MINIAPP = { tokens: 'apps', clearpath: 'apps' }
 // and the section meant to be the member's shortcut strip was the section pushing every other
 // group off the bottom of a phone screen. Payments and Accounts stay as rows: they are destinations
 // the product ships, not shortcuts the member chose.
-//
-// Wagers used to be spliced into the Apps group here, because it was an absolute `/wagers` route
-// rather than a `/wallet?tab=` section and so was not carried by NAV_GROUPS' tenant filter. That
-// splice is gone: Wagers is now a view inside Finance ▸ Transfer (spec 073), reached through the
-// Transfer entry NAV_GROUPS already carries, and gated by PayTransferPanel on the same `wagers`
-// tenant feature. One fewer place for the menu and the routes to disagree.
 function buildDrawerGroups(visibility) {
   // The Apps catalog entry is the door to the whole mini-app platform, and sitting at the
   // bottom of Tools it read as an afterthought. The DRAWER hoists it into Quick Access;
@@ -144,14 +135,8 @@ function resolveActiveId(location, favoriteItems) {
     if (TAB_TO_MINIAPP[requested]) return TAB_TO_MINIAPP[requested]
     return TAB_ALIASES[requested] || requested
   }
-  if (pathname === '/app' || pathname === '/main' || pathname === '/fairwins') {
+  if (['/app', '/main', '/fairwins', '/wagers'].includes(pathname)) {
     return HOME_ITEM.id
-  }
-  // `/wagers` redirects to the Transfer section (App.jsx). Resolved here anyway so the menu
-  // highlights Transfer for the render that happens BEFORE the redirect commits, rather than
-  // flashing nothing selected.
-  if (pathname === '/wagers') {
-    return WAGERS_VIEW.tab
   }
   // A mounted mini-app (`/apps/<slug>`, spec 073) IS the Apps section — the workspace is
   // where a catalog launch lands. A favorited app highlights its OWN Quick Access shortcut

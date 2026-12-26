@@ -202,24 +202,18 @@ function actAsVault(label) {
  * (which resets the acting identity to personal) is correct rather than incidental.
  */
 function transferAsVault(vaultAddress, vaultLabel, to, amount) {
-  cy.visit('/wallet?tab=paytransfer')
+  cy.visit('/app?mode=pay')
   actAsVault(vaultLabel)
 
   // Pick the COIN. The form defaults to the stablecoin, which the vault holds none of, and a
-  // zero balance disables Preview — so without this the test fails on an unrelated guard.
-  cy.get('[aria-label="Asset to send"]', { timeout: 20000 }).click()
-  cy.get('.uas-search').type(NATIVE_SYMBOL)
-  cy.get('[role="option"]').first().click()
-
-  cy.get('#pt-to', { timeout: 20000 }).clear().type(to)
-  cy.get('#pt-amount').clear().type(amount)
-  cy.contains('.pt-actions button', 'Preview').click()
+  // zero balance disables Pay — so without this the test fails on an unrelated guard.
+  cy.reviewPayment({ asset: NATIVE_SYMBOL, to, amount })
   // The member is told which account is spending before they commit to it.
-  cy.get('.pt-preview').should('contain.text', 'Vault proposal')
-  cy.contains('.pt-actions button', 'Propose').click()
+  cy.get('[data-testid="pay-confirm"]').should('contain.text', vaultLabel).and('contain.text', 'vault proposal')
+  cy.contains('[data-testid="pay-confirm"] button', 'Propose').click()
   /*
    * Assert the POSITIVE signal, not the absence of an error. On success the form resets and
-   * leaves the preview, so `.pt-notice-error` is missing either way — a test that only checked
+   * leaves the preview, so the error banner is missing either way — a test that only checked
    * for its absence would pass on a click that did nothing at all.
    */
   cy.get('.notification-message', { timeout: 30000 }).should('contain.text', 'Proposed sending')
@@ -694,16 +688,11 @@ describe('Protect — Safe custody (specs 043 / 049 / 068)', () => {
       loadVault(address, 'Sheet Vault')
 
       // Owner A proposes an ordinary transfer while acting as the vault (the one send path).
-      cy.visit('/wallet?tab=paytransfer')
+      cy.visit('/app?mode=pay')
       actAsVault('Sheet Vault')
-      cy.get('[aria-label="Asset to send"]', { timeout: 20000 }).click()
-      cy.get('.uas-search').type(NATIVE_SYMBOL)
-      cy.get('[role="option"]').first().click()
-      cy.get('#pt-to', { timeout: 20000 }).clear().type(PAYEE)
-      cy.get('#pt-amount').clear().type('0.5')
-      cy.contains('.pt-actions button', 'Preview').click()
-      cy.get('.pt-preview').should('contain.text', 'Vault proposal')
-      cy.contains('.pt-actions button', 'Propose').click()
+      cy.reviewPayment({ asset: NATIVE_SYMBOL, to: PAYEE, amount: '0.5' })
+      cy.get('[data-testid="pay-confirm"]').should('contain.text', 'vault proposal')
+      cy.contains('[data-testid="pay-confirm"] button', 'Propose').click()
       cy.get('.notification-message', { timeout: 30000 }).should('contain.text', 'Proposed sending')
 
       // The sheet's Queue shows it, tagged with the network it is on, one approval short.

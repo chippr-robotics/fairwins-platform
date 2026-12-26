@@ -1,25 +1,15 @@
 /**
- * Transfer → Bridge tab tests (spec 067, US1 — T082/T083/T084, SC-014).
+ * Trade ▸ Bridge (spec 067, US1 — T082/T083/T084, SC-014).
  *
- * Two things are being proved here:
+ * FR-051/FR-052/FR-053 — every way bridging can be unavailable is presented with its own stated
+ * reason, and the in-flight list renders in all of them: an outage must never hide a transfer that
+ * is already moving. Where the tab sits is covered by wallet/tradeSection.test.jsx.
  *
- *   1. FR-004 — the Bridge surface sits BESIDE the other money-moving surfaces, is
- *      reachable by a direct link, and does not displace or degrade the same-chain
- *      send flow (which stays the default tab).
- *
- *   2. FR-051/FR-052/FR-053 — every way bridging can be unavailable is presented with
- *      its own stated reason and, where the state came from a read, "as of" that read.
- *      In every one of those states the in-flight list still renders: an outage must
- *      never hide a transfer that is already moving.
- *
- * `BridgeView` and `BridgeStatusList` are stubbed so this file is about the tab and the
- * availability decision; each is covered by its own tests.
+ * `BridgeView` and `BridgeStatusList` are stubbed; each has its own tests.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
-import { MemoryRouter } from 'react-router-dom'
 
 const mockWallet = vi.hoisted(() => ({ current: {} }))
 vi.mock('../../hooks/useWalletManagement', () => ({
@@ -51,27 +41,13 @@ vi.mock('../../components/wallet/BridgeView', () => ({
 vi.mock('../../components/wallet/BridgeStatusList', () => ({
   default: () => <div data-testid="bridge-status-list">in-flight transfers</div>,
 }))
-vi.mock('../../components/wallet/TransferForm', () => ({
-  default: () => <div data-testid="transfer-form">same-chain send</div>,
-}))
-// Wagers joined this tab row (spec 073). Stubbed like every other sibling — a real Dashboard would
-// drag the whole wager tree, its providers and its chain reads into a test about tab placement.
-vi.mock('../../components/fairwins/Dashboard', () => ({
-  default: () => <div data-testid="wagers-dashboard">wagers</div>,
-}))
 
-import PayTransferPanel from '../../components/wallet/PayTransferPanel'
+import BridgePanel from '../../components/wallet/BridgePanel'
 
 const POLYGON = 137
 const ETC = 61
 
-function renderPanel(path = '/wallet?tab=paytransfer') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <PayTransferPanel />
-    </MemoryRouter>,
-  )
-}
+const renderPanel = () => render(<BridgePanel />)
 
 beforeEach(() => {
   mockWallet.current = { address: '0x4444444444444444444444444444444444444444', chainId: POLYGON, isConnected: true }
@@ -84,40 +60,8 @@ beforeEach(() => {
   }))
 })
 
-describe('Bridge tab placement (FR-004)', () => {
-  it('sits beside Transfer without displacing the send flow', async () => {
-    renderPanel()
-    const tabs = screen.getAllByRole('tab')
-    // Every tab in this row is an ACTION: send it, move it across networks, stake it.
-    // Activity is gone from here — the ledger feed lives in My Account ▸ Activity.
-    // Wrap left for Trade (release 1.14.0, wrapInTrade.test.jsx pins the move).
-    expect(tabs.map((t) => t.textContent)).toEqual(['Transfer', 'Bridge', 'Wagers'])
-    // Default tab is unchanged: the same-chain send flow.
-    expect(screen.getByTestId('transfer-form')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Transfer' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByTestId('bridge-view')).toBeNull()
-  })
-
-  it('opens from a direct link (?view=bridge) and leaves the send flow reachable', async () => {
-    renderPanel('/wallet?tab=paytransfer&view=bridge')
-    expect(await screen.findByTestId('bridge-view')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Bridge' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByTestId('transfer-form')).toBeNull()
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Transfer' }))
-    expect(screen.getByTestId('transfer-form')).toBeInTheDocument()
-  })
-
-  it('switches to Bridge by click and shows the in-flight list with the form', async () => {
-    renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: 'Bridge' }))
-    expect(await screen.findByTestId('bridge-view')).toBeInTheDocument()
-    expect(screen.getByTestId('bridge-status-list')).toBeInTheDocument()
-  })
-})
-
 describe('Tab-level availability is GLOBAL, not per-wallet-chain (FR-059/FR-061)', () => {
-  const openBridge = () => renderPanel('/wallet?tab=paytransfer&view=bridge')
+  const openBridge = renderPanel
 
   // The tab used to gate the whole surface on useBridgeAvailability() for the WALLET's active
   // chain. That contradicted the premise of the feature: a bridge originates on the SOURCE asset's
@@ -168,7 +112,7 @@ describe('Tab-level availability is GLOBAL, not per-wallet-chain (FR-059/FR-061)
 
 describe('Bridge tab accessibility (SC-014)', () => {
   it('has no axe violations when bridging is available', async () => {
-    const { container } = renderPanel('/wallet?tab=paytransfer&view=bridge')
+    const { container } = renderPanel()
     await screen.findByTestId('bridge-view')
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -176,7 +120,7 @@ describe('Bridge tab accessibility (SC-014)', () => {
   it('has no axe violations in the (gateway-unset) unavailable state', async () => {
     mockGateway.current = ''
     mockRouter.config = vi.fn(async () => ({ routerAddress: '0xb1', paused: true, routes: [] }))
-    const { container } = renderPanel('/wallet?tab=paytransfer&view=bridge')
+    const { container } = renderPanel()
     await screen.findByRole('alert')
     expect(await axe(container)).toHaveNoViolations()
   })

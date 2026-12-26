@@ -14,7 +14,7 @@ import './OpenChallengeModal.css'
 import './TakeChallengePanel.css'
 
 /**
- * Take-a-challenge presentation (spec 037, US1) — extracted verbatim from OpenChallengeModal's
+ * Take-a-challenge presentation (spec 037, US1) — extracted verbatim from the former open-challenge modal's
  * TakerPanel "found"/"accepted" views so the unified phrase lookup can render it after resolving a
  * phrase to an open challenge. Discovery now happens upstream in the unified lookup, which passes the
  * already-resolved `match` ({ wagerId, wager, terms, termsUnavailable, needsMembership }) and the

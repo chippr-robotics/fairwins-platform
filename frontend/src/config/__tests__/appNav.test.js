@@ -108,9 +108,9 @@ describe('appNav — the Apps entry is the mini-app catalog (spec 073 FR-009, sp
     expect(groupForTab('tokens')).toBeNull()
   })
 
-  it('keeps Wagers out of the group model — it is a view inside Transfer, not a section', () => {
+  it('keeps Wagers out of the group model — it is a mode of Payments, not a section', () => {
     expect(NAV_GROUPS.flatMap((g) => g.items).map((item) => item.id)).not.toContain('wagers')
-    expect(pathForNavItem('wagers')).toBe('/wallet?tab=paytransfer&view=wagers')
+    expect(pathForNavItem('wagers')).toBe('/app?mode=wager')
   })
 
   it('drops the catalog entry through the chain-aware filter like any other item', () => {
