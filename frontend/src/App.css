@@ -230,21 +230,15 @@ svg {
 
 /* Network error banner */
 .network-error-banner {
-  position: fixed;
-  /* Below the development banner (issue #1248) — it paints above this one and
-     wraps to ~3 lines at 390px, which would cover the "Switch Network" button. */
-  top: var(--dev-banner-height, 0px);
-  left: 0;
-  right: 0;
+  /* In the page flow, above the sticky header: it pushes the header down, so neither can cover the
+     other. When it was fixed, the header painted over it and hid "Switch Network" on a phone. */
   background: var(--danger-color);
   color: white;
-  padding: 1rem;
+  padding: 0.75rem 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  z-index: 1000;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .network-error-banner span {
@@ -252,6 +246,7 @@ svg {
 }
 
 .switch-network-button {
+  flex: none;
   padding: 0.5rem 1rem;
   background: var(--bg-secondary);
   color: var(--danger-color);
