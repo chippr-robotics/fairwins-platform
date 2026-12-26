@@ -128,6 +128,24 @@ describe('AccountCardsCarousel (spec 074 US1)', () => {
     expect(screen.queryByRole('button', { name: /^Go to / })).not.toBeInTheDocument()
   })
 
+  it('shows no arrows or dots when every card fits, and each card keeps its own customize control', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200)
+    try {
+      render(<AccountCardsCarousel />)
+      expect(screen.queryByRole('button', { name: 'Previous account' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Go to / })).not.toBeInTheDocument()
+      const menus = screen.getAllByTestId('account-customize-open')
+      expect(menus).toHaveLength(3)
+      // Each one edits its own card, not the first.
+      fireEvent.click(menus[2])
+      expect(screen.getByText('0x0e35…0c0B', { selector: '.acs-preview__label' })).toBeInTheDocument()
+    } finally {
+      width.mockRestore()
+      scroll.mockRestore()
+    }
+  })
+
   it('shows the quick-access total on the ACTIVE card only (post-launch feedback)', () => {
     render(<AccountCardsCarousel activeTotalUsd={1234.5} />)
     expect(screen.getAllByText(/total balance/i)).toHaveLength(1)

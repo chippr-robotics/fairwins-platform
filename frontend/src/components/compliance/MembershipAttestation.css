@@ -1,0 +1,48 @@
+/* Layout only. The wording on this block is legal copy (spec 007). */
+
+.membership-attestation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.membership-attestation h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.membership-attestation p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.membership-attestation fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.membership-attestation legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.membership-attestation .attestation-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.5rem 0;
+}
+
+.membership-attestation .attestation-row input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.1rem 0 0;
+}

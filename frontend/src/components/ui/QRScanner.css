@@ -18,7 +18,7 @@
 .qr-scanner-modal {
   position: relative;
   background: #000;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   max-width: 600px;
   width: 90%;
   max-height: 90vh;
@@ -91,10 +91,6 @@
   text-align: center;
 }
 
-.scanner-error .error-icon {
-  font-size: 3rem;
-}
-
 .scanner-error-message {
   margin: 0;
   font-size: 1rem;
@@ -135,7 +131,4 @@
     min-height: 250px;
   }
 
-  .scanner-error .error-icon {
-    font-size: 2rem;
-  }
 }

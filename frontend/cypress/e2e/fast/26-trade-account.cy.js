@@ -54,9 +54,9 @@ describe('Trade — acting account (no ticket-local picker)', () => {
   it('[TRADE-ACCT-03] the order rail is still disclosed before any amount', () => {
     // Sponsored / member-paid / multisig-proposal moved to the header with the
     // account card's removal; it must not have been dropped along the way.
-    cy.get('.trade-panel .trade-badge')
+    cy.get('.trade-panel .trade-terms')
       .should('exist')
       .invoke('text')
-      .should('match', /Gasless · sponsored|Network fee applies|Multisig proposal/)
+      .should('match', /Sponsored — no network fee|Network fee applies|Multisig proposal/)
   })
 })

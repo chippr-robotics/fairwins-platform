@@ -246,7 +246,7 @@ export default function UniversalAssetSelect({
                       <span className="uas-option-top">
                         <span className="uas-sym">{option.symbol}</span>
                         {isGasless(option) && (
-                          <span className="uas-gasless" title="Gasless on this network" aria-label="gasless">⚡</span>
+                          <span className="uas-gasless">No network fee</span>
                         )}
                       </span>
                       <span className="uas-option-sub">

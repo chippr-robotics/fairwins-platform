@@ -286,8 +286,8 @@ describe('Dashboard Component', () => {
 
     it('should have quick action descriptions', () => {
       renderWithProviders(<Dashboard />)
-      expect(screen.getByText(/share a code — Polymarket settles it automatically/i)).toBeInTheDocument()
-      expect(screen.getByText('Enter four words to join a pool or take a challenge')).toBeInTheDocument()
+      expect(screen.getByText(/share a code\. Polymarket settles it/i)).toBeInTheDocument()
+      expect(screen.getByText('Join a pool or take a challenge')).toBeInTheDocument()
       expect(screen.getByText('View active and past wagers')).toBeInTheDocument()
     })
   })
@@ -297,9 +297,13 @@ describe('Dashboard Component', () => {
       renderWithProviders(<Dashboard />, {
         walletContext: { ...defaultWalletContext, isConnected: false, account: null, connectWallet: vi.fn() },
       })
-      expect(screen.getByText('Create a wagerwith a friend')).toBeInTheDocument()
+      expect(screen.getByText('Create a wager with a friend')).toBeInTheDocument()
       expect(screen.getByText('How it works')).toBeInTheDocument()
-      expect(screen.getByText('Resolution methods')).toBeInTheDocument()
+      expect(screen.getByText('Who decides the result')).toBeInTheDocument()
+      // The registry resolves on the first authorised report, so nothing here may promise a
+      // chance to contest it: that promise would decide who a member trusts with their stake.
+      expect(screen.getByText('Either side can report the result. The first report is final.')).toBeInTheDocument()
+      expect(document.querySelector('.welcome-view').textContent).not.toMatch(/challenge|dispute|24 hours/i)
     })
   })
 
@@ -392,7 +396,7 @@ describe('Dashboard Component', () => {
     it('renders the card with its oracle-settles description', () => {
       renderWithProviders(<Dashboard />)
       expect(screen.getByText('Open Oracle Challenge')).toBeInTheDocument()
-      expect(screen.getByText(/share a code — Polymarket settles it automatically/i)).toBeInTheDocument()
+      expect(screen.getByText(/share a code\. Polymarket settles it/i)).toBeInTheDocument()
     })
 
     it('clicking the card opens the consolidated Open Challenge modal on its oracle path, empty picker (not the 1v1 flow)', () => {

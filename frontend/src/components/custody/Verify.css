@@ -21,9 +21,7 @@
   gap: 0.75rem;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--border-color);
-  border-left-width: 4px;
-  border-left-color: var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
 }
 
@@ -31,15 +29,15 @@
    sheet. Same three tones as the verdict block, for the same reason: 'unknown' is not a shade of
    failure. */
 .verify-entry[data-tone='ok'] {
-  border-left-color: var(--brand-primary);
+  border-color: var(--brand-primary);
 }
 
 .verify-entry[data-tone='bad'] {
-  border-left-color: var(--semantic-loss);
+  border-color: var(--semantic-loss);
 }
 
 .verify-entry[data-tone='unknown'] {
-  border-left-color: var(--semantic-warning);
+  border-color: var(--semantic-warning);
 }
 
 .verify-entry__text {
@@ -64,7 +62,7 @@
   padding: 0.5rem 0.875rem;
   min-height: 40px;
   border: 1px solid color-mix(in srgb, var(--text-primary) 30%, transparent);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-primary);
   font-size: 0.875rem;
@@ -146,7 +144,7 @@
   width: 100%;
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
   color: var(--text-primary);
   font: inherit;
@@ -184,7 +182,7 @@
   margin: 0;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-tertiary);
 }
 
@@ -199,8 +197,6 @@
   flex: none;
   min-width: 5.5rem;
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--text-muted);
 }
 
@@ -225,7 +221,7 @@
 .verify-primary,
 .verify-secondary {
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -265,7 +261,7 @@
 .verify-notice {
   margin: 0;
   padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-tertiary);
   font-size: 0.875rem;
@@ -290,7 +286,7 @@
   max-height: 15rem;
   overflow: auto;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.75rem;
@@ -312,8 +308,7 @@
   gap: 0.375rem;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--border-color);
-  border-left-width: 4px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   font-size: 0.875rem;
 }
@@ -349,7 +344,7 @@
   justify-content: center;
   width: 1.375rem;
   height: 1.375rem;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   font-size: 0.8125rem;
   font-weight: 700;
   color: #fff;
@@ -357,7 +352,7 @@
 }
 
 .verify-result--ok {
-  border-left-color: var(--brand-primary);
+  border-color: var(--brand-primary);
   background: color-mix(in srgb, var(--brand-primary) 10%, transparent);
 }
 
@@ -370,7 +365,7 @@
 }
 
 .verify-result--bad {
-  border-left-color: var(--semantic-loss);
+  border-color: var(--semantic-loss);
   background: color-mix(in srgb, var(--semantic-loss) 10%, transparent);
 }
 
@@ -383,7 +378,7 @@
 }
 
 .verify-result--unknown {
-  border-left-color: var(--semantic-warning);
+  border-color: var(--semantic-warning);
   background: color-mix(in srgb, var(--semantic-warning) 10%, transparent);
 }
 

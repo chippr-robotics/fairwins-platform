@@ -4,19 +4,17 @@ import { usePolymarketTopMarkets } from '../../hooks/usePolymarketSearch'
 import './PolymarketTickerCrawler.css'
 
 /**
- * Horizontally-scrolling ticker of top Polymarket markets on the dashboard.
+ * One row of top Polymarket markets that the member scrolls sideways.
  * Clicking a single-market entry opens the Open Oracle Challenge flow with that
  * market pre-selected (onSelectMarket). Entries backed by an event with several
  * sub-markets (e.g. a race with many candidates) don't select directly — they
  * open a small panel above the ticker listing the sub-markets so the user can
  * pick the exact one.
  *
- * The row is rendered twice and the track translated by -50% so the marquee
- * loops seamlessly; the second copy is aria-hidden and non-interactive so
- * assistive tech and clicks only ever hit each market once. The crawl pauses on
- * hover/focus (so entries are clickable) and while a sub-market panel is open,
- * and stops entirely under prefers-reduced-motion. Self-gates on chain
- * capability — renders nothing on networks without Polymarket support.
+ * The row never moves by itself: every entry is a button, and a moving button is
+ * hard to press, above all on a phone where there is no hover to pause it.
+ * Self-gates on chain capability — renders nothing on networks without
+ * Polymarket support.
  */
 function PolymarketTickerCrawler({ onSelectMarket, limit = 12 }) {
   const { capabilities } = useChainTokens()
@@ -61,19 +59,8 @@ function PolymarketTickerCrawler({ onSelectMarket, limit = 12 }) {
 
   const openItem = items.find((item) => item.id === openEventId) || null
 
-  // A single ticker entry. Clones are static (non-interactive) so the marquee's
-  // duplicate copy never fires a second selection or panel.
-  const renderEntry = (item, clone) => {
+  const renderEntry = (item) => {
     const isGroup = item.markets.length > 1
-
-    if (clone) {
-      return (
-        <span className={`pm-ticker-item${isGroup ? ' pm-ticker-item--group' : ''}`}>
-          {item.title}
-          {isGroup && <span className="pm-ticker-count" aria-hidden="true">{item.markets.length}</span>}
-        </span>
-      )
-    }
 
     if (!isGroup) {
       const market = item.markets[0]
@@ -103,17 +90,6 @@ function PolymarketTickerCrawler({ onSelectMarket, limit = 12 }) {
     )
   }
 
-  const renderGroup = (clone) => (
-    <ul className="pm-ticker-group" aria-hidden={clone || undefined}>
-      <li className="pm-ticker-label">Polymarket</li>
-      {items.map((item, index) => (
-        <li key={`${clone ? 'clone' : 'item'}-${index}-${item.id}`}>
-          {renderEntry(item, clone)}
-        </li>
-      ))}
-    </ul>
-  )
-
   return (
     <div className="pm-ticker-root" ref={rootRef}>
       {/* Sub-market list for the open group — sits above the ticker (outside the
@@ -138,14 +114,13 @@ function PolymarketTickerCrawler({ onSelectMarket, limit = 12 }) {
         </div>
       )}
 
-      <section
-        className={`pm-ticker${openEventId != null ? ' pm-ticker--paused' : ''}`}
-        aria-label="Polymarket ticker crawler"
-      >
-        <div className="pm-ticker-track">
-          {renderGroup(false)}
-          {renderGroup(true)}
-        </div>
+      <section className="pm-ticker" aria-label="Polymarket markets">
+        <ul className="pm-ticker-group">
+          <li className="pm-ticker-label">Polymarket</li>
+          {items.map((item) => (
+            <li key={item.id}>{renderEntry(item)}</li>
+          ))}
+        </ul>
       </section>
     </div>
   )

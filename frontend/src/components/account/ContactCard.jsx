@@ -96,7 +96,7 @@ export default function ContactCard({
         aria-label={`Copy address ${addr}`}
       >
         {copied ? <IconCheck /> : <IconCopy />}
-        <span className="ab-sr-only">{copied ? 'Copied!' : 'Copy'}</span>
+        <span className="sr-only">{copied ? 'Copied!' : 'Copy'}</span>
       </button>
     )
   }

@@ -26,7 +26,7 @@
 }
 
 .profile-qa-name {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
   overflow: hidden;
@@ -35,7 +35,7 @@
 }
 
 .profile-qa-status {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
@@ -44,10 +44,10 @@
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   cursor: pointer;
   padding: 0.35rem 0.5rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
@@ -81,7 +81,7 @@
 }
 
 .profile-qa-row-name {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -95,7 +95,7 @@
 .profile-qa-action {
   appearance: none;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.75rem;
@@ -123,11 +123,11 @@
   border: none;
   background: transparent;
   color: var(--brand-primary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
   padding: 0.35rem 0.25rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .profile-qa-link:hover,
@@ -155,5 +155,5 @@
   height: 1.5rem;
   border-radius: 50%;
   background: var(--border-color);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }

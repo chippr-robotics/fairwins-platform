@@ -273,7 +273,6 @@ prompt is not followed by a retry. See `lib/passkey/sendError.js` and
 - `sentIntent.js` — what is known about a posted intent: chain read, gateway lookup, the send and
   cancel transactions, and the on-device record of unsettled ones. The calldata comes from
   `@fairwins/intent-types/entrypoints`, which the gateway also uses.
-- `components/intents/IntentStatus.jsx` — WCAG 2.1 AA status renderer.
 
 ## Relayer (spec 036)
 

@@ -33,14 +33,21 @@ describe('estateByNetwork', () => {
 describe('estateByCategory', () => {
   it('keeps taxonomy order and drops categories with nothing held', () => {
     const rows = estateByCategory([
-      { category: { id: 'network-assets', label: 'Network Assets' }, aggregates: [{ balance: 2 }], subtotalUsd: 50 },
+      { category: { id: 'network-assets', label: 'Network Assets' }, aggregates: [{ balance: 2, usd: 50 }], subtotalUsd: 50 },
       { category: { id: 'payment-stablecoins', label: 'Payment Stablecoins' }, aggregates: [], subtotalUsd: 0 },
       { category: { id: 'collectibles', label: 'Collectibles' }, aggregates: [{ balance: 0 }], subtotalUsd: 0 },
-      { category: { id: 'unclassified', label: 'Unclassified' }, aggregates: [{ balance: 1 }], subtotalUsd: 7 },
+      { category: { id: 'unclassified', label: 'Unclassified' }, aggregates: [{ balance: 1, usd: 7 }], subtotalUsd: 7 },
     ])
     expect(rows).toEqual([
       { id: 'network-assets', label: 'Network Assets', usd: 50 },
       { id: 'unclassified', label: 'Unclassified', usd: 7 },
     ])
+  })
+
+  it('leaves out a category where nothing held has a price, rather than calling it $0', () => {
+    const rows = estateByCategory([
+      { category: { id: 'tools', label: 'Digital Tools' }, aggregates: [{ balance: 3, usd: null }], subtotalUsd: 0 },
+    ])
+    expect(rows).toEqual([])
   })
 })

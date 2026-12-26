@@ -3,7 +3,7 @@
 .predict-panel .event-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -12,8 +12,6 @@
 .predict-panel .event-card-category {
   color: var(--text-secondary);
   font-size: 0.75rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 .predict-panel .event-card-kicker {
   align-items: center;
@@ -24,7 +22,7 @@
 /* An event in play: a bordered text label — the words carry it, not the colour; nothing animates. */
 .predict-panel .event-card-live {
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -73,7 +71,7 @@
 }
 .predict-panel .event-card-row-label {
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 .predict-panel .event-card-row-prob {
@@ -87,7 +85,7 @@
   min-width: 3.6rem;
 }
 .predict-panel .event-card-move {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .predict-panel .event-card-move {
   color: var(--text-secondary);
@@ -97,13 +95,13 @@
   gap: 0.35rem;
 }
 .predict-panel .event-card-side {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   min-height: 44px;
-  min-width: 44px;
+  min-width: 5.5rem; /* the Yes and No columns line up from row to row */
   padding: 0.3rem 0.6rem;
   white-space: nowrap;
 }
@@ -127,13 +125,13 @@
 }
 .predict-panel .event-card-more {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .predict-panel .event-card-footer {
   color: var(--text-secondary);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   gap: 0.25rem 0.9rem;
 }
 

@@ -5,13 +5,13 @@
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--card-bg);
   margin-top: 0.5rem;
 }
 
 .ab-toast-text {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .ab-toast-text code {
@@ -21,7 +21,7 @@
 .ab-toast-input {
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--border-color);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-sm);
   font: inherit;
   flex: 1 1 120px;
   min-width: 100px;

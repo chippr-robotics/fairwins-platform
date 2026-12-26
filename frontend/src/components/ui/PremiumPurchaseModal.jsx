@@ -41,9 +41,9 @@ import './PremiumPurchaseModal.css'
  */
 
 const STEPS = [
-  { id: 'tier',     label: 'Choose Tier', icon: '1' },
-  { id: 'review',   label: 'Review',      icon: '2' },
-  { id: 'complete', label: 'Complete',    icon: '3' },
+  { id: 'tier',     label: 'Choose Tier' },
+  { id: 'review',   label: 'Review' },
+  { id: 'complete', label: 'Complete' },
 ]
 
 const MEMBERSHIP_TIERS = {
@@ -64,7 +64,6 @@ const TIER_FALLBACK_LIMITS = {
 const ROLE_KEY = 'WAGER_PARTICIPANT'
 
 const ROLE_COPY = {
-  icon: '🎲',
   tagline: 'Create and accept peer-to-peer wagers',
   features: [
     'Create 1v1 wagers in USDC or WPOL',
@@ -886,7 +885,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                 aria-current={isActive ? 'step' : undefined}
               >
                 <span className="ppm-step-icon" aria-hidden="true">
-                  {isCompleted ? '✓' : step.icon}
+                  {isCompleted ? '✓' : index + 1}
                 </span>
                 <span className="ppm-step-label">{step.label}</span>
               </button>
@@ -901,7 +900,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
             <div className="ppm-panel" role="tabpanel">
               <section className="ppm-section">
                 <h3 className="ppm-section-title">
-                  <span aria-hidden="true">⏳</span> Completing your purchase
+                  Completing your purchase
                 </h3>
                 <PurchaseProgressView
                   steps={flow.steps}
@@ -929,7 +928,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
               <section className="ppm-section">
                 <div className="ppm-section-header">
                   <h3 className="ppm-section-title">
-                    <span aria-hidden="true">{ROLE_COPY.icon}</span> {ROLE_COPY.tagline}
+                    {ROLE_COPY.tagline}
                   </h3>
                   <ul className="ppm-role-features">
                     {ROLE_COPY.features.map((f, i) => (
@@ -950,7 +949,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     member for a tier they already hold. */}
                 {!isLoadingTier && !tierReadable && (
                   <div className="ppm-info-card ppm-tier-unknown" role="status">
-                    <span className="ppm-info-icon" aria-hidden="true">⚠️</span>
                     <div>
                       <strong>Your current membership could not be read.</strong>
                       <p>
@@ -970,7 +968,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     "Renew" title. Say what happened and what picking a tier does. */}
                 {isExpiredRenewal && (
                   <div className="ppm-info-card ppm-renewal-info" role="status">
-                    <span className="ppm-info-icon" aria-hidden="true">ℹ️</span>
                     <div>
                       <strong>Your membership has expired</strong>
                       <p>
@@ -983,9 +980,8 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
 
                 {!isLoadingTier && userCurrentTier > 0 && (
                   <div className="ppm-info-card ppm-current-tier-info">
-                    <span className="ppm-info-icon" aria-hidden="true">ℹ️</span>
                     <div>
-                      <strong>Current Membership</strong>
+                      <strong>Current membership</strong>
                       <p>
                         You currently have{' '}
                         <span
@@ -1002,10 +998,9 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
 
                 {!isLoadingTier && userCurrentTier >= 4 && !allowsSameTier && (
                   <div className="ppm-warning-card">
-                    <span className="ppm-warning-icon" aria-hidden="true">🎉</span>
                     <div className="ppm-warning-content">
-                      <strong>Maximum Tier Reached</strong>
-                      <p>You're already on Platinum — the highest tier. There's nothing to upgrade to.</p>
+                      <strong>You're on Platinum</strong>
+                      <p>This is the highest tier.</p>
                     </div>
                   </div>
                 )}
@@ -1014,7 +1009,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     (nothing is on sale), and it must say so rather than render blank. */}
                 {!isLoadingTier && tierReadable && availableTiers.length === 0 && userCurrentTier < 4 && (
                   <div className="ppm-warning-card" role="status">
-                    <span className="ppm-warning-icon" aria-hidden="true">🔒</span>
                     <div className="ppm-warning-content">
                       <strong>No memberships are on sale right now</strong>
                       <p>
@@ -1070,11 +1064,10 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
               {voucherAvailable && (
                 <section className="ppm-section ppm-voucher-alt">
                   <h3 className="ppm-section-title">
-                    <span aria-hidden="true">🎟️</span> Have a voucher — or want to gift access?
+                    Vouchers
                   </h3>
                   <p className="ppm-voucher-alt-text">
-                    A voucher is a transferable token that redeems into the same membership. Redeem one you were
-                    given, or buy a voucher to gift or resell.
+                    Redeem a voucher you were given, or buy one to gift or resell.
                   </p>
                   <div className="ppm-voucher-alt-actions">
                     <button
@@ -1091,7 +1084,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                       onClick={() => goToVouchers('#vch-buy-h')}
                       disabled={isBusy}
                     >
-                      Buy a giftable voucher
+                      Buy a voucher
                     </button>
                   </div>
                 </section>
@@ -1104,7 +1097,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
             <div className="ppm-panel" role="tabpanel">
               <section className="ppm-section">
                 <h3 className="ppm-section-title">
-                  <span aria-hidden="true">📋</span> Review Your Purchase
+                  Review your purchase
                 </h3>
 
                 {/* FR-021 moment 3 of 3 — before the member commits money to an account that one
@@ -1113,7 +1106,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                 <DeviceLossWarning moment="membership-purchase" onAddController={goToControllers} />
 
                 <div className="ppm-review-card">
-                  <h4>Order Summary</h4>
                   {/* FR-001/FR-010: the recipient IS the acting account on an acting rail — the
                       membership is credited to whoever signs, and spec 098 makes that the account
                       named here rather than the connected wallet. */}
@@ -1137,7 +1129,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     <div className="ppm-review-roles-list">
                       <div className="ppm-review-role-item">
                         <div className="ppm-review-role-info">
-                          <span className="ppm-review-role-icon" aria-hidden="true">{ROLE_COPY.icon}</span>
                           <div>
                             <span className="ppm-review-role-name">Wager Participant</span>
                             <span className="ppm-review-role-duration">30 days</span>
@@ -1154,7 +1145,7 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     </div>
                     {usingFallbackPrices && (
                       <p className="ppm-price-estimate" role="status">
-                        ⚠ Estimated price — live pricing couldn’t be loaded from the
+                        Estimated price: live pricing couldn’t be loaded from the
                         membership contract, so this is a fallback estimate. Confirm
                         the exact amount in your wallet before approving.
                       </p>
@@ -1165,7 +1156,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                 </div>
 
                 <div className="ppm-warning-card">
-                  <span className="ppm-warning-icon" aria-hidden="true">⚠️</span>
                   <div className="ppm-warning-content">
                     <strong>Operator powers — please acknowledge</strong>
                     <ul>
@@ -1251,7 +1241,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     knows whether switching accounts, switching chains, or nothing would help. */}
                 {!purchaseRail.eligible && (
                   <div className="ppm-network-warning">
-                    <span aria-hidden="true">⚠️</span>
                     <div>
                       <strong>This account cannot hold a membership bought here</strong>
                       <p>{purchaseRail.reason}</p>
@@ -1261,7 +1250,6 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
 
                 {isConnected && !onPurchaseChain && (
                   <div className="ppm-network-warning">
-                    <span aria-hidden="true">⚠️</span>
                     <div>
                       <strong>Switch to {purchaseNetworkName}</strong>
                       <p>
@@ -1280,10 +1268,9 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
 
                 {!isConnected && (
                   <div className="ppm-connect-warning">
-                    <span aria-hidden="true">🔗</span>
                     <div>
-                      <strong>Wallet Not Connected</strong>
-                      <p>Please connect your wallet to complete the purchase.</p>
+                      <strong>Wallet not connected</strong>
+                      <p>Connect your wallet to complete the purchase.</p>
                     </div>
                   </div>
                 )}
@@ -1295,13 +1282,10 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
           {currentStep === 2 && (
             <div className="ppm-panel" role="tabpanel">
               <section className="ppm-section ppm-complete-section">
-                <div className="ppm-success-icon" aria-hidden="true">
-                  {purchaseResult?.proposed ? '🗳️' : purchaseResult?.success ? '🎉' : '⚠️'}
-                </div>
                 <h3 className="ppm-complete-title">
                   {purchaseResult?.proposed
                     ? 'Proposed to your vault'
-                    : purchaseResult?.success ? 'Purchase Complete!' : 'Purchase Failed'}
+                    : purchaseResult?.success ? 'Purchase Complete' : 'Purchase failed'}
                 </h3>
                 {/* FR-005/FR-014: `proposed` is NOT `paid`. Nothing has been charged and no
                     membership is active until the vault's threshold executes the proposal, which
@@ -1333,13 +1317,11 @@ function PremiumPurchaseModal({ isOpen = true, onClose, action }) {
                     )}
                     {keyRegStatus === 'success' && (
                       <div className="ppm-info-card ppm-key-reg-success">
-                        <span aria-hidden="true">&#x1F512;</span>
                         <span>Encryption key registered &mdash; you can send and receive private wagers.</span>
                       </div>
                     )}
                     {keyRegStatus === 'skipped' && (
                       <div className="ppm-info-card ppm-key-reg-success">
-                        <span aria-hidden="true">&#x1F512;</span>
                         <span>Encryption key already registered.</span>
                       </div>
                     )}

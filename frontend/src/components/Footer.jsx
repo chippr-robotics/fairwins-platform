@@ -22,7 +22,7 @@ import './Footer.css'
  * columns whose links the tenant does not define are simply absent.
  */
 
-const SOCIAL_LABELS = { x: 'Twitter / X', discord: 'Discord', github: 'GitHub' }
+const SOCIAL_LABELS = { x: 'Twitter / X', discord: 'Discord', github: 'GitHub', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube' }
 
 export default function Footer({ variant = 'full' }) {
   const brand = tenantBrand()

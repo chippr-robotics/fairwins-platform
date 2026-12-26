@@ -29,7 +29,7 @@
   padding: 0.75rem;
   padding-right: 3rem; /* Space for status indicators */
   border: 1px solid var(--color-border, var(--border-color));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-surface, var(--surface-color));
   color: var(--color-text, var(--text-primary));
   font-size: 1rem;
@@ -139,13 +139,11 @@
   display: inline-flex;
   align-items: center;
   padding: 0.125rem 0.375rem;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
   color: var(--info-color);
   background: rgba(var(--info-color-rgb), 0.15);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 /* Resolved address hint */
@@ -168,7 +166,7 @@
   color: var(--success-color);
   background: rgba(var(--success-color-rgb), 0.1);
   padding: 0.125rem 0.375rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .ensNameLabel {
@@ -179,7 +177,7 @@
 /* Abuse-report link on a resolved counterparty tag (spec 054, FR-025) */
 .reportLink {
   margin-left: auto;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   text-decoration: underline;
   white-space: nowrap;
@@ -212,7 +210,7 @@
 /* Responsive */
 @media (max-width: 768px) {
   .input {
-    font-size: 16px; /* Prevents zoom on iOS */
+    font-size: 1rem; /* Prevents zoom on iOS */
     padding: 0.875rem;
     padding-right: 3.5rem;
   }

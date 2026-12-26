@@ -587,7 +587,7 @@ function MiniAppLaunch({ slug, onRetry }) {
 
   if (launch.phase === 'resolving' || launch.phase === 'loading') {
     return (
-      <div className="miniapp-workspace section">
+      <div className="miniapp-workspace">
         <p role="status" aria-live="polite">
           {launch.phase === 'resolving'
             ? 'Checking this app against the registry…'
@@ -600,7 +600,7 @@ function MiniAppLaunch({ slug, onRetry }) {
   if (launch.phase === 'refused') {
     const { refusal } = launch
     return (
-      <div className="miniapp-workspace section">
+      <div className="miniapp-workspace">
         <div className="miniapp-workspace-refusal" role="alert" data-refusal={refusal.code}>
           <h2 ref={headingRef} tabIndex={-1}>
             {refusal.title}
@@ -619,7 +619,7 @@ function MiniAppLaunch({ slug, onRetry }) {
   const { manifest, component, namespaceKey } = launch
 
   return (
-    <div className="miniapp-workspace section">
+    <div className="miniapp-workspace">
       <header className="miniapp-workspace-header">
         <h2 ref={headingRef} tabIndex={-1}>
           {manifest.name}

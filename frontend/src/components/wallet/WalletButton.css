@@ -14,7 +14,7 @@
   background: var(--surface-color);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -25,11 +25,6 @@
 .wallet-connect-button:hover {
   background: var(--surface-hover);
   border-color: var(--border-hover);
-  transform: translateY(-1px);
-}
-
-.wallet-connect-button:active {
-  transform: translateY(0);
 }
 
 .wallet-connect-button:focus-visible {
@@ -58,7 +53,7 @@
   background: var(--surface-color);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -75,11 +70,6 @@
   outline-offset: 0px;
   }
 
-.account-address {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-}
-
 /* Dropdown Menu */
 .wallet-dropdown {
   position: absolute;
@@ -88,7 +78,7 @@
   min-width: 520px;
   background: var(--surface-color);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   z-index: 1000;
   overflow: hidden;
@@ -136,7 +126,7 @@
   border: none;
   background: none;
   cursor: pointer;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   flex-shrink: 0;
 }
 .account-identity-trigger:disabled {
@@ -154,9 +144,9 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   background: var(--surface-color);
   border: 1px solid color-mix(in srgb, var(--text-primary) 30%, transparent);
@@ -174,7 +164,7 @@
   padding: 4px;
   max-height: 280px;
   overflow-y: auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface-color);
   border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -186,10 +176,10 @@
   width: 100%;
   padding: 8px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   cursor: pointer;
   text-align: left;
 }
@@ -207,19 +197,17 @@
   white-space: nowrap;
 }
 .account-switch-tag {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--brand-secondary);
   background: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
   flex-shrink: 0;
 }
 .account-switch-addr {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -249,7 +237,7 @@
   margin-left: auto;
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -282,7 +270,7 @@
   padding: 2px 6px;
   margin-left: -6px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -323,18 +311,6 @@
   font-weight: 600;
 }
 
-.get-usc-link {
-  font-size: 0.75rem;
-  color: var(--primary-color);
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.get-usc-link:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
-}
-
 .network-info {
   font-size: 0.75rem;
   color: var(--text-primary);
@@ -344,12 +320,10 @@
    (Recovered / Multisig), so the top area makes the active account obvious. */
 .account-acting-tag {
   align-self: flex-start;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--brand-secondary);
   background: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
 }
@@ -369,21 +343,17 @@
   display: block;
   margin: 0 0 0.375rem 0;
   padding: 0;
-  font-size: 0.625rem !important;
+  font-size: 0.75rem !important;
   font-weight: 500 !important;
   color: var(--text-secondary) !important;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   line-height: 1.2;
 }
 
 .section-title {
   margin: 0 0 0.375rem 0;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 /* Roles */
@@ -393,24 +363,13 @@
   gap: 0.5rem;
 }
 
-.role-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .role-badge {
   font-size: 0.75rem;
   color: var(--primary-color);
   background: rgba(74, 158, 255, 0.1);
   padding: 0.25rem 0.5rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
-}
-
-.premium-indicator {
-  color: var(--warning-color);
-  font-size: 0.75rem;
 }
 
 .get-roles-btn {
@@ -430,41 +389,6 @@
   margin: 0;
 }
 
-.roles-refresh-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.roles-refresh-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-}
-
-.roles-refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.refresh-icon {
-  font-size: 12px;
-  line-height: 1;
-}
-
-.refresh-icon.spinning {
-  animation: spin 1s linear infinite;
-}
-
 @keyframes spin {
   from {
     transform: rotate(0deg);
@@ -474,36 +398,9 @@
   }
 }
 
-/* My Markets Section */
-.my-markets-btn {
-  width: 100%;
-  justify-content: center;
-  background: var(--gradient-primary-button);
-  border: none;
-  color: var(--primary-button-text);
-}
-
-.my-markets-btn:hover {
-  background: linear-gradient(135deg, var(--info-color) 0%, var(--brand-secondary) 100%);
-  border: none;
-  box-shadow: 0 2px 8px rgba(var(--brand-secondary-rgb), 0.3);
-}
-
 /* Friend Markets Section */
-.friend-market-btn {
-  width: 100%;
-  justify-content: center;
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-}
 
-.friend-market-btn:hover {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-}
-
-.friend-market-promo,
-.create-market-promo {
+.friend-market-promo {
   text-align: center;
 }
 
@@ -514,22 +411,12 @@
 }
 
 /* Create Market Button */
-.create-market-btn {
-  width: 100%;
-  justify-content: center;
-  background: var(--success-color);
-  border-color: var(--success-color);
-}
-
-.create-market-btn:hover {
-  background: var(--success-color);
-  border-color: var(--success-color);
-}
 
 .purchase-access-btn {
   width: 100%;
   justify-content: center;
-  background: linear-gradient(135deg, var(--primary-color), var(--success-color));
+  background: var(--primary-button);
+  color: var(--primary-button-text);
   border: none;
 }
 
@@ -546,7 +433,7 @@
   background: none;
   border: none;
   color: var(--primary-color);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
   cursor: pointer;
 }
@@ -556,130 +443,13 @@
 }
 
 /* Toggle Rows */
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.toggle-label {
-  font-size: 0.875rem;
-  color: var(--text-primary);
-}
-
-.wallet-dropdown .toggle-btn {
-  padding: 0.375rem 0.75rem;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.wallet-dropdown .toggle-btn:hover {
-  background: var(--bg-secondary);
-  border-color: var(--brand-primary, var(--primary-color));
-  color: var(--brand-primary, var(--primary-color));
-}
-
-.wallet-dropdown .toggle-btn:focus-visible {
-  outline: 2px solid var(--brand-primary, var(--primary-color));
-  outline-offset: 2px;
-}
 
 .status-active {
   color: var(--success-color);
   font-weight: 600;
 }
 
-.status-inactive {
-  color: var(--text-secondary);
-}
-
 /* Connector List */
-.connector-list {
-  padding: 0.5rem;
-}
-
-.connector-option {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.875rem 1rem;
-  background: transparent;
-  color: var(--text-primary);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
-}
-
-.connector-option:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-color);
-}
-
-.connector-option:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.connector-option:focus-visible {
-  outline: 2px solid var(--primary-color);
-  outline-offset: -2px;
-}
-
-.connector-name {
-  font-weight: 500;
-}
-
-.connector-status {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-.connector-badge {
-  font-size: 0.625rem;
-  color: var(--primary-color);
-  background: rgba(74, 158, 255, 0.1);
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.connector-option.unavailable {
-  opacity: 0.6;
-}
-
-.connector-option.unavailable:hover {
-  background: transparent;
-  border-color: transparent;
-  cursor: default;
-}
-
-.connector-option.connecting {
-  opacity: 0.8;
-  cursor: wait;
-}
-
-.connector-option:disabled {
-  cursor: not-allowed;
-}
-
-.connector-status.connecting {
-  color: var(--primary-color);
-  animation: pulse 1.5s ease-in-out infinite;
-}
 
 @keyframes pulse {
   0%, 100% {
@@ -688,13 +458,6 @@
   50% {
     opacity: 0.5;
   }
-}
-
-.connector-loading {
-  padding: 1rem;
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
 }
 
 /* Dropdown Actions */
@@ -712,7 +475,7 @@
   background: transparent;
   color: var(--text-primary);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -734,42 +497,6 @@
   background: rgba(var(--danger-color-rgb), 0.12);
   border-color: rgba(var(--danger-color-rgb), 0.35);
   color: var(--danger-color);
-}
-
-.wallet-dropdown .dropdown-actions .get-usdc-btn {
-  text-decoration: none;
-  color: var(--success-color);
-}
-
-.wallet-dropdown .dropdown-actions .get-usdc-btn:hover {
-  background: rgba(var(--success-color-rgb), 0.12);
-  border-color: rgba(var(--success-color-rgb), 0.35);
-  color: var(--success-color);
-}
-
-/* Dropdown Footer */
-.dropdown-footer {
-  padding: 1rem 1.25rem;
-  border-top: 1px solid var(--border-color);
-  background: var(--surface-darker);
-}
-
-.help-text {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.help-text a {
-  color: var(--primary-color);
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.help-text a:hover {
-  color: var(--primary-hover);
-  text-decoration: underline;
 }
 
 /* Responsive Design */
@@ -842,7 +569,6 @@
 @media (prefers-reduced-motion: reduce) {
   .wallet-connect-button,
   .wallet-account-button,
-  .connector-option,
   .action-button {
     transition: none;
   }

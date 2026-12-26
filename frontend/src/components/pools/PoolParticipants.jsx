@@ -63,7 +63,7 @@ export default function PoolParticipants({
   const canReorder = isCreator && !hasPayout // arranging is a pre-resolution tool
 
   // Medal by winners-in-the-money rank (top three positive amounts).
-  const MEDALS = ['🥇', '🥈', '🥉']
+  const MEDALS = ['1st', '2nd', '3rd']
   let winnerRank = 0
 
   const move = (from, to) => {

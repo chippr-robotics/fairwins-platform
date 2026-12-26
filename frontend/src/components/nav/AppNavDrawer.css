@@ -60,7 +60,7 @@
 }
 
 .app-nav-drawer-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--text-primary, var(--color-text, var(--text-primary)));
@@ -74,10 +74,10 @@
   width: 32px;
   height: 32px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary, var(--color-text-secondary, var(--text-secondary)));
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -153,10 +153,10 @@
   min-height: 40px;
   padding: 8px 36px 8px 12px;
   border: 1px solid var(--border-color, var(--color-border));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-primary, var(--color-surface-secondary));
   color: var(--text-primary, var(--color-text, var(--text-primary)));
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .app-nav-search-input:focus-visible {
@@ -178,10 +178,10 @@
   width: 36px;
   height: 36px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary, var(--color-text-secondary, var(--text-secondary)));
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
@@ -237,10 +237,10 @@
   width: 54px;
   padding: 6px 2px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary, var(--color-text-secondary, var(--text-secondary)));
-  font-size: 10px;
+  font-size: 0.75rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -265,7 +265,7 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   background: rgba(var(--brand-primary-rgb), 0.08);
   border: 1px solid rgba(var(--brand-primary-rgb), 0.14);
   line-height: 1;
@@ -322,7 +322,7 @@
   border: none;
   background: transparent;
   color: var(--brand-primary, var(--color-primary, var(--brand-primary)));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
   text-decoration: underline;
@@ -357,14 +357,14 @@
 .app-nav-drawer--compact .portal-nav-item {
   /* 26px tile + 2*5px padding = 36px. */
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   gap: 7px;
 }
 
 .app-nav-drawer--compact .portal-nav-item-icon {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .app-nav-drawer--compact .portal-nav-group-toggle {
@@ -385,7 +385,7 @@
   min-height: 36px;
   padding-top: 6px;
   padding-bottom: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .app-nav-drawer--compact .pinned-apps-strip {
@@ -400,14 +400,14 @@
 .app-nav-drawer--compact .pinned-app-tile {
   width: 48px;
   padding: 3px 2px;
-  font-size: 9px;
+  font-size: 0.75rem;
 }
 
 .app-nav-drawer--compact .pinned-app-tile-icon {
   /* 30px tile + 2*3px padding = 36px. */
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 
 .app-nav-drawer--compact .pinned-app-tile-icon .miniapp-art {

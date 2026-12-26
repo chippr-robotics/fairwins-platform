@@ -49,14 +49,14 @@ export default function TradeSection() {
 
   return (
     <div className="trade-section-root">
-      <div className="trade-section-tabs" role="tablist" aria-label="Trade sections">
+      <div className="section-tabs" role="tablist" aria-label="Trade sections">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={view === t.id}
-            className={`trade-section-tab ${view === t.id ? 'active' : ''}`}
+            className={`section-tab ${view === t.id ? 'active' : ''}`}
             onClick={() => setView(t.id)}
           >
             {t.label}
@@ -69,7 +69,7 @@ export default function TradeSection() {
         </div>
       )}
       {view === 'wrap' && (
-        <div role="tabpanel" aria-label="Wrap" data-attention="trade-wrap">
+        <div role="tabpanel" aria-label="Wrap" className="form-column" data-attention="trade-wrap">
           <WrapView />
         </div>
       )}

@@ -45,8 +45,8 @@ beforeEach(() => {
 describe('VaultCardList idle label (spec 102)', () => {
   it('says the card opens the sheet, not that it switches accounts', () => {
     render(<VaultCardList groups={[group({})]} actingAddress={null} onOpen={vi.fn()} />)
-    expect(screen.getByText('Tap to open')).toBeInTheDocument()
-    expect(screen.queryByText('Tap to use')).not.toBeInTheDocument()
+    expect(screen.getByText('Open')).toBeInTheDocument()
+    expect(screen.queryByText('Use this account')).not.toBeInTheDocument()
   })
 })
 

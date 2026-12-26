@@ -52,7 +52,7 @@ function EstateBreakdown({ portfolio }) {
   if (status === 'loading' && holdings.length === 0) {
     return (
       <section className="estate-breakdown" aria-label="Estate overview">
-        <h3 className="estate-title">Across your estate</h3>
+        <h3 className="estate-title">Breakdown</h3>
         <p className="estate-note" role="status">Reading balances across your networks…</p>
       </section>
     )
@@ -61,7 +61,7 @@ function EstateBreakdown({ portfolio }) {
   if (status === 'error') {
     return (
       <section className="estate-breakdown" aria-label="Estate overview">
-        <h3 className="estate-title">Across your estate</h3>
+        <h3 className="estate-title">Breakdown</h3>
         <p className="estate-note" role="status">
           Balances could not be read right now. Nothing is shown rather than showing zeros.
         </p>
@@ -76,7 +76,7 @@ function EstateBreakdown({ portfolio }) {
   return (
     <section className="estate-breakdown" aria-label="Estate overview">
       <div className="estate-header">
-        <h3 className="estate-title">Across your estate</h3>
+        <h3 className="estate-title">Breakdown</h3>
         <SensitiveValue className="estate-total">{formatUsd(totalUsd)}</SensitiveValue>
       </div>
 

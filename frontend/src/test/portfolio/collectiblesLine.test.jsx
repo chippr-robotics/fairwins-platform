@@ -88,11 +88,11 @@ describe('Portfolio — collectibles estimate line', () => {
 
   it('NEVER merges the estimate into the category subtotal (research D8)', () => {
     renderPanel()
-    // The category subtotal stays exactly the token subtotal (no aggregates
-    // here, so $0.00); the disclosure says so explicitly. The verifiable
+    // The category holds no priced token, so it states no subtotal at all — and
+    // never borrows the estimate for one. The disclosure says so explicitly. The verifiable
     // portfolio total itself now lives only on the account card (issue #1078).
     const region = screen.getByRole('region', { name: 'Digital Collectibles' })
-    expect(region.closest('.portfolio-category')).toHaveTextContent('$0.00')
+    expect(region.closest('.portfolio-category').querySelector('.portfolio-category-subtotal')).toBeNull()
     expect(screen.queryByText('$5,234.56')).not.toBeInTheDocument()
     expect(screen.getByText(/not included in the totals above/i)).toBeInTheDocument()
   })
@@ -131,9 +131,9 @@ describe('Portfolio — collectibles estimate line', () => {
     useCollectiblesValuation.mockReturnValue(valuationState({ status: 'degraded', items: [] }))
     renderPanel()
     expect(screen.getByText(/temporarily unavailable/i)).toBeInTheDocument()
-    // The category subtotal still renders normally — tokens untouched.
+    // No priced token in the category, so no subtotal is claimed.
     const region = screen.getByRole('region', { name: 'Digital Collectibles' })
-    expect(region.closest('.portfolio-category')).toHaveTextContent('$0.00')
+    expect(region.closest('.portfolio-category').querySelector('.portfolio-category-subtotal')).toBeNull()
   })
 
   it('discloses partial (truncated) scans and stale data in the label (FR-013)', () => {

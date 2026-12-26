@@ -103,9 +103,9 @@ function signInAndFund({ native = '0' } = {}) {
     sendUsdc('5')
     // The rail is disclosed before the amount is even committed, and again in the preview. Both
     // are asserted because they are what the member reads before authorising.
-    cy.get('.pt-badge-gasless').should('have.text', '⚡ Gasless · sponsored')
+    cy.get('.pt-badge-gasless').should('have.text', 'Sponsored — no network fee')
     cy.contains('button', /^Preview$/).click()
-    cy.get('.pt-preview', { timeout: 20000 }).should('contain.text', 'Gasless — no network fee')
+    cy.get('.pt-preview', { timeout: 20000 }).should('contain.text', 'Sponsored — no network fee')
     cy.contains('button', /^Send$/).click()
 
     cy.get('@recipientBefore').then((before) => {
@@ -141,7 +141,7 @@ function signInAndFund({ native = '0' } = {}) {
     })
 
     // (d) And the member is told it was sponsored, in the outcome as well as the offer.
-    cy.get('.notification-message').should('contain.text', '(gasless)')
+    cy.get('.notification-message').should('contain.text', 'with no network fee')
   })
 
   it('[SU-02] sponsorship refused: the send still lands, self-funded, and says so (never-stranded)', () => {

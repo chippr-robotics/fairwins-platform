@@ -114,7 +114,7 @@ export default function TxProgressOverlay() {
 
         <div className="txp-head">
           <span className="txp-icon" aria-hidden="true">
-            {confirmed ? '✓' : failed ? '✕' : stalled ? '⏳' : <span className="txp-spinner" />}
+            {confirmed ? '✓' : failed ? '✕' : stalled ? '!' : <span className="txp-spinner" />}
           </span>
           <div className="txp-titles">
             <div className="txp-title">{copy.title}</div>

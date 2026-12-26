@@ -99,9 +99,9 @@ describe('Bitcoin network card activation (spec 061)', () => {
     waitForAccount()
 
     bitcoinCard('Bitcoin').within(() => {
-      cy.get('.network-kind').should('contain.text', 'Mainnet')
+      cy.get('.network-kind').should('not.exist')
       cy.get('button[aria-label="Use Bitcoin"]').should('exist').and('be.enabled')
-      cy.contains(/opens the wallet's transfer surface/i).should('exist')
+      cy.contains(/Send and receive Bitcoin from Transfer/).should('exist')
     })
 
     bitcoinCard('Bitcoin Testnet4').within(() => {

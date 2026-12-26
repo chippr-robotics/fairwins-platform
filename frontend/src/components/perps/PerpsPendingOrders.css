@@ -30,7 +30,7 @@
   border: 0;
   color: var(--brand-primary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   padding: 0;
 }
 .perps-orders-refresh:hover,
@@ -40,9 +40,9 @@
 
 .perps-orders-unreadable {
   background: var(--warning-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--warning-text);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
   padding: 0.45rem 0.6rem;
 }
@@ -54,11 +54,9 @@
 }
 .perps-orders-group-title {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
   margin: 0;
-  text-transform: uppercase;
 }
 
 .perps-orders-list {
@@ -72,7 +70,7 @@
 
 .perps-orders-row {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -94,11 +92,10 @@
   font-weight: 600;
 }
 .perps-orders-direction {
-  border-radius: 6px;
-  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.1rem 0.45rem;
-  text-transform: uppercase;
 }
 .perps-orders-direction-long {
   background: color-mix(in srgb, var(--semantic-win) 15%, transparent);
@@ -110,9 +107,9 @@
 }
 .perps-orders-flag {
   background: var(--warning-bg);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: var(--warning-text);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   margin-left: auto;
   padding: 0.12rem 0.5rem;
@@ -121,16 +118,16 @@
 
 .perps-orders-what {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 .perps-orders-status {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   margin: 0;
 }
 .perps-orders-reason {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 .perps-orders-reason-label {
@@ -147,7 +144,7 @@
    monospace, because the monospace is what says "these are someone else's exact words". */
 .perps-orders-observation {
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -159,10 +156,10 @@
 }
 .perps-orders-stats dt {
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .perps-orders-stats dd {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
@@ -173,7 +170,7 @@
 .perps-orders-no-handle,
 .perps-orders-note {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -187,10 +184,10 @@
 .perps-orders-recover {
   background: var(--brand-primary);
   border: 1px solid var(--brand-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--text-on-brand);
   cursor: pointer;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0.45rem 0.95rem;
   white-space: nowrap;
@@ -208,7 +205,7 @@
 }
 
 .perps-orders-progress {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 /* A refusal is the one thing here that is an error; every other state is progress or a wait. */

@@ -123,7 +123,7 @@ describe('Portfolio accessibility (WCAG 2.1 AA)', () => {
   it('open asset detail sheet has no violations', async () => {
     mockUsePortfolio.mockReturnValue(makeSnapshot())
     const { container } = renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: /ethereum\W+eth\W+2 instances/i }))
+    fireEvent.click(screen.getByRole('button', { name: /ethereum\W+eth\W+\d+ networks?/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })

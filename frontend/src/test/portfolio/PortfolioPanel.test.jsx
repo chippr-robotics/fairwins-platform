@@ -163,8 +163,8 @@ describe('PortfolioPanel aggregate rows', () => {
     expect(screen.queryByText('Total portfolio balance')).not.toBeInTheDocument()
 
     const commodities = screen.getByRole('region', { name: 'Digital Commodities' })
-    const ethRow = within(commodities).getByRole('button', { name: /ethereum\W+eth\W+3 instances/i })
-    expect(ethRow).toHaveTextContent('3 instances · 2 networks')
+    const ethRow = within(commodities).getByRole('button', { name: /ethereum\W+eth\W+2 networks/i })
+    expect(ethRow).toHaveTextContent('2 networks')
     expect(ethRow).toHaveTextContent('$3,500.00')
     // Single-instance aggregates name their network directly.
     const etcRow = within(commodities).getByRole('button', { name: /ethereum classic/i })
@@ -182,7 +182,7 @@ describe('PortfolioPanel aggregate rows', () => {
   it('opens the asset detail sheet when a row is tapped (FR-024)', () => {
     mockUsePortfolio.mockReturnValue(makeSnapshot({ aggregates: POPULATED }))
     renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: /ethereum\W+eth\W+3 instances/i }))
+    fireEvent.click(screen.getByRole('button', { name: /ethereum\W+eth\W+2 networks/i }))
 
     const sheet = screen.getByRole('dialog', { name: /ethereum details/i })
     expect(sheet).toBeInTheDocument()
@@ -260,8 +260,7 @@ describe('PortfolioPanel visibility notes and disclosures', () => {
   it('notes hidden testnet and zero-balance assets when the preferences are off', () => {
     mockUsePortfolio.mockReturnValue(makeSnapshot({ aggregates: POPULATED }))
     renderPanel()
-    expect(screen.getByText(/testnet tokens are hidden/i)).toBeInTheDocument()
-    expect(screen.getByText(/zero-balance assets are hidden/i)).toBeInTheDocument()
+    expect(screen.getByText(/testnet tokens and zero balances are hidden/i)).toBeInTheDocument()
   })
 
   it('drops the notes when the preferences are on', () => {
@@ -269,8 +268,7 @@ describe('PortfolioPanel visibility notes and disclosures', () => {
       makeSnapshot({ aggregates: POPULATED, showTestnetAssets: true, showZeroBalances: true }),
     )
     renderPanel()
-    expect(screen.queryByText(/testnet tokens are hidden/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/zero-balance assets are hidden/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/are hidden/i)).not.toBeInTheDocument()
   })
 
   it('always shows the compact disclosure line naming on-chain price sources', () => {

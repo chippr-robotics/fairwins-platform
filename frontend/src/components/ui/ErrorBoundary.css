@@ -4,22 +4,17 @@
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  background: var(--gradient-brand);
+  background: var(--bg-primary);
 }
 
 .error-boundary-content {
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 3rem;
   max-width: 600px;
   width: 100%;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   text-align: center;
-}
-
-.error-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
 }
 
 .error-boundary h1 {
@@ -30,7 +25,7 @@
 
 .error-boundary p {
   color: var(--text-secondary);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   margin: 0 0 2rem 0;
 }
 
@@ -39,7 +34,7 @@
   margin: 2rem 0;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 1rem;
 }
 
@@ -60,7 +55,7 @@
   padding: 1rem;
   background: white;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 0.875rem;
   overflow-x: auto;
   color: var(--danger-text);
@@ -70,7 +65,7 @@
 
 .error-stack {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .error-actions {
@@ -84,7 +79,7 @@
 .home-button {
   padding: 0.75rem 2rem;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -92,13 +87,8 @@
 }
 
 .reset-button {
-  background: var(--gradient-primary-button);
+  background: var(--primary-button);
   color: var(--primary-button-text);
-}
-
-.reset-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
 .home-button {
@@ -121,10 +111,6 @@
 @media (max-width: 768px) {
   .error-boundary-content {
     padding: 2rem;
-  }
-  
-  .error-icon {
-    font-size: 3rem;
   }
   
   .error-boundary h1 {

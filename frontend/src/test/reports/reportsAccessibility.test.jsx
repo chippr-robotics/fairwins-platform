@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import TaxReportsPanel from '../../components/wallet/TaxReportsPanel'
-import ReportHistoryList from '../../components/wallet/ReportHistoryList'
 import StatementSheet from '../../components/wallet/reporting/StatementSheet'
 import { makeFixtureDataSource, USER, REGISTRY, CHAIN_ID } from '../fixtures/wagers'
 
@@ -27,12 +26,6 @@ describe('Tax Reports accessibility (WCAG 2.1 AA, Constitution V)', () => {
     const { container } = render(
       <StatementSheet onClose={vi.fn()} onGenerate={vi.fn()} nowMs={NOW} networkName="Polygon" account="0xabc" />,
     )
-    expect(await axe(container)).toHaveNoViolations()
-  })
-
-  it('history list has no axe violations', async () => {
-    const entries = [{ id: 'e1', label: 'Last month (May 2026)', from: '2026-05-01T00:00:00.000Z', to: '2026-05-31T23:59:59.999Z', createdAt: '2026-06-01T10:00:00.000Z' }]
-    const { container } = render(<ReportHistoryList entries={entries} onRedownload={vi.fn()} onRemove={vi.fn()} />)
     expect(await axe(container)).toHaveNoViolations()
   })
 

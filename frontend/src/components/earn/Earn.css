@@ -7,22 +7,10 @@
   gap: 1rem;
 }
 
-.earn-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-}
-
-.earn-subtitle {
-  margin: 0.25rem 0 0;
-  color: var(--text-secondary);
-}
-
 .earn-switch-note,
 .earn-unavailable {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
   color: var(--text-secondary);
   display: flex;
@@ -38,7 +26,7 @@
 /* Area cards (hub) */
 .earn-areas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 0.75rem;
 }
 
@@ -50,7 +38,7 @@
   text-align: left;
   padding: 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary, transparent);
   color: var(--text-primary, inherit);
   cursor: pointer;
@@ -71,20 +59,12 @@
   align-items: center;
   gap: 0.35rem;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .earn-area-desc {
   color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.earn-area-flag {
-  font-size: 0.75rem;
-  color: var(--text-muted, var(--text-secondary));
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  padding: 0.1rem 0.55rem;
+  font-size: 0.875rem;
 }
 
 .earn-back {
@@ -94,7 +74,7 @@
   color: var(--brand-primary);
   cursor: pointer;
   padding: 0.25rem 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Lend view */
@@ -125,9 +105,9 @@
   border: 1px solid var(--brand-primary);
   color: var(--brand-primary);
   background: none;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.2rem 0.7rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
@@ -156,7 +136,7 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary, transparent);
   color: var(--text-primary, inherit);
   cursor: pointer;
@@ -185,7 +165,7 @@
 .earn-vault-asset,
 .earn-vault-curator {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .earn-vault-numbers,
@@ -207,22 +187,22 @@
 .earn-position-usd,
 .earn-reward-pending {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .earn-position-pnl.up {
   color: var(--brand-primary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .earn-position-pnl.down {
   color: var(--danger-color);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .earn-legend {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
@@ -232,7 +212,7 @@
   align-items: center;
   gap: 0.3rem;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .earn-reward-row {
@@ -241,7 +221,7 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .earn-reward-row .earn-reward-values {
@@ -257,7 +237,7 @@
 
 .earn-rewards-network {
   margin: 0.25rem 0 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -275,15 +255,15 @@
 
 .earn-legacy-note {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
 /* Buttons */
 .earn-btn {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 0.55rem 1.1rem;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   cursor: pointer;
   border: 1px solid var(--border-color);
   background: var(--bg-secondary, transparent);
@@ -314,7 +294,7 @@
   align-items: center;
   gap: 0.3rem;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0.15rem 0 0;
 }
 
@@ -328,7 +308,7 @@
   flex: 1;
   padding: 0.5rem;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-primary, inherit);
   cursor: pointer;
@@ -363,7 +343,7 @@
   align-items: center;
   gap: 0.3rem;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .earn-vault-sheet-facts dd {
@@ -387,7 +367,7 @@
   flex: 1;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary, transparent);
   color: var(--text-primary, inherit);
   font-size: 1rem;
@@ -395,13 +375,13 @@
 
 .earn-input-error {
   color: var(--danger-color);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
 .earn-summary {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   margin: 0 0 0.75rem;
 }
 
@@ -445,26 +425,26 @@
 
 .earn-attribution {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .earn-risk {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   margin: 0;
 }
 
 .earn-docs-link {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Staking (spec 065) — badges + unbonding/ready flags on option/position rows. */
 .staking-badge {
   display: inline-block;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 0.08rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   vertical-align: middle;
   margin-left: 0.35rem;
 }
@@ -478,17 +458,17 @@
 }
 .staking-ready-flag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--success-color);
 }
 .staking-unbonding-flag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--warning-text);
 }
 .earn-disclosure {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   opacity: 0.75;
   margin-top: 0.75rem;
   line-height: 1.4;
@@ -496,7 +476,7 @@
 
 .staking-ready-box {
   border: 1px solid rgba(var(--success-color-rgb), 0.35);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
   margin: 0.5rem 0;
 }
@@ -511,7 +491,7 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   margin: 0.4rem 0;
   line-height: 1.35;
 }

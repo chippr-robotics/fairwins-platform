@@ -141,7 +141,7 @@ export default function VaultCardList({ groups, actingAddress, onOpen }) {
               active={active}
               network={networkLine}
               balance={<VaultCardMeta group={group} />}
-              idleLabel="Tap to open"
+              idleLabel="Open"
               onSelect={() => onOpen(group.address, 'queue')}
             />
           </div>

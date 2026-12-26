@@ -15,6 +15,7 @@
   justify-content: space-between;
 }
 .predict-positions-header h4 {
+  font-size: 1.125rem;
   margin: 0;
 }
 .predict-positions-status {
@@ -33,7 +34,7 @@
 .predict-position {
   align-items: center;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   gap: 0.6rem;
   padding: 0.5rem 0.7rem;
@@ -51,7 +52,7 @@
 .predict-position-sell {
   background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   cursor: pointer;
   font-weight: 600;

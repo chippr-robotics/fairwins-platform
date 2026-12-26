@@ -239,22 +239,18 @@ export default function VouchersPage() {
       <header className="vch-header">
         <h1>Membership Vouchers</h1>
         <p className="vch-sub">
-          A voucher is a transferable token that can be gifted or resold. Redeeming one mints the same
-          soulbound membership you would get by buying directly — it just lets someone else buy it for you, or
-          you resell it if your plans change.
+          Give a voucher as a gift, resell it, or redeem it for a membership. The membership itself cannot
+          be transferred.
+        </p>
+        <p className="vch-sub" role="note" aria-label="Privacy">
+          Buying, transferring and redeeming a voucher are public on-chain. Transferring it to a new wallet and
+          redeeming there avoids a direct link to the wallet that bought it, but the transfer stays visible.
         </p>
       </header>
 
-      <aside className="vch-privacy" role="note" aria-label="Privacy information">
-        <strong>Privacy, honestly:</strong> voucher mints, transfers, and burns are public on-chain. Redeeming
-        from a <em>fresh wallet</em> (one that received the voucher) keeps your membership from being linked to
-        the wallet that bought it — this is pseudonymity, not cryptographic anonymity.
-      </aside>
-
       {!voucherAvailable && (
         <div className="vch-unavailable" role="status">
-          Membership vouchers aren’t available on this network yet. Switch to a supported network or check back
-          after the next deployment.
+          Membership vouchers aren’t available on this network. Switch to a supported network.
         </div>
       )}
 
@@ -299,9 +295,8 @@ export default function VouchersPage() {
 
         {usingFallbackPrices && (
           <p className="vch-warn" role="status">
-            ⚠ Estimated pricing — live tier prices couldn’t be loaded, so these are
-            fallback estimates and may differ from the on-chain price. Confirm the
-            exact amount in your wallet.
+            Estimated pricing: live prices couldn’t be loaded, so these may differ from the
+            on-chain price. Confirm the exact amount in your wallet.
           </p>
         )}
 
@@ -401,8 +396,7 @@ export default function VouchersPage() {
         <h2 id="vch-redeem-h">Redeem a voucher</h2>
         <p className="vch-help">
           Redeeming burns the voucher and grants the membership to <strong>this connected wallet</strong>
-          {account ? ` (${account.slice(0, 6)}…${account.slice(-4)})` : ''}. To keep it private, redeem from a
-          fresh wallet that you transferred the voucher to.
+          {account ? ` (${account.slice(0, 6)}…${account.slice(-4)})` : ''}.
         </p>
 
         <div className="vch-myvouchers-head">

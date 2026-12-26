@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom'
 
 // Mock the heavy children so we render just the LandingPage (incl. its footer).
 vi.mock('../components/Header', () => ({ default: () => <div data-testid="header" /> }))
-vi.mock('../components/fairwins/LiveStats', () => ({ default: () => <div data-testid="livestats" /> }))
 vi.mock('../hooks/useChainTokens', () => ({
   useChainTokens: () => ({ native: 'ETH', networkName: 'Test' }),
 }))

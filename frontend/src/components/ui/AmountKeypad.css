@@ -69,13 +69,11 @@
   gap: 0.25rem;
   padding: 0.1rem 0.55rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 /* Host-provided currency control slotted under the amount, in place of the
@@ -99,8 +97,6 @@
   color: var(--text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   text-align: center;
   text-align-last: center;
 }
@@ -112,7 +108,7 @@
 .amount-keypad .amount-keypad-token-slot select:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* ── Number pad ────────────────────────────────────────────────────── */
@@ -136,7 +132,7 @@
   padding: 0.3rem;
   background: transparent;
   border: none;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   color: var(--text-primary);
   font-family: inherit;
   font-size: 2.3rem;
@@ -153,7 +149,6 @@
 }
 
 .amount-keypad-key:active:not(:disabled) {
-  transform: scale(0.97);
   background: rgba(var(--brand-primary-rgb), 0.18);
 }
 
@@ -180,9 +175,6 @@
 @media (prefers-reduced-motion: reduce) {
   .amount-keypad-key {
     transition: none;
-  }
-  .amount-keypad-key:active:not(:disabled) {
-    transform: none;
   }
 }
 

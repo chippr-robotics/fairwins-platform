@@ -72,7 +72,7 @@ function HomePreferencesPanel() {
     currencyOptions.find((o) => o.value === kind)?.label,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
 
   return (
     <AccordionSection

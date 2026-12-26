@@ -1,4 +1,4 @@
-/* Polymarket ticker crawler. Colors are driven by the shared theme variables
+/* One sideways-scrolling row of Polymarket markets. Colors are driven by the shared theme variables
    (which flip with .theme-light / .theme-dark) so the row stays legible in both
    modes — the earlier hard-coded near-white values were invisible on the light
    porcelain background. */
@@ -8,25 +8,11 @@
 }
 
 .pm-ticker {
-  overflow: hidden;
+  overflow-x: auto;
   width: 100%;
   padding: 0.35rem 0;
   border-top: 1px solid var(--border-color);
   border-bottom: 1px solid var(--border-color);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-}
-
-.pm-ticker-track {
-  display: flex;
-  width: max-content;
-  animation: pm-ticker-crawl 32s linear infinite;
-}
-
-.pm-ticker:hover .pm-ticker-track,
-.pm-ticker:focus-within .pm-ticker-track,
-.pm-ticker--paused .pm-ticker-track {
-  animation-play-state: paused;
 }
 
 .pm-ticker-group {
@@ -42,11 +28,9 @@
 }
 
 .pm-ticker-label {
-  color: var(--brand-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .pm-ticker-item {
@@ -57,7 +41,7 @@
   border: none;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   padding: 0;
   text-align: left;
   text-decoration: underline;
@@ -86,7 +70,7 @@
   border-radius: var(--radius-full);
   background: rgba(var(--brand-primary-rgb), 0.16);
   color: var(--brand-primary);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   text-decoration: none;
@@ -126,7 +110,7 @@
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   padding: 0.4rem 0.5rem;
   text-align: left;
   white-space: normal;
@@ -145,25 +129,6 @@
   padding-top: 0.4rem;
   border-top: 1px solid var(--border-color);
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
-}
-
-@keyframes pm-ticker-crawl {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pm-ticker {
-    overflow-x: auto;
-  }
-
-  .pm-ticker-track {
-    animation: none;
-  }
-
-  .pm-ticker-group[aria-hidden='true'] {
-    display: none;
-  }
 }

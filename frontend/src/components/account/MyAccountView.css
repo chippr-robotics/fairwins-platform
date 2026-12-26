@@ -26,13 +26,14 @@
   /* Bleed over the host panel's padding so scrolling content disappears
      cleanly under the frozen block instead of peeking out beside it. */
   margin: calc(-1 * var(--my-account-bleed)) calc(-1 * var(--my-account-bleed)) 0;
-  padding: 16px var(--my-account-bleed) 8px;
-  border-bottom: 1px solid var(--border-color);
+  padding: 16px var(--my-account-bleed) 0;
 }
 
 @media (max-width: 768px) {
   .my-account-sticky {
     --my-account-bleed: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
   }
 }
 
@@ -48,51 +49,15 @@
    so it sits directly above them. Text tokens only, never color-alone. */
 .my-account-partial {
   margin: 0 0 8px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, var(--text-secondary));
 }
 
-/* Desktop view switcher — same shape as the Transfer section's .pt-tabs.
-   Hidden on mobile, where WalletPage's bottom icon bar (SectionIconNav)
-   carries the same three views: exactly one switcher per width (FR-007). */
-.my-account-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
-  background: var(--bg-secondary);
-  width: fit-content;
-}
-
-.my-account-tab {
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--radius-sm, 4px);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background var(--transition-fast, 0.15s), color var(--transition-fast, 0.15s);
-}
-
-.my-account-tab:hover {
-  color: var(--text-primary);
-}
-
-.my-account-tab.active {
-  background: var(--primary-button);
-  color: var(--primary-button-text);
-}
-
-.my-account-tab:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-}
-
+/* The view switcher is hidden on mobile, where WalletPage's bottom icon bar
+   (SectionIconNav) carries the same three views: exactly one switcher per
+   width (FR-007). */
 @media (max-width: 768px) {
-  .my-account-tabs {
+  .my-account-tabs.section-tabs {
     display: none;
   }
 }

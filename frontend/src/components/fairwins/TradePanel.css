@@ -27,52 +27,18 @@
   box-shadow: none;
 }
 
-/* Header */
-.trade-header {
-  margin-bottom: 1.1rem;
-}
-
-.trade-title-row {
+.trade-terms {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+  color: var(--trade-text-2);
 }
 
-/* Venue + session-rail badge sit together on the header's trailing edge; they
-   wrap under the title rather than squeezing it on narrow screens. */
-.trade-title-tags {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
-.trade-header h2 {
-  margin: 0;
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--trade-text);
-}
-
-.trade-venue {
-  font-size: 0.7rem;
+.trade-terms-gasless {
+  color: var(--success-text, var(--trade-text-2));
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--trade-text-2);
-  background: var(--trade-surface-2);
-  border: 1px solid var(--trade-border);
-  border-radius: 999px;
-  padding: 0.2rem 0.6rem;
-}
-
-.trade-subtitle {
-  margin: 0.35rem 0 0;
-  font-size: 0.82rem;
-  color: var(--trade-text-2);
 }
 
 /* Empty / disconnected states */
@@ -80,7 +46,7 @@
   padding: 2rem 1rem;
   text-align: center;
   color: var(--trade-text-2);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Order notes — what the acting account means for THIS order (multisig proposal,
@@ -89,31 +55,8 @@
    menu, and each leg's balance sits on its own pay/receive card. */
 .trade-note {
   margin: 0 0 0.6rem;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--trade-text-2);
-}
-
-/* Session/fee badges */
-.trade-badge {
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border-radius: 999px;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid var(--trade-border);
-  color: var(--trade-text-2);
-  background: var(--trade-surface);
-}
-
-.trade-badge-gasless {
-  color: var(--trade-success);
-  border-color: var(--trade-success);
-}
-
-.trade-badge-proposal {
-  color: var(--trade-accent);
-  border-color: var(--trade-accent);
 }
 
 /* Order controls grid (order type / price type / limit price / term) */
@@ -137,8 +80,6 @@
   gap: 0.3rem;
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--trade-text-2);
 }
 
@@ -148,8 +89,8 @@
   padding: 0.5rem 0.6rem;
   background: var(--trade-surface-2);
   border: 1px solid var(--trade-border);
-  border-radius: 9px;
-  font-size: 0.9rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--trade-text);
 }
@@ -164,11 +105,12 @@
   border-color: var(--trade-accent);
 }
 
-.trade-field-static {
-  padding: 0.5rem 0.1rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--trade-text);
+.trade-field-note {
+  align-self: end;
+  margin: 0;
+  padding: 0.5rem 0;
+  font-size: 0.8125rem;
+  color: var(--trade-text-2);
 }
 
 /* Order ticket legs */
@@ -182,7 +124,7 @@
   padding: 0.85rem 0.95rem;
   background: var(--trade-surface-2);
   border: 1px solid var(--trade-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   transition: border-color 0.15s;
 }
 
@@ -197,11 +139,10 @@
   margin-bottom: 0.5rem;
 }
 
-.trade-leg-top label {
+.trade-leg-top label,
+.trade-leg-top > span:first-child {
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--trade-text-2);
 }
 
@@ -220,7 +161,7 @@
    network, the logo badge alone is too subtle to carry it. */
 .trade-leg-network {
   margin: 0.5rem 0 0;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--trade-text-3);
 }
 
@@ -263,9 +204,9 @@
   padding: 0.4rem 0.7rem;
   background: var(--trade-surface);
   border: 1px solid var(--trade-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--trade-text);
   cursor: pointer;
 }
@@ -276,8 +217,8 @@
   background: transparent;
   color: var(--trade-accent);
   border: 1px solid var(--trade-border);
-  border-radius: 7px;
-  font-size: 0.68rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -308,8 +249,8 @@
   background: var(--trade-surface);
   border: 3px solid var(--trade-surface);
   outline: 1px solid var(--trade-border);
-  border-radius: 10px;
-  font-size: 0.9rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--trade-text);
   cursor: pointer;
@@ -327,7 +268,7 @@
   padding: 0.5rem 0.85rem;
   background: var(--trade-surface-2);
   border: 1px solid var(--trade-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
 }
@@ -338,7 +279,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.4rem 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   border-bottom: 1px solid var(--trade-border);
 }
 
@@ -383,17 +324,17 @@ button.trade-rate .trade-summary-val {
 }
 
 .trade-route-fee {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--trade-text-2);
   background: var(--trade-surface);
   border: 1px solid var(--trade-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.1rem 0.45rem;
 }
 
 .trade-route-network {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--trade-text-2);
 }
@@ -415,18 +356,18 @@ button.trade-rate .trade-summary-val {
 .trade-slippage-select {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--trade-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--trade-surface);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--trade-text);
 }
 
 .trade-impact-warning {
   margin-top: 0.6rem;
   padding: 0.6rem 0.8rem;
-  font-size: 0.78rem;
-  border-radius: 9px;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--trade-danger) 10%, transparent);
   color: var(--trade-danger);
   border: 1px solid var(--trade-danger);
@@ -440,7 +381,7 @@ button.trade-rate .trade-summary-val {
   background: var(--primary-button);
   color: var(--primary-button-text);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
@@ -449,8 +390,6 @@ button.trade-rate .trade-summary-val {
 
 .trade-execute-btn:hover:not(:disabled) {
   background: var(--trade-accent-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
 }
 
 .trade-execute-btn:disabled {
@@ -463,7 +402,7 @@ button.trade-rate .trade-summary-val {
 /* Session note under the execute button (passkey ceremony + sponsorship) */
 .trade-session-note {
   margin: 0.6rem 0 0;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--trade-text-2);
   text-align: center;
 }
@@ -472,7 +411,7 @@ button.trade-rate .trade-summary-val {
    network the order will run on before they act. */
 .trade-switch-note {
   margin: 0.9rem 0 0.6rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--trade-text-2);
 }
@@ -481,8 +420,8 @@ button.trade-rate .trade-summary-val {
 .trade-message {
   margin-top: 0.75rem;
   padding: 0.8rem 0.9rem;
-  border-radius: 9px;
-  font-size: 0.82rem;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
   border: 1px solid transparent;
 }
 
@@ -514,17 +453,9 @@ button.trade-rate .trade-summary-val {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--trade-text-2);
-}
-
-.trade-attribution-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--trade-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--trade-accent) 20%, transparent);
 }
 
 .trade-links {
@@ -533,7 +464,7 @@ button.trade-rate .trade-summary-val {
 }
 
 .trade-link {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--trade-accent);
   text-decoration: none;
@@ -550,7 +481,7 @@ button.trade-rate .trade-summary-val {
      a brokerage ticket. */
   .trade-amount-input,
   .trade-receive-value {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
   }
 
   .trade-footer {

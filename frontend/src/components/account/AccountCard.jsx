@@ -4,8 +4,7 @@
  * must use this rather than drawing its own). Every kind — personal, multisig, recovered,
  * hardware — gets the same layout; the kind is a tag, not a different card.
  *
- * The card is a soft glass layer (AccountCard.css) and renders the member's cosmetics from the
- * device-local profile store: tint + pattern as data attributes the CSS interprets, the picture
+ * The card renders the member's cosmetics from the device-local profile store: tint + pattern as data attributes the CSS interprets, the picture
  * through AccountAvatar. Cosmetics are presentation only — nothing here reads them for logic.
  *
  * The card itself is the listbox OPTION (a single button, no nested interactive elements); the
@@ -25,7 +24,7 @@ import {
 import { ACCOUNT_KIND_LABEL } from '../../lib/account/accountKinds'
 import './AccountCard.css'
 
-export default function AccountCard({ account, active = false, network = null, balance = null, onSelect, idleLabel = 'Tap to use' }) {
+export default function AccountCard({ account, active = false, network = null, balance = null, onSelect, idleLabel = 'Use this account' }) {
   const revision = useSyncExternalStore(subscribeAccountProfiles, getAccountProfilesRevision)
   const profile = useMemo(
     () => getAccountProfile(account.address),
@@ -76,7 +75,7 @@ AccountCard.propTypes = {
   /** Pre-rendered balance node for the active card, or null. */
   balance: PropTypes.node,
   onSelect: PropTypes.func,
-  /** What tapping a non-active card does — 'Tap to use' switches accounts (carousel); a host that
+  /** What tapping a non-active card does — 'Use this account' switches accounts (carousel); a host that
    *  opens something else (spec 102: the vault sheet) says so instead. */
   idleLabel: PropTypes.string,
 }

@@ -1,5 +1,5 @@
-/* Spec 086 — the shared account card: a soft glass layer over the app chrome, carrying the
-   member's tint + pattern cosmetics. Tokens live in theme.css (--glass-*, --card-tint-*).
+/* Spec 086 — the shared account card, carrying the member's tint + pattern cosmetics. Tint tokens
+   live in theme.css (--card-tint-*).
 
    Selector note: the chrome block is written `.account-card[data-tint]` (0,2,0) deliberately —
    the attribute is always present, and the extra specificity is what keeps App.css's mobile
@@ -7,33 +7,26 @@
    AccountCardsCarousel.css documents. */
 
 .account-card[data-tint] {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
   text-align: left;
   padding: 0.9rem 1rem;
-  border-radius: var(--radius-lg, 12px);
-  border: 1px solid var(--glass-border);
-  border-left: 4px solid var(--card-accent, var(--brand-primary));
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
   background:
-    linear-gradient(135deg, rgba(var(--card-tint, 127, 127, 127), var(--card-tint-alpha, 0)) 0%, transparent 65%),
+    linear-gradient(rgba(var(--card-tint, 127, 127, 127), var(--card-tint-alpha, 0)) 0 0),
     var(--card-pattern, none),
-    var(--glass-bg-solid);
-  box-shadow: var(--glass-shadow, 0 8px 32px rgba(31, 41, 51, 0.14));
+    var(--surface-color);
   color: var(--text-primary);
   overflow: hidden;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast, 0.15s ease),
-    box-shadow var(--transition-fast, 0.15s ease),
-    transform var(--transition-fast, 0.15s ease);
+  transition: border-color var(--transition-fast, 0.15s ease);
 }
 
 .account-card[data-tint]:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15)), var(--glass-shadow, 0 8px 32px rgba(31, 41, 51, 0.14));
+  border-color: var(--brand-primary);
 }
 
 .account-card[data-tint]:focus-visible {
@@ -41,37 +34,9 @@
   outline-offset: 2px;
 }
 
-/* Real glass where the browser can composite it; the solid translucent bg above is the fallback. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .account-card[data-tint] {
-    background:
-      linear-gradient(135deg, rgba(var(--card-tint, 127, 127, 127), var(--card-tint-alpha, 0)) 0%, transparent 65%),
-      var(--card-pattern, none),
-      var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
-    backdrop-filter: blur(var(--glass-blur, 14px)) saturate(1.15);
-  }
-}
-
-/* Top highlight line — the "glass edge". */
-.account-card[data-tint]::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--glass-highlight), transparent);
-  pointer-events: none;
-}
-
-/* --- kind accent (left edge) --- */
-.account-card--vault[data-tint] { --card-accent: var(--brand-secondary); }
-.account-card--legacy[data-tint] { --card-accent: var(--semantic-warning); }
-.account-card--hardware[data-tint] { --card-accent: var(--brand-accent); }
-
 .account-card[data-tint].is-active {
   border-color: var(--brand-primary);
-  border-left-color: var(--brand-primary);
-  box-shadow: 0 0 0 2px var(--brand-primary), var(--glass-shadow, 0 8px 32px rgba(31, 41, 51, 0.14));
+  box-shadow: 0 0 0 1px var(--brand-primary);
 }
 
 /* --- member tints (ids from accountProfilesStore; colors from theme.css) --- */
@@ -82,7 +47,7 @@
 .account-card[data-tint='rose'] { --card-tint: var(--card-tint-rose); --card-tint-alpha: 0.2; }
 .account-card[data-tint='slate'] { --card-tint: var(--card-tint-slate); --card-tint-alpha: 0.26; }
 
-/* --- member patterns: neutral mid-gray strokes at low alpha so one drawing reads on glass in
+/* --- member patterns: neutral mid-gray strokes at low alpha so one drawing reads on the card in
        BOTH themes (a data-URI cannot consume a CSS variable). --- */
 .account-card[data-pattern='waves'] {
   --card-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='24'%3E%3Cpath d='M0 12 Q 9 2 18 12 T 36 12 T 54 12 T 72 12' fill='none' stroke='rgba(127,127,127,0.16)' stroke-width='1.5'/%3E%3C/svg%3E");
@@ -116,20 +81,13 @@
 }
 
 .account-card-kind {
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 0.18rem 0.55rem;
-  border-radius: var(--radius-full, 9999px);
-  border: 1px solid var(--border-color);
-  background: var(--glass-bg);
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
 .account-card-label {
-  font-weight: 700;
-  font-size: 1.02rem;
+  font-weight: 600;
+  font-size: 1rem;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -143,15 +101,13 @@
 }
 
 .account-card-balance-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
 .account-card-balance-value {
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -161,7 +117,7 @@
   justify-content: space-between;
   width: 100%;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -178,7 +134,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 

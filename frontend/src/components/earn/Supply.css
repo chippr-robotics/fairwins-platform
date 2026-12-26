@@ -25,12 +25,11 @@
 .supply-note {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
 .supply-note {
-  border-left: 3px solid var(--border-color);
   padding-left: 0.6rem;
 }
 
@@ -43,7 +42,7 @@
 .supply-availability-details > summary {
   cursor: pointer;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   list-style-position: inside;
   padding: 0.2rem 0;
 }
@@ -51,7 +50,7 @@
 .supply-availability-details > summary:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .supply-availability-details[open] > .supply-availability {
@@ -75,7 +74,7 @@
   min-width: 0;
   padding: 0 0.6rem;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-secondary, transparent);
 }
 
@@ -100,7 +99,7 @@
   background: none;
   color: var(--text-primary, inherit);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   min-height: 36px;
 }
 
@@ -121,11 +120,11 @@
   border: 1px solid var(--border-color);
   background: none;
   color: var(--text-secondary);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.35rem 0.75rem;
   min-height: 36px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
@@ -138,7 +137,7 @@
 .supply-result-count {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .supply-no-match {
@@ -179,9 +178,7 @@
   /* Longhand, not the `border-left` shorthand: an undefined brand token would make
      the whole shorthand invalid and take the border with it, leaving a borderless
      row. This way the accent can only lose its colour, never the row its edge. */
-  border-left-width: 3px;
-  border-left-color: var(--brand-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary, transparent);
   color: var(--text-primary, inherit);
   text-align: left;
@@ -190,10 +187,6 @@
 
 button.supply-row {
   cursor: pointer;
-}
-
-.supply-row.bridge {
-  border-left-color: var(--text-secondary);
 }
 
 button.supply-row:hover,
@@ -206,7 +199,6 @@ button.supply-row:focus-visible {
 .supply-row-closed {
   border-style: dashed;
   border-left-style: solid;
-  border-left-color: var(--text-secondary);
   background: transparent;
 }
 
@@ -240,16 +232,14 @@ button.supply-row:focus-visible {
 .supply-row-total-value {
   display: block;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 
 .supply-row-total-label,
 .supply-row-facts {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
@@ -276,12 +266,10 @@ button.supply-row:focus-visible {
 
 .supply-row-chip {
   display: inline-block;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.15rem 0.5rem;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.65rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid currentColor;
   white-space: nowrap;
@@ -312,9 +300,9 @@ button.supply-row:focus-visible {
 
 .supply-kind-badge {
   display: inline-block;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.1rem 0.5rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid currentColor;
 }
@@ -360,7 +348,7 @@ button.supply-row:focus-visible {
   align-items: center;
   gap: 0.3rem;
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .supply-facts dd,
@@ -384,15 +372,13 @@ button.supply-row:focus-visible {
 .supply-estimate-flag {
   font-weight: 400;
   color: var(--text-secondary);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.75rem;
 }
 
 .supply-estimate-legend {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 /* --- risk, state ---------------------------------------------------------- */
@@ -400,13 +386,13 @@ button.supply-row:focus-visible {
 .supply-card-risk,
 .supply-card-state {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--text-secondary);
 }
 
 .supply-card-state {
-  border-left: 3px solid var(--danger-color);
+  border: 1px solid var(--danger-color);
   padding-left: 0.6rem;
 }
 
@@ -418,7 +404,7 @@ button.supply-row:focus-visible {
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .supply-position-head {

@@ -244,7 +244,7 @@ describe('describeRail', () => {
   it('never claims gasless for an unsponsored passkey batch', () => {
     const d = describeRail(GROUP_RAIL.BATCH_PASSKEY, { count: 3, gasless: false, nativeSymbol: 'POL' })
     expect(d.feeLine).toMatch(/you pay/i)
-    expect(d.feeLine).not.toMatch(/gasless/i)
+    expect(d.feeLine).not.toMatch(/sponsored|gasless/i)
   })
 
   it('says a vault batch is one proposal its signers must approve', () => {

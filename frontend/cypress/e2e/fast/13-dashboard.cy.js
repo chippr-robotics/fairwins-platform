@@ -99,8 +99,8 @@ describe('Dashboard', () => {
 
     // The two intent groups are labelled. A group header only renders when it still has a card
     // under it, so these also prove neither group was emptied by the capability filter.
-    cy.contains('.qa-group-eyebrow', 'Start a wager').should('exist')
-    cy.contains('.qa-group-eyebrow', 'Track & share').should('exist')
+    cy.contains('.qa-group-title', 'Start a wager').should('exist')
+    cy.contains('.qa-group-title', 'Track & share').should('exist')
   })
 
   // ---------------------------------------------------------------------------

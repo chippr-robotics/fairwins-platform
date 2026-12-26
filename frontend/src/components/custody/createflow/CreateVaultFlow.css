@@ -3,7 +3,7 @@
 .create-flow__kicker {
   margin: 0 0 0.35rem;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .create-flow__presets {
@@ -18,7 +18,7 @@
   text-align: left;
   padding: 0.85rem 1rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--card-bg);
   color: var(--text-primary);
   cursor: pointer;
@@ -34,13 +34,13 @@
 }
 
 .create-flow__preset-blurb {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
 .create-flow__owners {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0.75rem;
   margin: 0.75rem 0;
 }
@@ -54,7 +54,7 @@
   display: grid;
   gap: 0.3rem;
   margin: 0.75rem 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -62,7 +62,7 @@
 .create-flow__label-field input {
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--text-primary);
 }
@@ -84,7 +84,7 @@
   text-align: left;
   padding: 0.75rem 0.85rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--card-bg);
   color: var(--text-primary);
   min-height: 36px;
@@ -96,13 +96,13 @@
 }
 
 .create-flow__tile-title {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
 .create-flow__tile-value {
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .create-flow__tile-hint {
@@ -116,13 +116,13 @@
   gap: 0.4rem;
   padding: 0.6rem;
   border: 1px dashed var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .create-flow__tile-editor input {
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--text-primary);
 }
@@ -134,7 +134,7 @@
 
 .create-flow__summary {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0.65rem 0.85rem;
   background: var(--surface-raised);
 }
@@ -142,14 +142,14 @@
 .create-flow__summary-chip {
   margin: 0 0 0.35rem;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--accent-color);
 }
 
 .create-flow__summary ul {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -162,7 +162,7 @@
 
 .create-flow .create-flow__network-chip {
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 0.45rem 0.9rem;
   background: var(--card-bg);
   color: var(--text-primary);
@@ -186,7 +186,7 @@
   display: grid;
   gap: 0.25rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.85rem;
   margin: 0.75rem 0;
 }
@@ -198,7 +198,7 @@
 
 .create-flow__preview code,
 .create-flow__done-address {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   word-break: break-all;
 }
 
@@ -216,13 +216,13 @@
   align-items: center;
   gap: 0.5rem;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0.5rem 0.7rem;
 }
 
 .create-flow__status {
   margin-left: auto;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -232,7 +232,7 @@
 
 .create-flow__status-reason {
   flex-basis: 100%;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--error-color);
 }
 
@@ -240,7 +240,7 @@
   display: grid;
   gap: 0.5rem;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
   background: var(--surface-raised);
   margin: 0.75rem 0;
@@ -260,17 +260,17 @@
 .create-flow__pending {
   margin: 0.5rem 0 0.75rem;
   padding-left: 1.1rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--warning-text);
 }
 
 .create-flow__error {
   color: var(--error-color);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .create-flow__note {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -286,5 +286,5 @@
   background: var(--primary-button);
   color: var(--primary-button-text);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }

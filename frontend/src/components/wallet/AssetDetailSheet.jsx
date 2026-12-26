@@ -255,7 +255,7 @@ export default function AssetDetailSheet({ aggregate, onClose }) {
                   {holding.usd == null ? (
                     <span className="asset-sheet-instance-usd">
                       <span aria-hidden="true">—</span>
-                      <span className="portfolio-visually-hidden">price unavailable</span>
+                      <span className="sr-only">price unavailable</span>
                     </span>
                   ) : (
                     <SensitiveValue className="asset-sheet-instance-usd">{formatUsdFull(holding.usd)}</SensitiveValue>

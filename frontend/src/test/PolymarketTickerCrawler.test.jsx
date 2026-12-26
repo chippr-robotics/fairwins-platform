@@ -57,7 +57,6 @@ describe('<PolymarketTickerCrawler />', () => {
     topHolder.results = [singleEvent]
     render(<PolymarketTickerCrawler onSelectMarket={onSelectMarket} />)
 
-    // The interactive (non-clone) copy is a button; the aria-hidden clone is a span.
     fireEvent.click(screen.getByRole('button', { name: 'Will ETH flip BTC?' }))
     expect(onSelectMarket).toHaveBeenCalledTimes(1)
     expect(onSelectMarket.mock.calls[0][0].conditionId).toBe('0xsingle')
@@ -86,10 +85,9 @@ describe('<PolymarketTickerCrawler />', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('shows each market once for assistive tech — the marquee clone is aria-hidden and non-interactive', () => {
+  it('renders each market once, in a row that does not move by itself', () => {
     topHolder.results = [singleEvent]
     render(<PolymarketTickerCrawler onSelectMarket={vi.fn()} />)
-    // One interactive button (real copy); the clone renders as static text.
-    expect(screen.getAllByRole('button', { name: 'Will ETH flip BTC?' })).toHaveLength(1)
+    expect(screen.getAllByText('Will ETH flip BTC?')).toHaveLength(1)
   })
 })

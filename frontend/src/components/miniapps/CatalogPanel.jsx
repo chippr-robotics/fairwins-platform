@@ -433,7 +433,7 @@ function CatalogView({ view = STORE_VIEWS.MARKET }) {
       <div className="miniapp-catalog-header">
         <div className="miniapp-store-hero">
           <div className="miniapp-store-title">
-            <h3>Apps</h3>
+            <h3 className="section-title">Apps</h3>
             {/* The trust badge is a factual claim about THIS listing, so it renders only when the
                 listing is actually verified (spec 077 FR-002) — never over a stale snapshot, an
                 outage, or a registry gap. */}

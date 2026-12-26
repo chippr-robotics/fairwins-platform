@@ -46,8 +46,6 @@ import AdminActingLayout from './components/admin/adminActing/AdminActingLayout'
 // dev
 import DevelopmentWarningBanner from './components/ui/DevelopmentWarningBanner'
 import StagingBanner from './components/ui/StagingBanner'
-import StateManagementDemo from './components/StateManagementDemo'
-import { ComponentExamples } from './components/ui'
 import AppLockOverlay from './components/applock/AppLockOverlay'
 import StaleBuildNotice from './components/native/StaleBuildNotice'
 import NativeDeepLinks from './components/native/NativeDeepLinks'
@@ -181,8 +179,6 @@ function AppContent() {
           path="/"
           element={<LandingRoute />}
         />
-        <Route path="/ui-components" element={<ComponentExamples />} />
-        <Route path="/state-demo" element={<StateManagementDemo />} />
 
         {/* Public versioned legal documents (Spec 007) — readable before the entry gate */}
         <Route path="/terms" element={<TermsPage />} />
