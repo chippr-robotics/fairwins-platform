@@ -811,4 +811,3 @@ describe('check()', () => {
     expect(out.error).toBeUndefined()
   })
 })
-

@@ -234,9 +234,12 @@ Web Locks can sign twice from two tabs. A gateway that answers "not taken" and t
 trusted. A session with no transaction signer can only check or wait for `validBefore`. Apps released
 before this change still self-submit after their own 15 s timeout.
 
-Passkey UserOps have the same shape. The self-funded retry after a failed sponsored send carries the
-same nonce, is not attempted when no nonce could be pinned and the first may have landed, and any
-failure of it after a signed first send is reported as unresolved unless the paymaster refused.
+Passkey UserOps have the same shape. A signed send without a clear refusal from the bundler is
+reported as unresolved, never as failed. The self-funded retry is made only after a refusal or silence
+that paying could get past, carries the same nonce, is not made when no nonce could be pinned and the
+first may have landed, and nothing it is told clears an earlier unanswered attempt. A closed passkey
+prompt is not followed by a retry. See `lib/passkey/sendError.js` and
+[transaction-lifecycle.md](./transaction-lifecycle.md).
 
 ## Frontend
 
