@@ -7,6 +7,7 @@ import { payoutMatrixHash } from '../lib/pools/payout'
 import Button from '../components/ui/Button'
 import PoolParticipants from '../components/pools/PoolParticipants'
 import PoolResolutionActions from '../components/pools/PoolResolutionActions'
+import { isIncompleteOutcome } from '../lib/chains/receiptOutcome'
 import './pools.css'
 
 // Creator's device-local rank arrangement (until a cross-member sync channel ships, so other members
@@ -50,6 +51,7 @@ export default function PoolPage() {
   // The connected member's friendly alias ({ label, suffix }) — derived from their wallet address.
   const [myNickname, setMyNickname] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [unsettled, setUnsettled] = useState(false)
   const [voteProgress, setVoteProgress] = useState(null)
 
   // The participant roster (alias cards) + the creator's device-local rank arrangement (addresses).
@@ -168,10 +170,13 @@ export default function PoolPage() {
 
   const run = async (fn) => {
     setNotice(null)
+    setUnsettled(false)
     try {
       await fn()
       await reload()
     } catch (e) {
+      // Unconfirmed and cancelled are not errors; they are not coloured as one.
+      setUnsettled(Boolean(isIncompleteOutcome(e) || e?.cancelled))
       setNotice(e?.shortMessage || e?.message || String(e))
     }
   }
@@ -365,7 +370,9 @@ export default function PoolPage() {
         </section>
       )}
 
-      {notice && <p role="alert" className="form-error" data-testid="pool-notice">{notice}</p>}
+      {notice && (
+        <p role="alert" className={unsettled ? 'pool-unconfirmed' : 'form-error'} data-testid="pool-notice">{notice}</p>
+      )}
     </main>
   )
 }

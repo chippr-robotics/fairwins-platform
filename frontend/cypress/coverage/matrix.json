@@ -881,6 +881,17 @@
             "frontend/cypress/e2e/full/07-manual-resolution.cy.js::RES-18",
             "frontend/cypress/e2e/full/07-manual-resolution.cy.js::RES-19"
           ]
+        },
+        {
+          "id": "intents.unanswered-request",
+          "name": "A relayed request that gets no answer is shown as unknown, is not sent again, and is settled",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
+          "risk": "custody",
+          "tests": [
+            "frontend/cypress/e2e/fast/55-relay-unanswered.cy.js::RU-01"
+          ]
         }
       ]
     },

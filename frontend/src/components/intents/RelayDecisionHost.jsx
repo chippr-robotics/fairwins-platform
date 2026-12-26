@@ -2,10 +2,13 @@
  * The question a member is asked when a relayed request got no answer (B-054). Mounted once in
  * App.jsx; `lib/relay/relayDecision.js` is how the gasless seam reaches it.
  *
- * It never says the request failed, and nothing is sent without a press here.
+ * It never says the request failed, and nothing is sent without a press here. Between questions it
+ * shows one line, not a dialog, saying what is being waited for: a wallet or an unlock window must
+ * stay reachable then.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setRelayDecisionHost } from '../../lib/relay/relayDecision'
+import { NETWORKS } from '../../config/networks'
 import './RelayDecisionHost.css'
 
 const REQUESTS = {
@@ -15,6 +18,7 @@ const REQUESTS = {
   claimPayout: 'claim of your winnings',
   claimRefund: 'refund request',
   declareDraw: 'draw request',
+  revokeDraw: 'withdrawal of your draw request',
   cancelOpen: 'withdrawal of your offer',
   declineWager: 'decline of an offer',
   declareWinner: 'winner declaration',
@@ -24,16 +28,53 @@ const REQUESTS = {
   redeemVoucher: 'voucher redemption',
   poolCreate: 'request to create a pool',
   poolJoin: 'request to join a pool',
+  poolCloseJoining: 'request to close joining',
+  poolCancel: 'request to cancel the pool',
+  poolRefund: 'pool refund request',
+  poolApprove: 'approval of a pool payout',
+  poolProposeOutcome: 'proposed pool payout',
+  poolClaim: 'claim of your pool share',
+}
+
+const networkOf = (chainId) => NETWORKS[Number(chainId)]?.name || `chain ${chainId}`
+const coinOf = (chainId) => NETWORKS[Number(chainId)]?.nativeCurrency?.symbol || null
+
+/** What an earlier request was, in the order shown. A field nobody supplied is not listed. */
+const DETAIL_LABELS = [
+  ['amount', 'Amount'],
+  ['winner', 'Winner'],
+  ['opponent', 'Opponent'],
+  ['recipient', 'Recipient'],
+]
+
+const progressText = ({ kind, chainId }) => {
+  const network = networkOf(chainId)
+  if (kind === 'fallback') {
+    return `Your request was not sent by the relayer. Confirm in your wallet to send it on ${network}; you pay the network fee.`
+  }
+  if (kind === 'send') return `Waiting for your wallet and ${network} to send your request.`
+  if (kind === 'cancel') return `Waiting for your wallet and ${network} to cancel your request.`
+  return `Checking whether your request was sent on ${network}.`
 }
 
 function RelayDecisionHost() {
   // A queue: two call sites can be waiting at once, and each gets its own answer.
   const [queue, setQueue] = useState([])
+  const [progress, setProgress] = useState([])
   const dialogRef = useRef(null)
+  const openerRef = useRef(null)
   const current = queue[0] ?? null
 
   useEffect(
-    () => setRelayDecisionHost((request) => new Promise((resolve) => setQueue((q) => [...q, { request, resolve }]))),
+    () =>
+      setRelayDecisionHost(
+        (request) =>
+          new Promise((resolve) => setQueue((q) => [...q, { request, resolve, askedAt: Date.now() }])),
+        (entry) => {
+          setProgress((list) => [...list, entry])
+          return () => setProgress((list) => list.filter((item) => item !== entry))
+        }
+      ),
     []
   )
 
@@ -48,34 +89,75 @@ function RelayDecisionHost() {
 
   useEffect(() => {
     if (!current) return undefined
-    const previous = document.activeElement
+    // Kept across repeat questions: between them focus may have fallen to the page itself.
+    const active = document.activeElement
+    if (active && active !== document.body) openerRef.current = active
     dialogRef.current?.querySelector('button')?.focus()
-    return () => previous?.focus?.()
-  }, [current])
 
-  if (!current) return null
-  const { action, validBefore, canSend, canCancel, problem } = current.request
-  const what = REQUESTS[action] ?? 'request'
-  const until = new Date(validBefore * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-  // Escape and Tab stay here: the dialog underneath must not close or take focus meanwhile.
-  const onKeyDown = (event) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation()
-      answer('stop')
-    }
-    if (event.key !== 'Tab') return
-    const buttons = [...dialogRef.current.querySelectorAll('button')]
-    const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1]
-    if (document.activeElement === edge) {
+    // On the window, in the capture phase: a dialog underneath must not close or take the key, and
+    // it must still work after a click on the backdrop moved focus off the panel.
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        answer('stop')
+        return
+      }
+      if (event.key !== 'Tab') return
+      event.stopImmediatePropagation()
+      const buttons = [...(dialogRef.current?.querySelectorAll('button') ?? [])]
+      if (!buttons.length) return
+      const at = buttons.indexOf(document.activeElement)
+      const step = event.shiftKey ? -1 : 1
+      const next = at === -1 ? 0 : (at + step + buttons.length) % buttons.length
       event.preventDefault()
-      buttons[event.shiftKey ? buttons.length - 1 : 0].focus()
+      buttons[next].focus()
     }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      if (openerRef.current?.isConnected) openerRef.current.focus()
+    }
+  }, [current, answer])
+
+  const waiting = progress[progress.length - 1]
+
+  return (
+    <>
+      {/* Always mounted, so a screen reader hears the line when it appears. */}
+      <div className="relay-progress" role="status" data-testid="relay-progress">
+        {!current && waiting ? <p className="relay-progress__line">{progressText(waiting)}</p> : null}
+      </div>
+      {current ? <Question dialogRef={dialogRef} item={current} answer={answer} /> : null}
+    </>
+  )
+}
+
+function Question({ dialogRef, item, answer }) {
+  const { action, chainId, validBefore, canSend, canCancel, problem, earlier, sentAt, details } = item.request
+  const what = REQUESTS[action] ?? 'request'
+  const network = networkOf(chainId)
+  const coin = coinOf(chainId)
+  const fee = `You pay the network fee${coin ? ` in ${coin}` : ''}; your wallet shows the amount.`
+  const until = new Date(validBefore * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  // `earlier`: the member just pressed a button, and this asks about a request from before it.
+  const rows = DETAIL_LABELS.filter(([key]) => details?.[key]).map(([key, label]) => [label, details[key]])
+  if (earlier) rows.push(['Network', network])
+  if (earlier && sentAt) {
+    rows.push(['Asked', new Date(sentAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })])
   }
+  // Past its time limit neither sending nor cancelling can do anything but cost a fee.
+  const over = item.askedAt > validBefore * 1000
 
   const option = (choice, label, note) => (
     <li>
-      <button type="button" className="relay-decision__button" onClick={() => answer(choice)} aria-describedby={`relay-decision-${choice}`}>
+      <button
+        type="button"
+        className="relay-decision__button"
+        data-testid={`relay-decision-${choice}-button`}
+        onClick={() => answer(choice)}
+        aria-describedby={`relay-decision-${choice}`}
+      >
         {label}
       </button>
       <p id={`relay-decision-${choice}`} className="relay-decision__note">{note}</p>
@@ -83,30 +165,54 @@ function RelayDecisionHost() {
   )
 
   return (
-    <div className="relay-decision">
+    <div className="relay-decision" onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
       <div
         ref={dialogRef}
         className="relay-decision__panel"
+        data-testid="relay-decision"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="relay-decision-title"
-        aria-describedby="relay-decision-body"
-        onKeyDown={onKeyDown}
+        aria-describedby={[
+          'relay-decision-body',
+          rows.length ? 'relay-decision-details' : null,
+          problem ? 'relay-decision-problem' : null,
+        ].filter(Boolean).join(' ')}
       >
-        <h2 id="relay-decision-title">We could not confirm your request</h2>
+        <h2 id="relay-decision-title">
+          {earlier ? 'We could not confirm an earlier request' : 'We could not confirm your request'}
+        </h2>
         <p id="relay-decision-body">
-          The relayer did not answer, so we do not know whether your {what} was sent. It can still go through until {until}.
+          {earlier ? 'This is about a request you made before, not the one you just started. ' : ''}
+          The relayer did not answer, so we do not know whether your {what} was sent on {network}.{' '}
+          {over
+            ? `Its time limit, ${until}, has passed, but we could not read ${network} to confirm that it did not go through.`
+            : `It can still go through until ${until}.`}
         </p>
-        {problem ? <p className="relay-decision__problem" role="status">{problem}</p> : null}
+        {rows.length ? (
+          <dl id="relay-decision-details" className="relay-decision__details" data-testid="relay-decision-details">
+            {rows.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {problem ? (
+          <p id="relay-decision-problem" className="relay-decision__problem" data-testid="relay-decision-problem">
+            {problem}
+          </p>
+        ) : null}
         <ul className="relay-decision__options">
-          {option('check', 'Check again', 'Asks the relayer and the network. Nothing is sent.')}
-          {canSend
-            ? option('send', 'Send it from my wallet', 'You pay the network fee. It is the same signed request, so it cannot go through twice.')
+          {option('check', 'Check again', `Asks the relayer and ${network}, at no cost. If your request was never sent, your action then carries on, and your wallet asks you before anything is signed or sent.`)}
+          {canSend && !over
+            ? option('send', 'Send it from my wallet', `Sends the same signed request, so it takes effect only once, with any payment you signed for. ${fee}`)
             : null}
-          {canCancel
-            ? option('cancel', 'Cancel it', 'You pay the network fee. Once cancelled, the request cannot go through.')
+          {canCancel && !over
+            ? option('cancel', 'Cancel it', `Once the cancellation is confirmed, the request cannot go through. If the request gets there first, it still takes effect. ${fee}`)
             : null}
-          {option('stop', 'Close', 'Nothing is sent now. The request may still go through.')}
+          {option('stop', 'Close', 'Sends nothing. The request may still go through. To return to it, do the same action again on this device.')}
         </ul>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { throwUnlessSettled } from './relayOutcome'
 import {
   decodeEventLog, encodeFunctionData, keccak256, stringToHex, maxUint256, zeroAddress, zeroHash,
 } from 'viem'
@@ -653,7 +654,7 @@ export function useFriendMarketCreation({ onMarketCreated } = {}) {
           performSelfSubmit,
         })
       }
-      if (runResult?.error) throw runResult.error
+      throwUnlessSettled(runResult)
 
       // Only the self-submit leg guarantees a mined receipt in hand; treat a missing/failed one as a
       // revert exactly as before. A relayed intent may still be pending (no receipt yet) — not a failure.

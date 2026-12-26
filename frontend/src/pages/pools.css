@@ -72,7 +72,8 @@
   border-radius: 999px;
   font-size: 0.85rem;
   background: var(--accent-soft);
-  color: var(--accent);
+  /* The accent on its own soft tint failed AA in light (B-054 a11y scan). */
+  color: var(--text-primary);
 }
 
 .pool-summary-sep { opacity: 0.4; }
@@ -193,3 +194,6 @@
 .pool-claim-advanced { padding-top: 0.5rem; border-top: 1px dashed var(--border-color); }
 .pool-claim-code { margin: 1rem 0; }
 .pool-resolution-notice { margin-top: 0.75rem; }
+
+/* B-054: an unconfirmed or cancelled request is a thing to know, not an error. */
+.pool-unconfirmed { color: var(--warning-text); }

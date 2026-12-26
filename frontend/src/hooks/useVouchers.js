@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { throwUnlessSettled } from './relayOutcome'
 import { encodeFunctionData, decodeEventLog, parseAbiItem, zeroHash } from 'viem'
 import { readContract, normalizeAbi } from '../lib/chains/readContract'
 import { eventScanHandle } from '../lib/chains/eventScan'
@@ -335,7 +336,7 @@ export function useVouchers() {
           return { txHash }
         }
         const result = await voucherTx.run(tokenId, termsHash)
-        if (result?.error) throw result.error
+        throwUnlessSettled(result)
         setLastTxHash(result.txHash || lastTxHash)
         setStatus('success')
         return { txHash: result.txHash || lastTxHash }

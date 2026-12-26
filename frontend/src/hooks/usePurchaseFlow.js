@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useMemo } from 'react'
+import { throwUnlessSettled } from './relayOutcome'
 import { purchaseRoleWithStablecoin, checkApprovalNeeded, checkApprovalNeededForAddress, resolveMembershipIntentParams } from '../utils/blockchainService'
 import { ensureKeyRegistered } from '../utils/keyRegistryService'
 import { useGaslessWrite } from '../lib/relay/useGaslessWrite'
@@ -88,6 +89,8 @@ export function usePurchaseFlow(deps = {}) {
   // Spec 126: a step's frame transaction may have taken effect in part. No retry from here.
   const [incompleteOutcome, setIncompleteOutcome] = useState(false)
   const incompleteRef = useRef(false)
+  // B-054: unconfirmed, but kept on this device, so running the step again asks about it first.
+  const [resumable, setResumable] = useState(false)
 
   const paramsRef = useRef(null)
   const [purchaseReceipt, setPurchaseReceipt] = useState(null)
@@ -229,7 +232,7 @@ export function usePurchaseFlow(deps = {}) {
           const ip = await resolveMembershipIntentParams(signerForRun(), p.roleName, p.tier, p.action, p.termsHash)
           const tx = p.action === 'upgrade' ? upgradeTx : (p.action === 'extend' ? extendTx : purchaseTx)
           const result = await tx.run(ip)
-          if (result?.error) throw result.error
+          throwUnlessSettled(result)
           receipt = result
         }
         setPurchaseReceipt(receipt)
@@ -282,8 +285,9 @@ export function usePurchaseFlow(deps = {}) {
       setKeyRegOutcome(wasNew ? 'success' : 'skipped')
       setStatus('succeeded')
     } catch (err) {
-      incompleteRef.current = isIncompleteOutcome(err)
+      incompleteRef.current = isIncompleteOutcome(err) && !err.resumable
       setIncompleteOutcome(incompleteRef.current)
+      setResumable(Boolean(err?.resumable))
       markFailed(err?.message || 'Step failed')
       setStatus('failed')
     }
@@ -303,6 +307,7 @@ export function usePurchaseFlow(deps = {}) {
     invalidatedRef.current = null
     incompleteRef.current = false
     setIncompleteOutcome(false)
+    setResumable(false)
     setStatus('running')
 
     // Vault rail: the approve leg lives INSIDE the proposed batch, so there is no separate
@@ -384,6 +389,7 @@ export function usePurchaseFlow(deps = {}) {
     invalidatedRef.current = null
     incompleteRef.current = false
     setIncompleteOutcome(false)
+    setResumable(false)
     setSteps([])
     setStatus('idle')
     setKeyRegOutcome(null)
@@ -414,6 +420,7 @@ export function usePurchaseFlow(deps = {}) {
     keyRegOutcome,
     canContinueAnyway,
     incompleteOutcome,
+    resumable,
     purchaseReceipt,
     start,
     retry,

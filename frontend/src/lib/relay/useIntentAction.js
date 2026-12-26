@@ -28,7 +28,8 @@ import { OUTCOME_UNRESOLVED, incompleteOutcomeMessage } from '../chains/receiptO
 import { useCallback, useRef, useState } from 'react'
 import { makeRelayer } from './intentClient'
 import { PaymentUnsupportedOnChain, RelayRejected, RelayerUnavailable } from './errors'
-import { askRelayDecision } from './relayDecision'
+import { askRelayDecision, showRelayProgress } from './relayDecision'
+import { NETWORKS } from '../../config/networks'
 import {
   cancelTransaction,
   findOut,
@@ -63,7 +64,12 @@ const DEFAULT_SETTLE_INTERVAL_MS = 3000
 export const EARLIER_REQUEST_DONE_MESSAGE =
   'Your earlier request went through. Nothing new was sent. Check it before you do this again.'
 
-const CANCELLED_MESSAGE = 'You cancelled the earlier request. Nothing from it can take effect now.'
+/** For a nonce the chain shows as used: that alone does not say whether it was done or cancelled. */
+export const DONE_OR_CANCELLED_MESSAGE =
+  'Your earlier request was either done or cancelled, and we cannot tell which. Nothing new was sent. ' +
+  'Check your history and your wallet activity on this network before you do this again.'
+
+const CANCELLED_MESSAGE = 'The request is cancelled and can no longer go through. You can start again.'
 
 /** Lives for the tab: a second tap while the first is still being sent must not sign a copy. */
 const sending = new Set()
@@ -81,11 +87,24 @@ function unsettledError(message) {
 }
 
 function unansweredMessage(intent) {
-  const until = new Date(Number(intent.validBefore) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  return (
-    `The relayer did not answer, so we do not know whether your request was sent. It can still go through until ${until}. ` +
-    'Check before you do it again. Starting the same action here lets you check it, send it from your wallet, or cancel it.'
-  )
+  const ends = Number(intent.validBefore) * 1000
+  const at = new Date(ends).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const network = NETWORKS[Number(intent.chainId)]?.name || `chain ${intent.chainId}`
+  const state =
+    Date.now() > ends
+      ? `Its time limit (${at}) has passed, but we could not confirm on ${network} that it did not go through.`
+      : `It may have been sent, and it can still go through on ${network} until ${at}.`
+  return `We could not confirm your request. ${state} To check it again, do the same action here on this device. Nothing new is signed until it is settled.`
+}
+
+/** What the wallet said, short enough to read on a phone. */
+function walletProblem(e) {
+  if (e?.code === 4001 || e?.code === 'ACTION_REJECTED' || /user (rejected|denied)/i.test(e?.message || '')) {
+    return 'You declined it in your wallet, so nothing was sent from your wallet.'
+  }
+  const said = String(e?.shortMessage || e?.message || '').split('\n')[0]
+  const short = said.length > 160 ? `${said.slice(0, 160)}...` : said
+  return `Your wallet did not complete it.${short ? ` It said: ${short}` : ''}`
 }
 
 const ENTRY_SEVERITY = { confirmed: 'success', failed: 'error', expired: 'warning', invalidated: 'info', submitted: 'info' }
@@ -248,6 +267,15 @@ export function useIntentAction({
   const settle = useCallback(
     async (signed, relayer) => {
       setStatus(INTENT_STATUS.CHECKING)
+      const chainId = Number(signed.chainId)
+      // The one notice on screen while nothing is being asked; replaced at each step, removed at the end.
+      let done = () => {}
+      const progress = (kind) => {
+        done()
+        done = kind ? showRelayProgress({ kind, chainId }) : () => {}
+      }
+      try {
+      progress('check')
       let found
       for (let round = 0; round < settleRounds; round += 1) {
         if (round > 0) await sleep(settleIntervalMs)
@@ -257,8 +285,10 @@ export function useIntentAction({
       let problem = null
       for (;;) {
         const cancel = cancelTransaction(signed)
+        progress(null)
         const choice = await askRelayDecision({
           action: signed.action,
+          chainId,
           validBefore: Number(signed.validBefore),
           canSend: typeof sendTransaction === 'function',
           canCancel: typeof sendTransaction === 'function' && !!cancel,
@@ -266,18 +296,23 @@ export function useIntentAction({
         })
         if (choice !== 'check' && choice !== 'send' && choice !== 'cancel') return { kind: 'left' }
         problem = null
+        progress(choice)
         if (choice !== 'check') {
           try {
             const receipt = await sendTransaction(choice === 'send' ? intentTransaction(signed) : cancel, signed)
             return choice === 'send' ? { kind: 'done', txHash: txHashOf(receipt), byMember: true } : { kind: 'cancelled' }
           } catch (e) {
             // A revert here is often the relayed copy having landed first; the chain says.
-            problem = e?.shortMessage || e?.message || 'Your wallet did not send it.'
+            problem = walletProblem(e)
+            progress('check')
           }
         }
         found = await findOut(signed, relayer)
         if (found.kind !== 'pending') return found
-        problem ??= 'Still no answer.'
+        problem ??= 'We checked again and still cannot tell.'
+      }
+      } finally {
+        progress(null)
       }
     },
     [sendTransaction, settleRounds, settleIntervalMs]
@@ -300,6 +335,9 @@ export function useIntentAction({
   const finishUnsettled = useCallback((signed, message, keep = true) => {
     if (!keep) forgetUnsettled(signed)
     const e = unsettledError(message)
+    // Kept on this device: doing the same action again asks about it before anything is signed, so a
+    // surface may leave its button usable.
+    e.resumable = keep
     setStatus(INTENT_STATUS.PENDING)
     setError(e)
     return { via: 'relay', error: e }
@@ -311,7 +349,9 @@ export function useIntentAction({
       unsubmittedRef.current = null
       setStatus(INTENT_STATUS.INVALIDATED)
       emit('invalidated', { uniquenessMarker: signed.uniquenessMarker })
-      return { via: 'relay', status: 'invalidated', error: new Error(CANCELLED_MESSAGE) }
+      const error = new Error(CANCELLED_MESSAGE)
+      error.cancelled = true
+      return { via: 'relay', status: 'invalidated', error }
     },
     [emit]
   )
@@ -465,7 +505,13 @@ export function useIntentAction({
           const found = await settle(signed, relayer)
           if (found.kind === 'not-sent') {
             forgetUnsettled(signed)
-            return await runSelfSubmit('relay-not-submitted', runArgs)
+            // The wallet is about to ask for a fee the member did not expect: say why.
+            const done = showRelayProgress({ kind: 'fallback', chainId: Number(signed.chainId) })
+            try {
+              return await runSelfSubmit('relay-not-submitted', runArgs)
+            } finally {
+              done()
+            }
           }
           if (found.kind === 'done') return finishDone(signed, found)
           if (found.kind === 'cancelled') return finishCancelled(signed)
