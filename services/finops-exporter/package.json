@@ -17,7 +17,7 @@
   "dependencies": {
     "@fairwins/finops-catalogue": "*",
     "@google-cloud/bigquery": "^9.0.2",
-    "ethers": "^6.17.0",
+    "ethers": "^6.18.0",
     "express": "^5.2.1"
   },
   "devDependencies": {
