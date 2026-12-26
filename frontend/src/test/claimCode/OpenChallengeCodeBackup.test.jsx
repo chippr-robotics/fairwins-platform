@@ -14,7 +14,7 @@ vi.mock('../../hooks/useOpenChallengeAccept', () => ({
   useOpenChallengeAccept: () => ({ discover: vi.fn(), accept: vi.fn(), busy: false, error: null }),
 }))
 
-import OpenChallengeModal from '../../components/fairwins/OpenChallengeModal'
+import CreateChallengePanel from '../../components/fairwins/CreateChallengePanel'
 import RecoveryCodesPanel from '../../components/account/RecoveryCodesPanel'
 import { WalletContext } from '../../contexts/WalletContext'
 
@@ -39,12 +39,12 @@ function withWallet(ui) {
   return render(<WalletContext.Provider value={value}>{ui}</WalletContext.Provider>)
 }
 
-describe('OpenChallengeModal — encrypted code backup & recovery (feature 024)', () => {
+describe('CreateChallengePanel — encrypted code backup & recovery (feature 024)', () => {
   beforeEach(() => { createOpenChallenge.mockReset(); localStorage.clear() })
 
   it('auto-saves an encrypted backup after creating (no interaction), then recovers it from the Security panel (spec 037, FR-022)', async () => {
     createOpenChallenge.mockResolvedValue({ code: 'river tiger kite zoo', wagerId: 12n, txHash: '0xabc' })
-    const { unmount } = withWallet(<OpenChallengeModal isOpen onClose={() => {}} />)
+    const { unmount } = withWallet(<CreateChallengePanel embedded onClose={() => {}} />)
 
     // Create the challenge.
     fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Will it rain?' } })

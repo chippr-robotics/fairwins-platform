@@ -502,13 +502,13 @@ Cypress.Commands.add('verifyNetwork', (expectedChainId = Number(Cypress.env('NET
 })
 
 /*
- * WAGERS_PATH, inlined from src/config/appNav.js:74.
+ * WAGERS_PATH, inlined from src/config/appNav.js.
  *
  * Deliberately NOT imported: appNav.js -> config/tenant.js imports the Vite virtual module
  * `virtual:tenant`, and the Cypress preprocessor has no plugin that can resolve it — importing it
  * fails the whole spec bundle. src/test/ guards the real value; this is a copy under test.
  */
-const WAGERS_PATH = '/wallet?tab=paytransfer&view=wagers'
+const WAGERS_PATH = '/app?mode=wager'
 
 /*
  * Resolution-type labels, from FriendMarketsModal.jsx RESOLUTION_TYPE_LABELS. Keyed by the numeric
@@ -539,13 +539,8 @@ Cypress.Commands.add('selectResolutionType', (type) => {
 })
 
 /**
- * Visit the wager surface.
- *
- * Spec 073 moved wager creation off `/fairwins` (which still exists and renders HomeScreen) to
- * Finance > Transfer > Wagers. Every quick-action card — Friends Decide, Oracle Settles, Make an
- * Offer, My Wagers — is rendered by Dashboard, and Dashboard is mounted ONLY by PayTransferPanel
- * under `?view=wagers`. Specs that kept visiting /fairwins were asking a page that had stopped
- * hosting those controls to produce them.
+ * Visit the wager surface: the Wager mode of Payments (spec 127). The mode is in the URL because the
+ * default one is a device preference.
  */
 Cypress.Commands.add('visitWagers', () => {
   cy.visit(WAGERS_PATH)
@@ -681,6 +676,27 @@ Cypress.Commands.add('enterAmountViaKeypad', (baseId, amount) => {
       const want = text === '' ? '0' : text
       expect(digits, `keypad ${baseId} should show ${want}`).to.contain(want)
     })
+})
+
+/**
+ * Fill Payments ▸ Pay and open its confirm step. Say which account to act as before calling this.
+ *
+ * @param {string} to
+ * @param {string|number} amount
+ * @param {string} [asset]  a symbol, matched exactly; the network's stablecoin is the default
+ */
+Cypress.Commands.add('reviewPayment', ({ to, amount, asset }) => {
+  const pay = 'section[aria-label="Pay"]'
+  if (asset) {
+    cy.get(`${pay} .uas-trigger`, { timeout: 40000 }).should('be.enabled').click()
+    // Not `.uas-search` + first(): the search matches network names as well as symbols.
+    cy.contains('.uas-popover [role="option"] .uas-sym', new RegExp(`^${asset}$`), { timeout: 20000 }).click()
+    cy.get(`${pay} .uas-trigger`).should('contain.text', asset)
+  }
+  cy.get('#pay-to', { timeout: 20000 }).clear().type(to, { delay: 0 })
+  cy.enterAmountViaKeypad('pay-amount', amount)
+  cy.contains(`${pay} button`, /^Pay$/, { timeout: 20000 }).should('be.enabled').click()
+  cy.get('[data-testid="pay-confirm"]', { timeout: 20000 }).should('be.visible')
 })
 
 /**

@@ -1,0 +1,76 @@
+/* Payments ▸ Wager: the lists under the open-challenge form (spec 127). */
+
+.home-wager-list {
+  margin-top: 0.75rem;
+}
+
+.home-wager-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.home-wager-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.qa-group-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.quick-action-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+}
+
+.quick-action-card:last-child {
+  border-bottom: 0;
+}
+
+.quick-action-card:hover .quick-action-title {
+  color: var(--accent-color);
+}
+
+.quick-action-card:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.quick-action-icon {
+  display: flex;
+  color: var(--brand-primary);
+}
+
+.quick-action-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-action-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.quick-action-text {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}

@@ -92,6 +92,15 @@ function AmountKeypad({
     else if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key) }
   }, [disabled, press])
 
+  // A copied amount goes through the same rules as typed keys. Anything else is ignored.
+  const handlePaste = useCallback((e) => {
+    if (disabled) return
+    const text = e.clipboardData?.getData('text')?.trim().replace(/,(?=\d{3}(\D|$))/g, '') ?? ''
+    if (!/^\d*(?:\.\d*)?$/.test(text) || !/\d/.test(text)) return
+    e.preventDefault()
+    onChange?.([...text].reduce((acc, key) => applyAmountKey(acc, key, maxFractionDigits), ''))
+  }, [disabled, maxFractionDigits, onChange])
+
   useEffect(() => {
     if (autoFocus) groupRef.current?.focus()
   }, [autoFocus])
@@ -104,10 +113,11 @@ function AmountKeypad({
       ref={groupRef}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
     >
       <div className="amount-keypad-display">
         <div
-          className={`amount-keypad-hero${isZero ? ' is-zero' : ''}`}
+          className={`amount-keypad-hero${isZero ? ' is-zero' : ''}${displayValue.length > 14 ? ' is-very-long' : displayValue.length > 7 ? ' is-long' : ''}`}
           data-testid="amount-keypad-hero"
           id={`${baseId}-hero`}
           aria-hidden="true"

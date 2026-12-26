@@ -30,12 +30,12 @@ const SEND_ERROR_TEXT = {
 }
 
 /**
- * Bitcoin send flow (spec 061, US3 — FR-011…FR-016). Rendered by TransferForm
+ * Bitcoin send flow (spec 061, US3 — FR-011…FR-016). Rendered by PayPanel
  * when the Bitcoin asset is selected; a fully parallel pipeline that never
  * touches the EVM routing (useTransfer). The member always pays the Bitcoin
  * network fee — nothing here may ever claim gasless (FR-015).
  *
- * @param {object} btc       useBitcoinWallet() instance (owned by TransferForm)
+ * @param {object} btc       useBitcoinWallet() instance (owned by PayPanel)
  * @param {number|null} usdPerBtc  BTC/USD for fee/amount context lines (null ⇒ omitted, never faked)
  * @param {function} onSent  optional callback after a successful broadcast
  */

@@ -26,12 +26,9 @@
 // `wallet_switchEthereumChain` / `wallet_addEthereumChain` call across the click.
 //
 // ── THE HONEST DEGRADE THIS FLOW ACTUALLY OWNS ───────────────────────────────
-// The surface the card opens is the wallet's Transfer view (the card's own copy:
-// '"Use" opens the wallet's Transfer surface, where Bitcoin send, receive and
-// balances live'). For the mocked CLASSIC wallet used here, `useBitcoinWallet`'s
+// The surface the card opens is Payments with Bitcoin chosen. For the mocked CLASSIC wallet used here, `useBitcoinWallet`'s
 // availability is structurally 'unavailable' (no passkey to derive from), and
-// TransferForm only ever adds the BTC asset option when `btc.status === 'ready'`
-// (TransferForm.jsx ~L145). [BC-03] reads that back literally: after activating
+// `useSelectableAssets` only adds the BTC option when `btc.status === 'ready'`. [BC-03] reads that back literally: after activating
 // from the card, the asset picker must not fabricate a BTC option for an account
 // that cannot back one — the same "never invent a balance" rule AS-01 proves for
 // a pending read, applied to a whole asset that structurally does not exist here.
@@ -101,7 +98,7 @@ describe('Bitcoin network card activation (spec 061)', () => {
     bitcoinCard('Bitcoin').within(() => {
       cy.get('.network-kind').should('not.exist')
       cy.get('button[aria-label="Use Bitcoin"]').should('exist').and('be.enabled')
-      cy.contains(/Send and receive Bitcoin from Transfer/).should('exist')
+      cy.contains(/Send and receive Bitcoin in Payments/).should('exist')
     })
 
     bitcoinCard('Bitcoin Testnet4').within(() => {
@@ -130,8 +127,8 @@ describe('Bitcoin network card activation (spec 061)', () => {
 
     bitcoinCard('Bitcoin').find('button[aria-label="Use Bitcoin"]').click()
 
-    // The card's own navigation target (openBitcoin -> navigate('/wallet?tab=paytransfer')).
-    cy.location('search', { timeout: 20000 }).should('include', 'tab=paytransfer')
+    // The card's own navigation target (openBitcoin).
+    cy.location('search', { timeout: 20000 }).should('eq', '?mode=pay&chain=bitcoin&token=BTC')
 
     cy.get('@ethRequest').then((spy) => {
       const methods = spy.getCalls().map((call) => call.args[0]?.method)
@@ -144,16 +141,16 @@ describe('Bitcoin network card activation (spec 061)', () => {
     })
   })
 
-  it('[BC-03] bitcoin.network-card-activates — the Transfer surface it opens never fabricates a BTC option for a wallet that cannot back one', () => {
+  it('[BC-03] bitcoin.network-card-activates — the Pay form it opens never fabricates a BTC option for a wallet that cannot back one', () => {
     chainWorld()
     connect()
     cy.visit(NETWORK_URL)
     waitForAccount()
 
     bitcoinCard('Bitcoin').find('button[aria-label="Use Bitcoin"]').click()
-    cy.location('search', { timeout: 20000 }).should('include', 'tab=paytransfer')
+    cy.location('search', { timeout: 20000 }).should('eq', '?mode=pay&chain=bitcoin&token=BTC')
 
-    cy.get('[aria-label="Asset to send"]', { timeout: 20000 }).first().click()
+    cy.get('section[aria-label="Pay"] .uas-trigger', { timeout: 20000 }).click()
     cy.get('[role="option"]', { timeout: 20000 }).should('have.length.at.least', 1)
     // Falsifiable both ways: at least one real (non-Bitcoin) asset is listed, proving
     // the picker actually opened and populated, and none of them is BTC.

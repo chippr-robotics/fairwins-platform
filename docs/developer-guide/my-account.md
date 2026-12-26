@@ -42,7 +42,7 @@ and every recovered legacy account.
 
 Defined once as `ACCOUNT_VIEWS` in `frontend/src/config/appNav.js`
 (`portfolio` — default, `activity`, `stats`) and driven by `?view=` on the
-Account tab (the PayTransferPanel idiom): `/wallet?tab=account&view=stats` is
+Account tab (the TradeSection idiom): `/wallet?tab=account&view=stats` is
 a direct link; unknown values fall back to Portfolio via
 `accountViewFromParam()`.
 

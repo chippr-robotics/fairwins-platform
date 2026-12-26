@@ -2,7 +2,7 @@
 // as, and what is its address here?". Extends the spec-043/062 acting-account seam so the portfolio, Receive,
 // Request, Home actions, and dashboard stats all follow the selected account instead of hardcoding the
 // connected wallet. Transfer and Trade already compute this inline (DexContext.tradingAddress,
-// TransferForm.actingAddress); this hook is the shared, reusable form of that pattern.
+// the send form); this hook is the shared, reusable form of that pattern.
 //
 // It reads WalletContext and CustodyContext DIRECTLY (with null fallbacks) rather than going through
 // useWallet()/useActiveAccount(), so broad surfaces that mount it never hard-crash in isolated component

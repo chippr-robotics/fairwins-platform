@@ -12,7 +12,6 @@ import { ROLES, ROLE_INFO } from '../contexts/RoleContext'
 import { hasRegisteredKey } from '../utils/keyRegistryService'
 import TradeSection from '../components/fairwins/TradeSection'
 import EarnPanel from '../components/earn/EarnPanel'
-import PayTransferPanel from '../components/wallet/PayTransferPanel'
 import CollectiblesPanel from '../components/collectibles/CollectiblesPanel'
 import PredictPanel from '../components/predict/PredictPanel'
 import CustodyPanel from '../components/custody/CustodyPanel'
@@ -80,8 +79,7 @@ const SETTINGS_HASH_ALIASES = {
 // hosts the panels and reads `?tab=` to pick one. WALLET_TABS is the flat list
 // used for deep-link/alias resolution and for the active tab's heading label.
 // (Account / Membership / Network / Settings are reached from the account button;
-// 'custody' is surfaced to users as "Protect" and 'paytransfer' as "Transfer" —
-// the ids stay stable so saved links keep resolving, spec 067 FR-002.)
+// 'custody' is surfaced to users as "Protect". The retired Transfer tab redirects, see WalletRoute.)
 const WALLET_TABS = [
   { id: 'account', label: 'Account' },
   { id: 'membership', label: 'Membership' },
@@ -92,7 +90,6 @@ const WALLET_TABS = [
   { id: 'trade', label: 'Trade' },
   { id: 'collectibles', label: 'Collect' },
   { id: 'predict', label: 'Predict' },
-  { id: 'paytransfer', label: 'Transfer' },
   { id: 'custody', label: 'Protect' },
   { id: 'addressbook', label: 'Address Book' },
   { id: 'reports', label: 'Reporting' },
@@ -109,9 +106,7 @@ const WALLET_TABS = [
 // Spec 073 (FR-009). The Apps nav group collapsed to the single mini-app catalog entry, and both
 // apps that used to live in it are packages now: `?tab=tokens` and `?tab=clearpath` REDIRECT to
 // `/apps/token-mint` (T027) and `/apps/clearpath` (T029) via TAB_REDIRECTS below, so saved deep
-// links land where the feature actually lives. Wagers is absent from both maps and is NOT a
-// package: it moved into the Transfer section as `?tab=paytransfer&view=wagers`, and the legacy
-// `/wagers` route redirects there from App.jsx. This map must stay in parity with the copy in
+// links land where the feature actually lives. This map must stay in parity with the copy in
 // components/nav/AppNavDrawer.jsx.
 
 /**
@@ -465,11 +460,6 @@ function WalletPage() {
                   </div>
                 )}
 
-                {activeTab === 'paytransfer' && (
-                  <div className="paytransfer-section" role="tabpanel">
-                    <PayTransferPanel />
-                  </div>
-                )}
 
                 {activeTab === 'custody' && (
                   <div className="custody-section" role="tabpanel">

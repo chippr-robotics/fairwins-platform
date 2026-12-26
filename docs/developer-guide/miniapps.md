@@ -883,9 +883,8 @@ own copy of those files: two
 edits and a re-publish for every wager fix, with guaranteed drift. That is a worse outcome for
 members than not converting.
 
-Wagers moved into **Finance ▸ Transfer** as a third view beside Transfer and Bridge — the three ways
-money leaves that section (`WAGERS_VIEW` / `WAGERS_PATH` in `frontend/src/config/appNav.js`, rendered
-by `PayTransferPanel.jsx`). `/wagers` redirects there; `WagersPage.jsx` is gone. **The catalog never
+Wagers is the Wager mode of **Payments** (`WAGERS_VIEW` / `WAGERS_PATH` in
+`frontend/src/config/appNav.js`, rendered by `HomeScreen.jsx`; spec 127). `/wagers` redirects there. **The catalog never
 lists Wagers**, because listing a package that does not exist would be the catalog lying about
 absence.
 

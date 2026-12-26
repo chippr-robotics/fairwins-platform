@@ -1,5 +1,5 @@
 /* Take-a-challenge bet summary additions (spec 041). Meaning is carried by text +
-   icon, never color alone (WCAG); layered over FriendMarketsModal/OpenChallengeModal css. */
+   icon, never color alone (WCAG); layered over FriendMarketsModal.css and OpenChallengeModal.css. */
 
 /* The challenge, rendered as plain readable prose (not a JSON code block). */
 .tc-terms-text {

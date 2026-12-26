@@ -133,7 +133,7 @@ describe('NetworkPanel — network selector', () => {
   // Spec 061 + release 1.14.0 task 13 — Bitcoin is a first-class network card, but a
   // non-EVM one (network-registry rule 2): there is still no wagmi chain switch. The
   // card for the app's CURRENT testnet/mainnet mode carries a "Use" action that
-  // deep-links to the Bitcoin wallet surface (Transfer ▸ Send, where the BTC asset
+  // deep-links to the Bitcoin wallet surface (Payments ▸ Pay, where the BTC asset
   // lives); the other side of the pair stays display-only, so exactly one Bitcoin
   // network is ever offered (constitution III cohort rule).
   describe('Bitcoin network cards (spec 061, FR-020 + task 13)', () => {
@@ -174,9 +174,9 @@ describe('NetworkPanel — network selector', () => {
       const mainnetCard = screen.getByText('Bitcoin').closest('.network-card')
       fireEvent.click(within(mainnetCard).getByRole('button', { name: 'Use Bitcoin' }))
       // The Bitcoin surfaces activate per feature (send/receive/portfolio live behind
-      // Transfer) — the app's EVM chain state is untouched and no string id can ever
+      // Payments) — the app's EVM chain state is untouched and no string id can ever
       // reach the wagmi switch path.
-      expect(navigate).toHaveBeenCalledWith('/wallet?tab=paytransfer')
+      expect(navigate).toHaveBeenCalledWith('/app?mode=pay&chain=bitcoin&token=BTC')
       expect(switchChain).not.toHaveBeenCalled()
     })
 

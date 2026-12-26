@@ -6,8 +6,7 @@ import { MAX_GROUP_RECIPIENTS, makeRecipient } from '../../lib/payments/groupPay
 import './GroupPay.css'
 
 /**
- * GroupPayRecipients (release 1.14.0) — rows 2..N of a group payment, shared by Home ▸ Pay and
- * Transfer ▸ Send.
+ * GroupPayRecipients (release 1.14.0) — rows 2..N of a group payment on Payments ▸ Pay.
  *
  * The list is deliberately ADDITIVE: row 1 stays the form's own To/amount fields, untouched, and
  * this component only exists once a member presses "Add another recipient". A member sending to

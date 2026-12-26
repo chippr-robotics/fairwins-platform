@@ -86,7 +86,7 @@
 | 064 | Universal Asset Selector | One asset picker everywhere | Draft |
 | 065 | Earn — Liquid & Delegated Staking | Earn ▸ Stake | Draft |
 | 066 | Staking Fee Router, Admin Controls & Emergency Pause | Staking admin app view | Draft |
-| 067 | Cross-Chain Bridge & Supply Liquidity | Transfer ▸ Bridge, Earn ▸ Supply | Draft (routers deployed on 5 mainnets; admin handoff open, #966) |
+| 067 | Cross-Chain Bridge & Supply Liquidity | Trade ▸ Bridge, Earn ▸ Supply | Draft (routers deployed on 5 mainnets; admin handoff open, #966) |
 | 068 | Protect Multi-Chain Vaults & Advanced Policy Engine | `SafePolicyGuardV2` ordered rules, multi-chain vaults | Draft (shipped) |
 | 069 | Network Settings in the User Panel & Member RPC Endpoints | Member-owned RPC endpoints | **Implemented** |
 | 070 | Safe Receiver — counterparty-segregated receive addresses | Per-counterparty receive addresses | **Draft — paused**, open design issues |
@@ -131,6 +131,7 @@
 | 107 | Keyed RPC Access Without a Published Credential | Keyed RPC without shipping a key | Draft (capacity blocker, #1459) |
 | 108 | Multi-Currency Wrap/Unwrap | Wrap any cohort base coin; asset is the entry point | Reserved — skeleton |
 | 109 | Token news on portfolio and trade surfaces | Advisory news cards + `get_token_news` tool | Draft |
+| 127 | One money screen | Payments is the one place to send, request and wager; Bridge in Trade | Implemented |
 
 Number collisions (`017`, `041`, `050`, `102`, `104`) are pre-gate artifacts frozen in
 `LEGACY_COLLISIONS` under the Spec Registry rule S-04; spec `029` does not exist.

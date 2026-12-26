@@ -4,13 +4,12 @@ import { render, screen, fireEvent } from '@testing-library/react'
 // Spec 064: stub the asset-selector data hook so provider-light home panels render
 // (the real UniversalAssetSelect component still renders, so a11y stays covered).
 vi.mock('../hooks/useSelectableAssets', async () => await import('./helpers/selectableAssetsMock'))
-import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import Button from '../components/ui/Button'
 
-// Mock the open-challenge flow hooks so OpenChallengeModal renders deterministically
+// Mock the open-challenge flow hooks so CreateChallengePanel renders deterministically
 // for the accessibility checks below (no chain/IPFS). Mirrors
-// src/test/claimCode/OpenChallengeModal.test.jsx. vi.mock is hoisted above imports.
+// src/test/claimCode/openChallengeCreate.test.jsx. vi.mock is hoisted above imports.
 const createOpenChallenge = vi.fn()
 const discover = vi.fn()
 const accept = vi.fn()
@@ -22,7 +21,7 @@ vi.mock('../hooks/useOpenChallengeAccept', () => ({
   useOpenChallengeAccept: () => ({ discover, accept, busy: false, error: null }),
 }))
 
-import OpenChallengeModal from '../components/fairwins/OpenChallengeModal'
+import CreateChallengePanel from '../components/fairwins/CreateChallengePanel'
 
 /**
  * Accessibility tests for UI components
@@ -171,65 +170,18 @@ describe('Accessibility Compliance Tests', () => {
 })
 
 /**
- * T044 — Open-challenge modal accessibility (WCAG 2.1 AA).
- *
- * Feature 024 introduces the OpenChallengeModal (Maker/Taker tabs). The take flow asks
- * users to enter a four-word claim code and acknowledge a residual brute-force risk;
- * those surfaces must be screen-reader accessible and must not rely on color alone.
+ * T044 — open-challenge form accessibility (WCAG 2.1 AA). What an open challenge is, and what it
+ * needs, is visible text beside the form (WagerActions), asserted in HomeScreen.test.jsx.
  */
-describe('OpenChallengeModal Accessibility (feature 024, WCAG 2.1 AA)', () => {
+describe('CreateChallengePanel Accessibility (feature 024, WCAG 2.1 AA)', () => {
   beforeEach(() => { createOpenChallenge.mockReset(); discover.mockReset(); accept.mockReset() })
 
-  it('has no axe violations on the create modal', async () => {
-    const { container } = render(<OpenChallengeModal isOpen onClose={() => {}} />)
+  it('has no axe violations on the create form', async () => {
+    const { container } = render(<CreateChallengePanel embedded onClose={() => {}} />)
     const results = await axe(container)
     expect(results).toHaveNoViolations()
   })
 
-  it('has no axe violations with an info bubble open (spec 039 FR-007)', async () => {
-    const { container } = render(<OpenChallengeModal isOpen onClose={() => {}} />)
-    // The per-field InfoTips were removed one by one to conserve space (specs 052/054/058);
-    // the modal-title explainer is the surviving info icon, so use it to exercise the
-    // info-bubble-open a11y state.
-    fireEvent.click(screen.getByRole('button', { name: 'About open challenges' }))
-    expect(screen.getByRole('note')).toBeInTheDocument()
-    expect(await axe(container)).toHaveNoViolations()
-  })
-
-  it('info icons are keyboard operable: focus, Enter opens, Escape closes and restores focus (spec 039 FR-007)', async () => {
-    const user = userEvent.setup()
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
-    // The per-field InfoTips were removed to conserve space (specs 052/054/058); the
-    // modal-title explainer is the surviving info icon for keyboard-operability coverage.
-    const icon = screen.getByRole('button', { name: 'About open challenges' })
-    icon.focus()
-    expect(icon).toHaveFocus()
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('note')).toHaveTextContent(/take the other side/i)
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('note')).not.toBeInTheDocument()
-    expect(icon).toHaveFocus()
-  })
-
-  it('the residual-risk / save-your-code notice is conveyed as TEXT, not color alone', () => {
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
-    // The open-challenge explainer moved behind an info icon (spec 039) to cut
-    // text density, but it is still conveyed as TEXT (not color-only signaling):
-    // reachable on demand from the subtitle's info button.
-    fireEvent.click(screen.getByRole('button', { name: 'About open challenges' }))
-    expect(
-      screen.getByText(/anyone you share the code with can take the other side/i)
-    ).toBeInTheDocument()
-  })
-
-  it('the modal exposes a dialog role and an accessible name', () => {
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
-    // aria-labelledby points at the visible title, giving the dialog an accessible name.
-    expect(dialog).toHaveAttribute('aria-labelledby', 'open-challenge-title')
-    expect(screen.getByText('Open Challenge')).toBeInTheDocument()
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -281,12 +233,12 @@ vi.mock('../hooks/usePolymarketMarket', () => ({
 import { OPEN_RESOLUTION_TYPES } from '../hooks/useOpenChallengeCreate'
 import TakeChallengePanel from '../components/fairwins/TakeChallengePanel'
 
-// Oracle settlement is consolidated into the Open Challenge modal (spec 052/053) as a
+// Oracle settlement is part of the open-challenge form (spec 052/053) as a
 // network-gated resolution path; preselecting it opens the market-search step.
 describe('Oracle open challenge accessibility (spec 041 → consolidated)', () => {
   it('has no axe violations on the market-picker step', async () => {
     const { container } = render(
-      <OpenChallengeModal isOpen initialResolutionType={OPEN_RESOLUTION_TYPES.Polymarket} onClose={() => {}} />
+      <CreateChallengePanel embedded initialResolutionType={OPEN_RESOLUTION_TYPES.Polymarket} onClose={() => {}} />
     )
     const results = await axe(container)
     expect(results).toHaveNoViolations()
@@ -294,7 +246,7 @@ describe('Oracle open challenge accessibility (spec 041 → consolidated)', () =
 
   it('has no axe violations on the configure step (side picker + stake + derived timeline)', async () => {
     render(
-      <OpenChallengeModal isOpen initialResolutionType={OPEN_RESOLUTION_TYPES.Polymarket} onClose={() => {}} />
+      <main><CreateChallengePanel embedded initialResolutionType={OPEN_RESOLUTION_TYPES.Polymarket} onClose={() => {}} /></main>
     )
     fireEvent.click(screen.getByRole('button', { name: /pick market/i }))
     fireEvent.click(screen.getByRole('button', { name: /taking yes/i }))

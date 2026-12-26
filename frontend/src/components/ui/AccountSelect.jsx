@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AccountAvatar from '../account/AccountAvatar'
-
-const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '')
+import { ACCOUNT_KIND_TAG, shortAccountAddr } from '../../hooks/useAccountSwitcher'
+import './AccountSelect.css'
 
 /**
- * "From" account picker for the Transfer form — the connected personal wallet plus any custody vaults from
- * the Protect section (spec: "the from should be a dropdown with any accounts from the protect section").
- * Selecting a vault switches the active sending identity, which turns a send into a threshold-gated
- * proposal (useActiveAccount). Presentational only; identity state lives in the caller.
+ * Which account to act as: the personal wallet, a vault, or a recovered or hardware account. Takes
+ * `accounts` and the chosen id from `useAccountSwitcher`. A lone account is a plain row, because there
+ * is nothing to choose. Presentational: switching belongs to the caller.
  */
-export default function TransferFromSelect({ accounts = [], value, onChange, disabled = false }) {
+export default function AccountSelect({ accounts = [], value, onChange, disabled = false }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
 
   const selected = accounts.find((a) => a.id === value) || accounts[0] || null
-  // A lone personal account with no vaults doesn't need a dropdown — render it as a static row.
   const collapsible = accounts.length > 1
 
   useEffect(() => {
@@ -44,57 +42,56 @@ export default function TransferFromSelect({ accounts = [], value, onChange, dis
   const row = (account) => (
     <>
       <AccountAvatar address={account.address} size={20} />
-      <span className="pt-from-label">
-        {account.label || short(account.address)}
-        {account.kind === 'vault' && <span className="pt-from-tag">Vault</span>}
-        {account.kind === 'legacy' && <span className="pt-from-tag">Recovered</span>}
+      <span className="acct-select-label">
+        {account.label || shortAccountAddr(account.address)}
+        {ACCOUNT_KIND_TAG[account.kind] && <span className="acct-select-tag">{ACCOUNT_KIND_TAG[account.kind]}</span>}
       </span>
-      {account.label && account.label !== short(account.address) && (
-        <span className="pt-from-addr">{short(account.address)}</span>
+      {account.label && account.label !== shortAccountAddr(account.address) && (
+        <span className="acct-select-addr">{shortAccountAddr(account.address)}</span>
       )}
     </>
   )
 
   if (!selected) {
     return (
-      <div className="pt-from">
-        <span className="pt-from-addr">No account</span>
+      <div className="acct-select-static">
+        <span className="acct-select-addr">No account</span>
       </div>
     )
   }
 
   if (!collapsible) {
     return (
-      <div className="pt-from" aria-label="Sending account">
+      <div className="acct-select-static" aria-label="Sending account">
         {row(selected)}
       </div>
     )
   }
 
   return (
-    <div className="pt-select" ref={wrapRef}>
+    <div className="acct-select" ref={wrapRef}>
       <button
         type="button"
-        className="pt-select-trigger pt-from-trigger"
+        className="acct-select-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label="Sending account"
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="pt-from-current">{row(selected)}</span>
-        <span className="pt-select-chevron" aria-hidden="true">▾</span>
+        <span className="acct-select-current">{row(selected)}</span>
+        <span className="acct-select-chevron" aria-hidden="true">▾</span>
       </button>
 
       {open && (
-        <ul className="pt-select-list" role="listbox" aria-label="Sending accounts">
+        <ul className="acct-select-list" role="listbox" aria-label="Sending accounts">
           {accounts.map((account) => (
-            <li key={account.id} className="pt-select-li">
+            <li key={account.id} className="acct-select-li">
               <button
                 type="button"
                 role="option"
                 aria-selected={account.id === selected.id}
-                className={`pt-select-option pt-from-option ${account.id === selected.id ? 'active' : ''}`}
+                className={`acct-select-option ${account.id === selected.id ? 'active' : ''}`}
                 onClick={() => handleSelect(account)}
               >
                 {row(account)}

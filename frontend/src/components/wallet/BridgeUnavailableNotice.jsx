@@ -6,7 +6,7 @@
  * a `role="alert"` block that states what is off, what is unaffected, and offers a
  * retry where retrying can help) rather than inventing a bespoke surface, which is
  * what FR-052 asks for. It is presentational: the decision is made by
- * `useBridgeAvailability`, so the same notice serves the Transfer tab and any other
+ * `useBridgeAvailability`, so the same notice serves the Bridge tab and any other
  * caller with the same vocabulary.
  *
  * Two things it must always get right:

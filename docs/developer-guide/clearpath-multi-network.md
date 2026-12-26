@@ -8,7 +8,7 @@ Portfolio pattern, `usePortfolio.js`) then made the **panel itself** network-agn
 known/tracked DAOs from **every** `clearpath`-capable network **at once**, over each network's own
 read provider, independent of the wallet's currently connected chain. A member only needs to
 switch networks when they take a **write** action (register, track-on-a-registry-network, vote,
-queue, execute, propose) — the same "Switch to X" pattern `TransferForm.jsx` uses for portfolio
+queue, execute, propose) — the same "Switch to X" pattern `PayPanel.jsx` uses for portfolio
 assets on another chain.
 
 This is a **frontend-only** capability: there is **no new or changed on-chain contract**. The

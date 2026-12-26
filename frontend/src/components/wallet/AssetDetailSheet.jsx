@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AssetLogo from './AssetLogo'
 import { NETWORKS } from '../../config/networks'
+import { payAssetPath } from '../../config/appNav'
 import { priceSourceLabel } from '../../lib/portfolio/prices'
 import { isHomeInstance, instanceFormLabel, formatAssetAmount } from '../../lib/portfolio/aggregate'
 import SensitiveValue from '../common/SensitiveValue'
@@ -94,11 +95,11 @@ function actionsFor(instance) {
       to: `/wallet?tab=trade&chain=${asset.chainId}&token=${encodeURIComponent(asset.symbol)}`,
     },
     {
-      id: 'transfer',
-      label: 'Transfer',
+      id: 'pay',
+      label: 'Pay',
       enabled: asset.kind === 'native' || asset.categoryId === 'payment-stablecoins',
-      reason: 'Transfer supports native and stablecoin sends',
-      to: `/wallet?tab=paytransfer&chain=${asset.chainId}&token=${encodeURIComponent(asset.symbol)}`,
+      reason: 'Pay sends coins and stablecoins',
+      to: payAssetPath(asset.chainId, asset.symbol),
     },
     {
       // Earn (spec 050): lend this asset through the Earn section. Enabled

@@ -386,7 +386,7 @@ describe('Wager Creation with Real Transactions', () => {
   it('[CRE-10] Group wager creation is not available', () => {
     connectWalletAndVisit(0)
 
-    // No "Group Wager" entry card on the dashboard.
+    // No "Group Wager" entry on the wager screen.
     cy.contains('.quick-action-card', /group wager/i).should('not.exist')
 
     // And the 1v1 creation form exposes no member-address / group inputs.

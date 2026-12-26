@@ -1,5 +1,5 @@
 /**
- * useWrapNative — the engine behind Transfer ▸ Wrap.
+ * useWrapNative — the engine behind Trade ▸ Wrap.
  *
  * What is pinned here is the part a member can lose money or trust on:
  *

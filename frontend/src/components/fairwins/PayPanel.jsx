@@ -6,6 +6,7 @@ import AddressInput from '../ui/AddressInput'
 import AddressBookButton from '../ui/AddressBookButton'
 import QRScanner from '../ui/QRScanner'
 import UniversalAssetSelect from '../ui/UniversalAssetSelect'
+import AccountSelect from '../ui/AccountSelect'
 import BitcoinSendPanel from '../wallet/BitcoinSendPanel'
 import GroupPayRecipients from '../wallet/GroupPayRecipients'
 import { GroupPayBreakdown, GroupPayOutcomes } from '../wallet/GroupPaySummary'
@@ -13,6 +14,7 @@ import { useWallet } from '../../hooks'
 import { useTransfer } from '../../hooks/useTransfer'
 import { useSelectableAssets } from '../../hooks/useSelectableAssets'
 import { useEffectiveAccount } from '../../hooks/useEffectiveAccount'
+import { useAccountSwitcher } from '../../hooks/useAccountSwitcher'
 import { useBitcoinWallet } from '../../hooks/useBitcoinWallet'
 import { useAddressScreening } from '../../hooks/useAddressScreening'
 import AddressScreenNotice from '../ui/AddressScreenNotice'
@@ -23,6 +25,7 @@ import { ASSET_ACTIVITIES } from '../../lib/assets/assetActivity'
 import { getDefaultCurrencyKind } from '../../utils/homePreference'
 import { parsePaymentRequest, NOTE_MAX_LENGTH } from '../../lib/payments/paymentRequest'
 import { GROUP_RAIL, validateRecipients } from '../../lib/payments/groupPay'
+import { exceedsBalance, maxAmountString } from '../../lib/format/amount'
 import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '')
@@ -50,21 +53,19 @@ function formatUnitsForKeypad(units, decimals) {
 }
 
 /**
- * PayPanel (spec 058 US1 + spec 064 US1) — the home surface's default mode: send
- * value to a recipient with the payments-style amount-hero + numpad layout.
+ * PayPanel — the one form that sends value (specs 058, 064 and 127).
  *
- * The currency control under the amount is the UNIVERSAL asset selector (spec 064):
- * a member can pay with ANY platform-supported asset the acting account holds across
- * every configured network — each shown with its nested asset logo (glyph + network
- * sub-badge) — not just the connected network's native coin and stablecoin. Non-EVM
- * Bitcoin is supported here and routes through the existing Bitcoin send panel; an
- * asset on another network is gated behind a "Switch to {network}" step. All routing
- * (screening, gasless, honest lifecycle, never-stranded fallbacks) is inherited from
- * the useTransfer engine via `send({ asset })`, never reimplemented.
+ * The member picks the account to send from, and the balances and assets are that account's. The
+ * asset can be any one the account holds on any configured network. One on another network is gated
+ * behind a "Switch to {network}" step, and Bitcoin uses its own send panel.
  *
- * Contract: specs/064-universal-asset-selector/contracts/universal-asset-selector.md
+ * Screening, the gasless and self-paid routes, vault proposals and the outcome all come from the
+ * `useTransfer` engine through `send({ asset })`. Nothing about them is decided here.
+ *
+ * `initialChainId` and `initialToken` are the asset a link asked to start on (`payAssetPath`). It is
+ * used until the member picks one, and ignored when the account does not hold it.
  */
-function PayPanel({ onSuccess }) {
+function PayPanel({ onSuccess, initialChainId = null, initialToken = null }) {
   const { isConnected, chainId, openConnectModal } = useWallet()
   const { send, status, error: sendError, refreshBalances } = useTransfer()
   const { screenOne } = useAddressScreening()
@@ -72,14 +73,15 @@ function PayPanel({ onSuccess }) {
   const { switchChainAsync, isPending: switching } = useSwitchChain()
   const btc = useBitcoinWallet()
 
-  // Assets + balances come from whichever account we're ACTING AS, else the personal
-  // portfolio — consistent with the Transfer form (FR-014). Spec 088: resolved through the
-  // shared effective-account seam, so EVERY acting kind (vault, recovered, hardware, derived)
-  // is covered — the inline vault/legacy-only copy this replaces silently showed the CONNECTED
-  // wallet's balances while acting as a hardware account.
+  // Balances and assets come from the account the member is ACTING AS, through the shared seam that
+  // covers every kind (spec 088). Choosing an account here only changes the address; unlocking it or
+  // connecting its device happens when it signs.
+  const { accounts, currentId, choose, hasChoices } = useAccountSwitcher()
+  const fromAccount = accounts.find((a) => a.id === currentId) || accounts[0]
+  const isVault = fromAccount?.kind === 'vault'
   const { address: effectiveAddress, isActingAccount } = useEffectiveAccount()
   const actingAddress = isActingAccount ? effectiveAddress : null
-  const { options, defaultKey, isGasless } = useSelectableAssets({ activity: ASSET_ACTIVITIES.PAY, actingAddress })
+  const { options, defaultKey, isGasless, priceMap } = useSelectableAssets({ activity: ASSET_ACTIVITIES.PAY, actingAddress })
 
   const [selectedKey, setSelectedKey] = useState(null)
   const [amount, setAmount] = useState('')
@@ -103,6 +105,16 @@ function PayPanel({ onSuccess }) {
 
   const connectedChainId = Number(chainId)
 
+  // The asset a link asked for wins over the default until the member picks one. A chain id may be a
+  // Bitcoin network's string id, so both sides are compared as text.
+  const linkedKey = useMemo(
+    () => (initialChainId && initialToken
+      ? options.find((o) => String(o.chainId) === String(initialChainId)
+        && o.symbol?.toLowerCase() === initialToken.toLowerCase())?.key ?? null
+      : null),
+    [options, initialChainId, initialToken],
+  )
+
   // Preference-aware default (spec 058): the home currency preference still picks
   // the STARTING asset — 'native' preselects the connected native coin, otherwise
   // the activity default (connected stablecoin) — before generalizing to any held
@@ -117,13 +129,20 @@ function PayPanel({ onSuccess }) {
 
   // Selection with fallback: keep the member's pick while it's valid, else the
   // preference-aware activity default. (FR-013)
-  const activeKey = selectedKey && options.some((o) => o.key === selectedKey) ? selectedKey : preferredDefaultKey
+  const activeKey = selectedKey && options.some((o) => o.key === selectedKey) ? selectedKey : linkedKey || preferredDefaultKey
   const selectedAsset = options.find((o) => o.key === activeKey) || null
 
   const isBitcoin = selectedAsset?.kind === 'btc-native'
   const symbol = selectedAsset?.symbol || ''
   const bal = selectedAsset?.balance ?? null
   const gasless = selectedAsset ? isGasless(selectedAsset) : false
+  // The network whose coin pays the fee, named so "you pay" says in what.
+  const feeSymbol = getNetwork(Number(selectedAsset?.chainId))?.nativeCurrency?.symbol || ''
+  const selfPaidFee = `You pay the ${feeSymbol ? `${feeSymbol} ` : ''}network fee`
+  const stable = isBitcoin ? null : getNetwork(Number(selectedAsset?.chainId))?.stablecoin?.address
+  const isDollar = Boolean(stable && selectedAsset?.address?.toLowerCase() === stable.toLowerCase())
+  const exactBal = selectedAsset?.exactBalance ?? null
+  const maxAmount = maxAmountString(exactBal)
 
   // Group pay (release 1.14.0): dormant until the member adds a second recipient. It is handed
   // the selected asset because issue #1441's availability is a fact about the asset's own
@@ -172,8 +191,8 @@ function PayPanel({ onSuccess }) {
 
   const overBalance = useMemo(() => {
     if (bal == null || !amountValid) return false
-    return Number(amount) > Number(bal)
-  }, [bal, amount, amountValid])
+    return exactBal == null ? Number(amount) > Number(bal) : exceedsBalance(amount, exactBal, selectedAsset?.decimals)
+  }, [bal, exactBal, selectedAsset?.decimals, amount, amountValid])
 
   // ── Group pay ─────────────────────────────────────────────────────────────────────────────
   // The list is the form's own recipient followed by the extra rows, so the member's first entry
@@ -243,12 +262,25 @@ function PayPanel({ onSuccess }) {
     setExtraRecipients([]); setGroupScreening({}); setGroupResult(null)
   }, [])
 
+  const handleFromChange = useCallback((account) => {
+    choose(account)
+    setConfirming(false)
+    setFormError(null)
+  }, [choose])
+
   const handleSelectAsset = useCallback((option) => {
     setSelectedKey(option.key)
     setPinnedChainId(null)
     setConfirming(false)
     setFormError(null)
   }, [])
+
+  // A link's asset can appear only once the balances load. A member who has started typing keeps the
+  // asset the amount was typed against.
+  const handleAmountChange = useCallback((value) => {
+    if (value && initialToken && !linkedKey && !selectedKey) setSelectedKey(activeKey)
+    setAmount(value)
+  }, [initialToken, linkedKey, selectedKey, activeKey])
 
   /**
    * A scan is either a payment request (full prefill), a bare address
@@ -320,7 +352,7 @@ function PayPanel({ onSuccess }) {
           'info',
         )
       } else {
-        showNotification(`Sent ${amount} ${symbol} to ${short(toResolved)}${res.route === 'gasless' ? ' (gasless)' : ''}.`, 'success')
+        showNotification(`Sent ${amount} ${symbol} to ${short(toResolved)}${res.route === 'gasless' ? ', with no network fee' : ''}.`, 'success')
       }
       resetDraft()
       onSuccess?.(res)
@@ -389,7 +421,7 @@ function PayPanel({ onSuccess }) {
             </button>
           </div>
         ) : (
-          <BitcoinSendPanel btc={btc} usdPerBtc={null} onSent={onSuccess} />
+          <BitcoinSendPanel btc={btc} usdPerBtc={priceMap?.get('BTC')?.usd ?? null} onSent={onSuccess} />
         )}
       </div>
     )
@@ -433,7 +465,7 @@ function PayPanel({ onSuccess }) {
             Back
           </button>
           <button type="button" className="fm-btn-primary" onClick={handleGroupSend} disabled={busy}>
-            {busy ? 'Sending…' : 'Confirm'}
+            {busy ? 'Sending…' : isVault ? 'Propose' : 'Confirm'}
           </button>
         </div>
       </div>
@@ -449,9 +481,18 @@ function PayPanel({ onSuccess }) {
           <div className="pay-confirm-row"><span className="k">Network</span><span className="v">{selectedAsset?.networkName}</span></div>
           <div className="pay-confirm-row">
             <span className="k">Fee</span>
-            <span className="v">{gasless ? 'Sponsored — no network fee' : 'You pay the network fee'}</span>
+            <span className="v">{gasless ? 'Sponsored — no network fee' : selfPaidFee}</span>
           </div>
+          {hasChoices && (
+            <div className="pay-confirm-row">
+              <span className="k">From</span>
+              <span className="v">{fromAccount.label || short(fromAccount.address)}</span>
+            </div>
+          )}
           {note && <div className="pay-confirm-row"><span className="k">Note</span><span className="v">{note}</span></div>}
+          {isVault && (
+            <p className="fm-hint">Sending creates a vault proposal. Its signers must approve it before any money moves.</p>
+          )}
         </div>
 
         {(formError || sendError) && (
@@ -463,7 +504,7 @@ function PayPanel({ onSuccess }) {
             Back
           </button>
           <button type="button" className="fm-btn-primary" onClick={handleSend} disabled={busy}>
-            {busy ? (status === 'signing' ? 'Confirm in wallet…' : 'Sending…') : 'Confirm'}
+            {busy ? (status === 'signing' ? 'Confirm in wallet…' : 'Sending…') : isVault ? 'Propose' : 'Confirm'}
           </button>
         </div>
       </div>
@@ -478,13 +519,22 @@ function PayPanel({ onSuccess }) {
       <div className="fm-pay-hero">
         <AmountKeypad
           value={amount}
-          onChange={setAmount}
-          prefix="$"
+          onChange={handleAmountChange}
+          prefix={isDollar ? '$' : ''}
           token={symbol}
+          maxFractionDigits={selectedAsset?.decimals ?? 2}
           tokenSlot={(
             <>
               <span className="sr-only">Currency</span>
               {assetSelect}
+              {selectedAsset && isConnected && (
+                <div className="pay-asset-meta">
+                  <span>{gasless ? 'Sponsored — no network fee' : selfPaidFee}</span>
+                  <button type="button" className="pay-max" onClick={() => handleAmountChange(maxAmount)} disabled={busy || !maxAmount}>
+                    Max
+                  </button>
+                </div>
+              )}
             </>
           )}
           disabled={busy}
@@ -493,11 +543,22 @@ function PayPanel({ onSuccess }) {
         />
       </div>
 
+      {/* From — only when there is more than one account to choose from. */}
+      {isConnected && hasChoices && (
+        <div className="pay-from">
+          <span className="fm-label">From</span>
+          <AccountSelect accounts={accounts} value={currentId} onChange={handleFromChange} disabled={busy} />
+          {isVault && (
+            <div className="fm-hint">Sending creates a proposal that the vault&apos;s signers must approve.</div>
+          )}
+        </div>
+      )}
+
       {/* Recipient — the standard address entry stack (typed/pasted + book + scan). */}
       <div className="fm-form-group fm-form-full">
         <span className="fm-label-row fm-label-row-spaced">
           <label className="fm-label" htmlFor="pay-to">To</label>
-          {/* Recipient ONE of a group, not the only recipient — see the note in TransferForm. */}
+          {/* Recipient ONE of a group. Without the count the field reads as the whole destination. */}
           {isGroup && (
             <span
               className="fm-badge-multi"
@@ -584,10 +645,10 @@ function PayPanel({ onSuccess }) {
         />
       </div>
 
-      {/* The selected asset's balance and its gasless marker now live in the
-          currency selector (trigger + rows), so no separate balance/gasless line
-          is shown above the Pay button. The fee/gasless disclosure still appears
-          honestly on the confirm step. */}
+      {/* Not a refusal: the account may be able to pay the fee some other way. */}
+      {!blockReason && selectedAsset?.kind === 'native' && !gasless && !isVault && amountValid && amount === maxAmount && (
+        <div className="fm-hint" role="status">Leave some {symbol} to pay the network fee.</div>
+      )}
       {blockReason && <div className="fm-error-banner" role="alert">{blockReason}</div>}
       {formError && <div className="fm-error-banner" role="alert">{formError}</div>}
 

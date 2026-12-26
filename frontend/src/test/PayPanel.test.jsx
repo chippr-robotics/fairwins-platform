@@ -32,35 +32,38 @@ vi.mock('../hooks/useTransfer', () => ({
 
 // The universal selector's option list is mocked so the panel test controls exactly
 // which assets are offered (assembly itself is covered by useSelectableAssets tests).
-const nativeOpt = { key: '137:native', chainId: 137, kind: 'native', address: null, symbol: 'POL', name: 'Polygon', decimals: 18, networkName: 'Polygon', balance: 2 }
-const stableOpt = { key: `137:${USDC.toLowerCase()}`, chainId: 137, kind: 'erc20', address: USDC, symbol: 'USDC', name: 'USD Coin', decimals: 6, networkName: 'Polygon', balance: 100 }
-const wethOpt = { key: `1:${WETH1.toLowerCase()}`, chainId: 1, kind: 'erc20', address: WETH1, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, networkName: 'Ethereum', balance: 3 }
+const nativeOpt = { key: '137:native', chainId: 137, kind: 'native', address: null, symbol: 'POL', name: 'Polygon', decimals: 18, networkName: 'Polygon', balance: 2, exactBalance: '2.0' }
+const stableOpt = { key: `137:${USDC.toLowerCase()}`, chainId: 137, kind: 'erc20', address: USDC, symbol: 'USDC', name: 'USD Coin', decimals: 6, networkName: 'Polygon', balance: 100, exactBalance: '100.0' }
+const wethOpt = { key: `1:${WETH1.toLowerCase()}`, chainId: 1, kind: 'erc20', address: WETH1, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, networkName: 'Ethereum', balance: 3, exactBalance: '3.0' }
 const btcOpt = { key: 'bitcoin:native', chainId: 'bitcoin', kind: 'btc-native', address: null, symbol: 'BTC', name: 'Bitcoin', decimals: 8, networkName: 'Bitcoin', balance: 0.5 }
-const selectableHolder = { options: [], defaultKey: null }
+const selectableHolder = { options: [], defaultKey: null, priceMap: undefined }
+const selectableArgs = vi.fn()
 const resetSelectable = () => {
   selectableHolder.options = [stableOpt, nativeOpt, wethOpt]
   selectableHolder.defaultKey = stableOpt.key
 }
 vi.mock('../hooks/useSelectableAssets', () => ({
-  useSelectableAssets: () => ({
-    options: selectableHolder.options,
-    defaultKey: selectableHolder.defaultKey,
-    isGasless: (o) => Number(o?.chainId) === 137,
-  }),
-  default: () => ({
-    options: selectableHolder.options,
-    defaultKey: selectableHolder.defaultKey,
-    isGasless: (o) => Number(o?.chainId) === 137,
-  }),
+  useSelectableAssets: (args) => {
+    selectableArgs(args)
+    return { ...selectableHolder, isGasless: (o) => Number(o?.chainId) === 137 }
+  },
 }))
 
 vi.mock('../hooks/useActiveAccount', () => ({
   useActiveAccount: () => ({ identity: { mode: 'personal' }, isVault: false, isLegacy: false }),
 }))
+const PERSONAL = { id: 'personal', kind: 'personal', address: '0xabc', label: 'Personal wallet' }
+const accountHolder = { accounts: [PERSONAL], currentId: 'personal', hasChoices: false, choose: vi.fn() }
+vi.mock('../hooks/useAccountSwitcher', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAccountSwitcher: () => accountHolder,
+}))
+const effectiveHolder = { address: '0xabc', isActingAccount: false }
+vi.mock('../hooks/useEffectiveAccount', () => ({ useEffectiveAccount: () => effectiveHolder }))
 const btcHolder = { status: 'idle', networkId: null, balances: { spendableSats: 0 } }
 vi.mock('../hooks/useBitcoinWallet', () => ({ useBitcoinWallet: () => btcHolder }))
 vi.mock('../components/wallet/BitcoinSendPanel', () => ({
-  default: () => <div data-testid="btc-send-panel">bitcoin send</div>,
+  default: ({ usdPerBtc }) => <div data-testid="btc-send-panel" data-usd={usdPerBtc ?? ''}>bitcoin send</div>,
 }))
 
 const screeningHolder = { result: 'clear' }
@@ -127,6 +130,8 @@ describe('PayPanel (spec 058 US1 + spec 064 US1)', () => {
     localStorage.clear()
     resetTransferHolder()
     resetSelectable()
+    Object.assign(accountHolder, { accounts: [PERSONAL], currentId: 'personal', hasChoices: false, choose: vi.fn() })
+    Object.assign(effectiveHolder, { address: '0xabc', isActingAccount: false })
     walletHolder.isConnected = true
     walletHolder.openConnectModal = vi.fn()
     screeningHolder.result = 'clear'
@@ -257,6 +262,154 @@ describe('PayPanel (spec 058 US1 + spec 064 US1)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('relay exploded'))
     expect(screen.getByLabelText('To')).toHaveValue(RECIPIENT)
+  })
+
+  it('says a passkey send that is still confirming is not a finished one', async () => {
+    transferHolder.send = vi.fn(async () => ({ txHash: null, userOpHash: '0xuop', route: 'gasless', id: 't1', pending: true }))
+    render(<PayPanel />)
+    typeAmount(['5'])
+    setRecipient(RECIPIENT)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fireEvent.click(payButton())
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
+    await waitFor(() => expect(notifyHolder.showNotification).toHaveBeenCalled())
+    const [message, type] = notifyHolder.showNotification.mock.calls.at(-1)
+    expect(type).toBe('info')
+    expect(message).toMatch(/still confirming on-chain/i)
+    expect(message).not.toMatch(/^Sent /)
+  })
+
+  describe('what the Transfer form could do (spec 127)', () => {
+    const VAULT = { id: 'vault:0xdead', kind: 'vault', address: '0x000000000000000000000000000000000000dEaD', label: 'Ops Vault', chainId: 137, chainIds: [137] }
+
+    it('shows From only when there is a choice, and hands the chosen account to the switcher', () => {
+      const { unmount } = render(<PayPanel />)
+      expect(screen.queryByRole('button', { name: 'Sending account' })).toBeNull()
+      unmount()
+      Object.assign(accountHolder, { accounts: [PERSONAL, VAULT], hasChoices: true })
+      render(<PayPanel />)
+      fireEvent.click(screen.getByRole('button', { name: 'Sending account' }))
+      const row = within(screen.getByRole('listbox')).getByRole('option', { name: /Ops Vault/ })
+      expect(row).toHaveTextContent('Multisig')
+      fireEvent.click(row)
+      expect(accountHolder.choose).toHaveBeenCalledWith(VAULT)
+    })
+
+    it('says a vault send is a proposal, before and at the confirm', async () => {
+      Object.assign(accountHolder, { accounts: [PERSONAL, VAULT], currentId: VAULT.id, hasChoices: true })
+      transferHolder.send = vi.fn(async () => ({ proposed: true, safeTxHash: '0xsafe', route: 'vault', id: null }))
+      render(<PayPanel />)
+      expect(screen.getByRole('button', { name: 'Sending account' })).toHaveTextContent('Ops Vault')
+      expect(screen.getByText(/creates a proposal that the vault's signers must approve/i)).toBeInTheDocument()
+      typeAmount(['5'])
+      setRecipient(RECIPIENT)
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      fireEvent.click(payButton())
+      const confirm = screen.getByTestId('pay-confirm')
+      expect(confirm).toHaveTextContent('Ops Vault')
+      expect(confirm).toHaveTextContent(/signers must approve it before any money moves/i)
+      expect(screen.queryByRole('button', { name: /^confirm$/i })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Propose' }))
+      await waitFor(() => expect(notifyHolder.showNotification).toHaveBeenCalledWith(expect.stringMatching(/proposed/i), 'info'))
+    })
+
+    it('Max fills the whole balance, with the digits the display rounds off', () => {
+      selectableHolder.options = [{ ...nativeOpt, balance: 2, exactBalance: '1.999999999999999999' }]
+      selectableHolder.defaultKey = nativeOpt.key
+      render(<PayPanel />)
+      fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+      expect(screen.getByTestId('amount-keypad-hero')).toHaveTextContent('1.999999999999999999')
+    })
+
+    it('refuses one base unit more than the account holds', async () => {
+      selectableHolder.options = [{ ...nativeOpt, balance: 2, exactBalance: '1.999999999999999999' }]
+      selectableHolder.defaultKey = nativeOpt.key
+      render(<PayPanel />)
+      setRecipient(RECIPIENT)
+      typeAmount(['1'])
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }))
+      typeAmount(['2'])
+      await waitFor(() => expect(payButton()).toBeDisabled())
+    })
+
+    it('offers the acting account its own assets', () => {
+      const { unmount } = render(<PayPanel />)
+      expect(selectableArgs).toHaveBeenLastCalledWith(expect.objectContaining({ actingAddress: null }))
+      unmount()
+      Object.assign(effectiveHolder, { address: VAULT.address, isActingAccount: true })
+      render(<PayPanel />)
+      expect(selectableArgs).toHaveBeenLastCalledWith(expect.objectContaining({ actingAddress: VAULT.address }))
+    })
+
+    it('has nothing to fill Max with while the balance is unread', () => {
+      selectableHolder.options = [{ ...stableOpt, balance: null, exactBalance: null }]
+      render(<PayPanel />)
+      expect(screen.getByRole('button', { name: 'Max' })).toBeDisabled()
+    })
+
+    it('says to leave some of the coin that pays its own fee', () => {
+      const eth = { ...nativeOpt, key: '1:native', chainId: 1, symbol: 'ETH', networkName: 'Ethereum' }
+      selectableHolder.options = [eth]
+      selectableHolder.defaultKey = eth.key
+      render(<PayPanel />)
+      expect(screen.getByText('You pay the ETH network fee')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+      expect(screen.getByText('Leave some ETH to pay the network fee.')).toBeInTheDocument()
+    })
+
+    it('shows the fee before the confirm, and a dollar sign only on a dollar token', () => {
+      render(<PayPanel />)
+      expect(screen.getByText('Sponsored — no network fee')).toBeInTheDocument()
+      expect(screen.getByTestId('amount-keypad-hero')).toHaveTextContent('$0')
+      pickAsset(/POL/)
+      expect(screen.getByTestId('amount-keypad-hero')).not.toHaveTextContent('$')
+    })
+
+    it('accepts as many decimals as the asset has', () => {
+      render(<PayPanel />)
+      typeAmount([...'1.2345678'])
+      expect(screen.getByTestId('amount-keypad-hero')).toHaveTextContent('1.234567')
+    })
+
+    it('starts on the asset a link names, until the member picks one', () => {
+      render(<PayPanel initialChainId="1" initialToken="weth" />)
+      expect(currencyTrigger()).toHaveTextContent('WETH')
+      pickAsset(/USDC/)
+      expect(currencyTrigger()).toHaveTextContent('USDC')
+    })
+
+    it('does not change the asset under an amount already typed', () => {
+      selectableHolder.options = [stableOpt]
+      const { rerender } = render(<PayPanel initialChainId="1" initialToken="weth" />)
+      typeAmount(['5'])
+      selectableHolder.options = [stableOpt, wethOpt]
+      rerender(<PayPanel initialChainId="1" initialToken="weth" />)
+      expect(currencyTrigger()).toHaveTextContent('USDC')
+    })
+
+    it('does not change the asset under an amount filled by Max', () => {
+      selectableHolder.options = [stableOpt]
+      const { rerender } = render(<PayPanel initialChainId="1" initialToken="weth" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+      selectableHolder.options = [stableOpt, wethOpt]
+      rerender(<PayPanel initialChainId="1" initialToken="weth" />)
+      expect(currencyTrigger()).toHaveTextContent('USDC')
+    })
+
+    it('ignores a link to an asset the account does not hold', () => {
+      render(<PayPanel initialChainId="10" initialToken="OP" />)
+      expect(currencyTrigger()).toHaveTextContent('USDC')
+    })
+
+    it('opens Bitcoin from a link by its string id, with its price', () => {
+      btcHolder.status = 'ready'
+      btcHolder.networkId = 'bitcoin'
+      selectableHolder.options = [stableOpt, btcOpt]
+      selectableHolder.priceMap = new Map([['BTC', { usd: 100000 }]])
+      render(<PayPanel initialChainId="bitcoin" initialToken="BTC" />)
+      expect(screen.getByTestId('btc-send-panel')).toHaveAttribute('data-usd', '100000')
+    })
   })
 
   describe('QR scanning', () => {

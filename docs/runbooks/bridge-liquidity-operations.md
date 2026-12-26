@@ -1,6 +1,6 @@
 # Runbook: Bridge & Supply Liquidity Operations (spec 067)
 
-Operating the two per-network on-chain control surfaces behind Transfer → **Bridge** and
+Operating the two per-network on-chain control surfaces behind Trade → **Bridge** and
 Earn → **Supply**: the `BridgeRouter` (curated routes, per-transaction limits, protocol addresses,
 emergency pause) and the `LiquidityRouter` (curated pools, caps, protocol addresses, emergency
 pause). Both are UUPS proxies. Design: `specs/067-bridge-pool-liquidity/`.
@@ -373,7 +373,7 @@ npx hardhat console --network <net>
 
 | Condition | Bridge surface | Supply surface | Controls |
 |---|---|---|---|
-| Router **not deployed** on the network | Bridge absent; Transfer works exactly as before | Honest per-network empty state | Tab says "not deployed", names the deploy script |
+| Router **not deployed** on the network | Bridge absent; Trade and Payments work exactly as before | Honest per-network empty state | Tab says "not deployed", names the deploy script |
 | Router **paused** | New bridges refused with the paused reason; in-flight tracking unaffected | New Uniswap supplies refused; positions visible + withdrawable | Full |
 | Route / pool **disabled** | Route not offered, absence explained | Pool shown closed to new deposits, still visible + withdrawable | Full |
 | Router deployed but **unreachable** | Surface disabled with "as of last read" framing — never invented availability | Same; positions still read directly from the protocol | Tables read as-of/unreadable; controls stay **offered** with authority *unconfirmed* — the contract is the gate |

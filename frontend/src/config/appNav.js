@@ -38,7 +38,7 @@ export const PORTFOLIO_ITEM = { id: 'portfolio', label: 'Accounts', icon: 'trend
  * top, one of these views below, switched by a bottom nav on mobile and a tab
  * strip on desktop). Lives on the Account tab as `?view=` so
  * `/wallet?tab=account&view=portfolio` is a direct link and back/forward keep
- * working (the PayTransferPanel idiom). Defined here — not in the panel — so
+ * working (the TradeSection idiom). Defined here — not in the panel — so
  * WalletPage's bottom icon bar and MyAccountView can never disagree on the ids.
  * `icon` is a NavIcon name.
  */
@@ -61,23 +61,27 @@ export function accountViewFromParam(param) {
 export const PORTFOLIO_PATH = '/wallet?tab=account&view=portfolio'
 
 /*
- * Wagers — a VIEW inside Finance ▸ Transfer, not a nav item of its own.
- *
- * It was an absolute `/wagers` route spliced into the drawer's Apps group (spec 053), and spec 073
- * planned to convert it into a mini-app package (T030–T033). Both are now superseded: creating a
- * wager is moving money to a counterparty under conditions, which is the same family of action as
- * a same-chain send and a cross-network bridge — so it belongs BESIDE them, as a third view of the
- * Transfer section, rather than as a separate destination members have to know to go looking for.
- *
- * It is deliberately NOT re-added to `RAW_NAV_GROUPS`: a nav ITEM is a section, and a section owns
- * a `?tab=`. Wagers owns a `?view=` within one. `groupForTab('wagers')` therefore stays null (no
- * mobile bottom bar claims it as a sibling), and the only thing this constant governs is where
- * `pathForNavItem('wagers')` and the legacy `/wagers` redirect point.
- *
- * `tab` is the section that hosts it; `view` is PayTransferPanel's own `?view=` id. Both live here
- * so the route helper, the redirect, and the panel cannot drift into disagreeing about the URL.
+ * Payments is the only place to send, request and wager (spec 127). Its three modes are addressed by
+ * `/app?mode=<id>`, so each can be linked and reloaded. Every link to one of them comes from here.
  */
-export const WAGERS_VIEW = { id: 'wagers', label: 'Wagers', tab: 'paytransfer', view: 'wagers' }
+export const HOME_MODE_PARAM = 'mode'
+
+/** The path of one Payments mode. `extra` adds query values, such as the asset to start on. */
+export function homeModePath(mode, extra = {}) {
+  const params = new URLSearchParams({ [HOME_MODE_PARAM]: mode, ...extra })
+  return `${HOME_ITEM.to}?${params}`
+}
+
+export const PAY_PATH = homeModePath('pay')
+
+/** Pay, starting on one asset. `chainId` may be a Bitcoin network's string id. */
+export const payAssetPath = (chainId, symbol) => homeModePath('pay', { chain: String(chainId), token: symbol })
+
+/**
+ * Wagers is a mode of Payments, not a menu item. The id is what tenant gating and
+ * `pathForNavItem('wagers')` use.
+ */
+export const WAGERS_VIEW = { id: 'wagers', label: 'Wager', mode: 'wager' }
 
 /*
  * Legacy deep-link aliases → canonical tab ids.
@@ -93,35 +97,58 @@ export const WAGERS_VIEW = { id: 'wagers', label: 'Wagers', tab: 'paytransfer', 
  */
 export const TAB_ALIASES = { swap: 'trade', backup: 'security', preferences: 'settings' }
 
-/** The canonical location of the Wagers view — the one place that URL is spelled out. */
-export const WAGERS_PATH = `/wallet?tab=${WAGERS_VIEW.tab}&view=${WAGERS_VIEW.view}`
+/** The canonical location of the Wager mode — the one place that URL is spelled out. */
+export const WAGERS_PATH = homeModePath(WAGERS_VIEW.mode)
 
-/**
- * The canonical location of the Wrap view (release 1.14.0): Wrap moved from the Transfer section
- * into Trade, beside Swap — wrapping changes the FORM of the coin you hold, not where the money
- * is, and it is what a member needs immediately before a DEX. The old
- * `?tab=paytransfer&view=wrap` deep link redirects here (PayTransferPanel owns that redirect, the
- * same way App.jsx's `/wagers` route redirects into Transfer), and both point at THIS constant so
- * the redirect and the Trade section cannot drift into disagreeing about the URL.
- */
+/** The canonical location of the Wrap view inside Trade. */
 export const TRADE_WRAP_PATH = '/wallet?tab=trade&view=wrap'
 /** Spec 124 — the Hashprice view inside Trade. */
 export const TRADE_HASHPRICE_PATH = '/wallet?tab=trade&view=hashprice'
+/** Spec 127 — Bridge moved into Trade with the rest of what changes one asset into another. */
+export const TRADE_BRIDGE_PATH = '/wallet?tab=trade&view=bridge'
+
+/** The tab id of the retired Transfer section. Saved links still use it. */
+export const LEGACY_TRANSFER_TAB = 'paytransfer'
+
+const LEGACY_TRANSFER_VIEWS = {
+  bridge: TRADE_BRIDGE_PATH,
+  wrap: TRADE_WRAP_PATH,
+  wagers: WAGERS_PATH,
+}
+
+/**
+ * `target` with every query value of `search` that it does not already state, minus `drop`. A
+ * redirect uses this so a shared four-word code or an asset choice survives it.
+ */
+export function pathKeepingQuery(target, search, drop = []) {
+  const [pathname, query] = target.split('?')
+  const params = new URLSearchParams(query)
+  for (const [key, value] of new URLSearchParams(search || '')) {
+    if (!drop.includes(key) && !params.has(key)) params.append(key, value)
+  }
+  return `${pathname}?${params}`
+}
+
+/** Where a link into the retired Transfer section goes now (spec 127). */
+export function legacyTransferPath(search) {
+  const view = new URLSearchParams(search || '').get('view')
+  return pathKeepingQuery(LEGACY_TRANSFER_VIEWS[view] || PAY_PATH, search, ['tab', 'view'])
+}
 
 import { isFeatureEnabled } from './tenant'
 
 // Tenant feature gating (spec 072 T019/FR-002): nav item id -> manifest feature id.
-// Items not listed are core platform surfaces every tenant gets (transfer,
+// Items not listed are core platform surfaces every tenant gets (trade,
 // address book, reporting). A feature the tenant does not enable is ABSENT from
 // nav and groups — never present-but-broken. The default tenant enables every
 // feature, so its nav is unchanged.
 const NAV_FEATURE_IDS = {
-  // Still listed although Wagers is no longer a nav item: the id → feature mapping stays in one
-  // place, and PayTransferPanel asks `isNavItemEnabledForTenant('wagers')` before offering the
-  // view — so a tenant without wagers gets no Wagers tab and `?view=wagers` falls back to Transfer.
+  // Not a menu item, but the id → feature mapping stays in one place: Payments asks
+  // `isNavItemEnabledForTenant('wagers')` before it offers the Wager mode.
   wagers: 'wagers',
   earn: 'earn',
-  trade: 'swap',
+  // Trade itself is NOT gated: it holds Bridge and Wrap, which every tenant gets. TradeSection
+  // gates its Swap view on the `swap` feature.
   collectibles: 'collect',
   predict: 'predict',
   custody: 'protect',
@@ -166,9 +193,6 @@ const RAW_NAV_GROUPS = [
       // networks without the capability (Polygon-only, FR-018); consumers filter via visibleNavGroups
       // with { predict: capabilities.predict && predictGatewayUrl() !== '' }.
       { id: 'predict', label: 'Predict', icon: 'predict' },
-      // 'paytransfer' tab id preserved (deep links / saved routes keep resolving,
-      // spec 067 FR-002); surfaced to users as "Transfer".
-      { id: 'paytransfer', label: 'Transfer', icon: 'transfer' },
     ],
   },
   {
@@ -227,9 +251,8 @@ export const NAV_GROUPS = RAW_NAV_GROUPS
   .map((group) => ({ ...group, items: group.items.filter((item) => isNavItemEnabledForTenant(item.id)) }))
   .filter((group) => group.items.length > 0)
 
-// Path a section item navigates to. Home keeps its absolute route; Wagers resolves to its view
-// inside the Transfer section, so anything that still builds a link from the `wagers` id (saved
-// routes, notification deep links) lands where the surface actually lives now.
+// Path a section item navigates to. Home keeps its absolute route, and `wagers` resolves to its mode
+// inside Payments.
 export function pathForNavItem(id) {
   if (id === HOME_ITEM.id) return HOME_ITEM.to
   if (id === WAGERS_VIEW.id) return WAGERS_PATH

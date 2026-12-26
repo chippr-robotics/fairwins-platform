@@ -120,19 +120,16 @@ function signInAndUnlock() {
     cy.get('[aria-label="Open menu"], [aria-label="Toggle navigation menu"]', { timeout: 20000 })
       .first()
       .click({ force: true })
-    cy.get('[aria-label="Finance section"]', { timeout: 20000 }).then(($h) => {
-      if ($h.attr('aria-expanded') !== 'true') cy.wrap($h).click({ force: true })
-    })
-    cy.get('[aria-label="Site navigation"]').contains('Transfer').click({ force: true })
-    cy.get('[aria-label="Sending account"]', { timeout: 40000 }).should('exist')
+    cy.get('[aria-label="Site navigation"]').contains('Payments').click({ force: true })
+    cy.get('#pay-to', { timeout: 40000 }).should('exist')
 
     // Choose Bitcoin. It is offered only once the wallet is unlocked — an asset the app cannot
     // actually spend is never listed.
-    cy.get('[aria-label="Asset to send"]', { timeout: 20000 }).first().click()
+    cy.get('section[aria-label="Pay"] .uas-trigger', { timeout: 20000 }).click()
     cy.contains('[role="option"]', /Bitcoin|BTC/).click()
 
     cy.get('#pt-btc-to', { timeout: 20000 }).type('bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', { delay: 0 })
-    cy.get('input[type="number"], input[inputmode="decimal"]').first().type('0.001', { delay: 0 })
+    cy.get('#pt-btc-amount').type('0.001', { delay: 0 })
 
     // Preview: this is where the fee is quoted and shown.
     cy.contains('button', /preview|review|continue/i).click()

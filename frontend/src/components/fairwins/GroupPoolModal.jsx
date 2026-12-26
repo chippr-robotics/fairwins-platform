@@ -34,7 +34,7 @@ const CheckIcon = () => (
 
 /**
  * GroupPoolModal (spec 034 + create-flow tester punchlist) — the group-pool create entry flow, styled
- * to match the other wager bottom-sheets (FriendMarketsModal / OpenChallengeModal): same backdrop,
+ * to match the other wager bottom-sheets (FriendMarketsModal): same backdrop,
  * fm-header, and fm-content/fm-panel. Create-only, so no mode tabs/pills — the header alone says what
  * this modal does (same testing feedback as the open challenge). Joining lives in the unified phrase
  * lookup (spec 037); managing a created/joined pool lives at /pools/:address.

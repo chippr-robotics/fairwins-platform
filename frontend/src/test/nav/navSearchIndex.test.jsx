@@ -73,7 +73,7 @@ const shortcuts = () =>
 // Every tab WalletPage can render, so a destination cannot point at a section that does not exist.
 const KNOWN_TABS = new Set([
   'home', 'portfolio', 'account', 'membership', 'network', 'settings', 'security', 'earn', 'trade',
-  'collectibles', 'predict', 'paytransfer', 'custody', 'addressbook', 'reports', 'apps',
+  'collectibles', 'predict', 'custody', 'addressbook', 'reports', 'apps',
   // Spec 104 — Tools ▸ Assistant, the tab the `assistant-prefs` / `guttertoken-key` / `api-access`
   // cards moved onto out of Settings.
   'assistant',
@@ -206,7 +206,7 @@ describe('filterNavGroups with the index', () => {
       ['hyperliquid', 'trade'],
       ['uniswap', 'trade'],
       ['merkl', 'earn'],
-      ['across', 'paytransfer'],
+      ['across', 'trade'],
       ['gnosis safe', 'custody'],
       ['seed phrase', 'security'],
     ]

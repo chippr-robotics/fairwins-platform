@@ -122,7 +122,7 @@ rather than running off the screen.
 
 | Hook | Question | Used by |
 |---|---|---|
-| `useAddressScreening` (spec 021) | does the guard on **this** chain allow it? | every surface that puts an address in front of a value action — Transfer, Pay, Bridge, Supply, group pay. Bridge, Supply, group pay and the mini-app host `submit` re-read it **forced past the cache at submission** (`{ force: true }`, **spec 067** FR-032); Transfer and Pay single-recipient use it as an advisory pre-check and lean on the gateway and the on-chain guard to enforce |
+| `useAddressScreening` (spec 021) | does the guard on **this** chain allow it? | every surface that puts an address in front of a value action — Pay, Bridge, Supply, group pay. Bridge, Supply, group pay and the mini-app host `submit` re-read it **forced past the cache at submission** (`{ force: true }`, **spec 067** FR-032); Transfer and Pay single-recipient use it as an advisory pre-check and lean on the gateway and the on-chain guard to enforce |
 | `useEstateScreening` (this amendment) | is it flagged **anywhere**? | `AddressScreenNotice` — the pill under every address field |
 | `useEstateScreeningMany` (same sweep, many addresses) | same question, for a list | `AddressBookPanel` (the book) and `AddressInputBookAddon` (the inline addon beside an address field). **Not** the modal picker — `AddressBookButton` still calls `useAddressScreening().getStatus` and was missed by the #1458 migration (issue #1571) |
 
@@ -156,7 +156,7 @@ network`. The network the surrounding flow acts on is marked `(this network)`. F
 status tokens paired with their text tokens (spec 090 rule 3) — no literal colour.
 
 `AddressScreenNotice` wraps it with the sentence from `describeVerdict` and the ⓘ, and now
-renders for **every** valid address. It is mounted under the recipient field in Transfer, Pay,
+renders for **every** valid address. It is mounted under the recipient field in Pay,
 the wager-create opponent field, and each address row of the contact editor.
 
 ## The no-chain e2e tier

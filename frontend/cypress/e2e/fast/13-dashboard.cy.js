@@ -15,24 +15,10 @@ describe('Dashboard', () => {
     cy.clearCookies()
   })
 
-  /**
-   * Helper: visit /fairwins with mock provider and connect the wallet so the
-   * dashboard (not the Welcome View) renders. The connected dashboard gates on
-   * isConnected unless demoMode is true.
-   */
+  /** Open Payments ▸ Wager with the mock provider and connect through the UI. */
   function connectAndVisitDashboard() {
     cy.mockWeb3Provider({ account: TEST_ACCOUNT })
-    /*
-     * The wager dashboard is no longer the app's landing view. Spec 073 moved it to
-     * Finance > Transfer > Wagers (appNav.js WAGERS_VIEW/WAGERS_PATH, rendered by
-     * PayTransferPanel), with `/wagers` kept as a redirect — see the FR-030 amendment in
-     * specs/073-miniapp-platform/spec.md and the note in CLAUDE.md.
-     *
-     * This spec kept visiting `/fairwins` and asserting the quick-action grid was there, so every
-     * test failed with ".quick-action-card never found" against a page that had simply stopped
-     * hosting it. The surface still exists and is still worth testing — only its address changed.
-     */
-    cy.visit('/wagers')
+    cy.visitWagers()
     cy.get('body', { timeout: 10000 }).should('be.visible')
 
     // Connect via UI.
@@ -44,63 +30,30 @@ describe('Dashboard', () => {
   }
 
   // ---------------------------------------------------------------------------
-  // DSH-01: Quick action cards visible
+  // DSH-01: every wager action is offered, once
   // ---------------------------------------------------------------------------
   /*
-   * Rewritten (#1019). The pending note said "9 render, the test asserts 6 — decide the intended
-   * grouping first", but there is no grouping decision to make: Dashboard.jsx declares TEN quick
-   * actions and filters exactly one of them, `oracle-open-challenge`, on
-   * `capabilities.polymarketSidebets` — a chain without an on-chain oracle does not get the Open
-   * Oracle Challenge card (the plain Open Challenge stays). Nine is that rule's answer on this
-   * tier, not a mystery.
-   *
-   * So this asserts the RULE and the cards' IDENTITY, never a count and never a position. The old
-   * body did both — `should('have.length', 6)` and `.eq(0..5)` against titles — which is why
-   * adding a tile broke it and why it would have kept breaking on every reorder. A count is also a
-   * weak assertion in its own right: six of the wrong cards would have satisfied it.
-   *
-   * Membership is checked BOTH ways. Each expected card must be there exactly once, and no tile
-   * may render that is not a known quick action — that second half is what a count was really
-   * reaching for, and it names the stranger instead of just disagreeing about a number.
+   * Asserts the actions' IDENTITY, never a count and never a position. Membership is checked BOTH
+   * ways: each expected action is there exactly once, and nothing renders that is not expected.
    */
-  it('[DSH-01] Quick action cards visible, grouped by intent (create / track / QR)', () => {
+  it('[DSH-01] money.wager-entry — the form comes first, then the wagers and the other ways to wager', () => {
     connectAndVisitDashboard()
 
-    // Present on every chain.
-    const ALWAYS_PRESENT = [
+    const EXPECTED = [
+      'My Wagers',
+      'Accept a challenge',
+      'Scan QR Code',
       'Friends Decide (1v1)',
       'Oracle Settles (1v1)',
       'Make an Offer',
-      'Open Challenge',
       'Group Pool',
-      'Enter Words',
-      'My Wagers',
-      'Scan QR Code',
-      'Share Account',
     ]
-    // Rendered only where the chain advertises an on-chain oracle (Dashboard.jsx
-    // `visibleCreateActions`). Allowed, not required — this tier has no oracle.
-    const CAPABILITY_GATED = 'Open Oracle Challenge'
-
-    cy.get('.quick-actions-grid', { timeout: 10000 }).should('be.visible')
-
-    ALWAYS_PRESENT.forEach((title) => {
-      cy.get('.quick-action-card')
-        .filter(`:contains("${title}")`)
-        .should('have.length', 1)
+    cy.get('section[aria-label="Create a challenge"] .amount-keypad').should('be.visible')
+    cy.get('.quick-action-card .quick-action-title').then(($titles) => {
+      expect([...$titles].map((el) => el.textContent.trim())).to.have.members(EXPECTED)
     })
-
-    cy.get('.quick-action-card').then(($cards) => {
-      const known = new Set([...ALWAYS_PRESENT, CAPABILITY_GATED])
-      const rendered = [...$cards].map((el) => el.querySelector('h4')?.textContent?.trim())
-      const strangers = rendered.filter((t) => !known.has(t))
-      expect(strangers, 'every rendered tile is a known quick action').to.deep.equal([])
-    })
-
-    // The two intent groups are labelled. A group header only renders when it still has a card
-    // under it, so these also prove neither group was emptied by the capability filter.
-    cy.contains('.qa-group-title', 'Start a wager').should('exist')
-    cy.contains('.qa-group-title', 'Track & share').should('exist')
+    cy.contains('h2', 'Your wagers').should('exist')
+    cy.contains('h2', 'Other ways to wager').should('exist')
   })
 
   // ---------------------------------------------------------------------------
@@ -256,57 +209,14 @@ describe('Dashboard', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // DSH-08: How-it-works collapsible section
-  // ---------------------------------------------------------------------------
-  // PENDING (#1019): `.how-it-works-card` no longer exists anywhere in src — decide whether the section stays.
-  it.skip('[DSH-08] How-it-works collapsible section', () => {
-    connectAndVisitDashboard()
-
-    // The How It Works card should be present.
-    cy.get('.how-it-works-card', { timeout: 10000 }).should('be.visible')
-
-    // The toggle button should exist and show the collapsed state initially.
-    cy.get('.how-it-works-toggle')
-      .should('be.visible')
-      .should('have.attr', 'aria-expanded', 'false')
-
-    // Steps should NOT be visible when collapsed.
-    cy.get('.how-it-works-steps').should('not.exist')
-
-    // Click to expand.
-    cy.get('.how-it-works-toggle').click()
-    cy.get('.how-it-works-toggle')
-      .should('have.attr', 'aria-expanded', 'true')
-
-    // Steps should now be visible with 4 items.
-    cy.get('.how-it-works-steps', { timeout: 5000 }).should('be.visible')
-    cy.get('.how-step').should('have.length', 4)
-
-    // Click to collapse again.
-    cy.get('.how-it-works-toggle').click()
-    cy.get('.how-it-works-toggle')
-      .should('have.attr', 'aria-expanded', 'false')
-    cy.get('.how-it-works-steps').should('not.exist')
-  })
-
-  // ---------------------------------------------------------------------------
   // DSH-09: Polymarket feed on dashboard
   // ---------------------------------------------------------------------------
   it('[DSH-09] Polymarket feed on dashboard', () => {
     connectAndVisitDashboard()
-
-    // The PolymarketBrowser component renders in the dashboard.
-    // It may self-gate if the chain doesn't support Polymarket.
-    // Verify the section exists (even if empty due to chain).
-    cy.get('.dashboard-section', { timeout: 10000 })
-      .should('have.length.gte', 2)
-
-    // If Polymarket content loaded, it should render cards or a message.
-    cy.get('body').then(($body) => {
-      const hasPolymarket = $body.find('.polymarket-browser, .polymarket-feed').length > 0
-      // Either the component rendered or the section is present (may be empty on non-Polygon).
-      expect(hasPolymarket || $body.find('.dashboard-section').length > 1).to.be.true
-    })
+    // The feed gates itself: markets, a named error, or nothing on a network without Polymarket.
+    // The wager actions around it must render whichever it is.
+    cy.get('.quick-action-card', { timeout: 10000 }).should('have.length.gte', 7)
+    cy.get('.oc-create-embedded').should('be.visible')
   })
 
   // ---------------------------------------------------------------------------
@@ -320,7 +230,7 @@ describe('Dashboard', () => {
      * calls hasRoleOnChain for WAGER_PARTICIPANT, which never throws (blockchainService.js
      * catches every read failure and resolves `unread`/false) — so blockchainSynced flips true
      * even with no chain running. A freshly cleared localStorage (this file's beforeEach) holds
-     * no local role either, so Dashboard.jsx's gate
+     * no local role either, so MembershipBanner.jsx's gate
      * (isConnected && blockchainSynced && !bannerDismissed && !hasRole(WAGER_PARTICIPANT))
      * is satisfied every time. The old `else` branch describing "the user may already have the
      * role" could not happen here and silently covered for the banner never rendering at all.
@@ -345,11 +255,9 @@ describe('Dashboard', () => {
      * what the wait depends on, and the assertion is unchanged.
      */
     cy.get('.dashboard-cta-banner', { timeout: 60000 }).should('be.visible')
-    cy.get('.dashboard-cta-banner').invoke('text').should((text) => {
-      expect(text.includes('Get access') || text.includes('Wager Participant'), text).to.be.true
-    })
+    cy.get('.dashboard-cta-banner').should('contain.text', 'Wagers need a membership')
 
-    cy.get('.cta-banner-btn.primary').should('be.visible')
+    cy.get('.cta-banner-btn').should('be.visible')
     cy.get('.cta-banner-dismiss').should('be.visible')
   })
 

@@ -87,7 +87,7 @@ export function CustodyProvider({ children }) {
 
   /**
    * Operate as a vault. `chainIds` is every chain the vault is on; it defaults to `[chainId]` so
-   * the single-chain callers (VaultActionSheet, TransferForm's picker) keep working unchanged.
+   * the single-chain callers (VaultActionSheet, useAccountSwitcher) keep working unchanged.
    * The resolved `chainId` prefers an explicit `chainId` the vault is on, then the wallet's chain,
    * then the first instance (`pickVaultChain`).
    */

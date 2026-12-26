@@ -29,6 +29,12 @@ vi.mock('../hooks/useSelectableAssets', () => ({ useSelectableAssets: () => rtAp
 vi.mock('../hooks/useActiveAccount', () => ({
   useActiveAccount: () => ({ identity: { mode: 'personal' }, isVault: false, isLegacy: false }),
 }))
+const PERSONAL = { id: 'personal', kind: 'personal', address: '0xabc', label: 'Personal wallet' }
+const accountHolder = { accounts: [PERSONAL], currentId: 'personal', hasChoices: false, choose: vi.fn() }
+vi.mock('../hooks/useAccountSwitcher', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAccountSwitcher: () => accountHolder,
+}))
 vi.mock('../hooks/useBitcoinWallet', () => ({
   useBitcoinWallet: () => ({ status: 'idle', receive: { nextReceiveAddress: () => null } }),
 }))

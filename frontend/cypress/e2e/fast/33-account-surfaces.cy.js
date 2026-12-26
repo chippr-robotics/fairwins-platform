@@ -289,7 +289,7 @@ describe('The account surfaces (specs 074 / 044 / 051 / 047)', () => {
 
     chainWorld()
     connect()
-    cy.visit('/wallet?tab=paytransfer')
+    cy.visit('/app?mode=pay')
     cy.get('[aria-label="Sending account"]', { timeout: 40000 }).should('exist')
 
     // The recovered account is offered beside the personal wallet.

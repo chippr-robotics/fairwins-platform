@@ -21,6 +21,7 @@
  * not a balance comparison, and a balance that moved for some other reason must never be read as a
  * delivery. `nextSnapshots` is therefore always empty and there is no baseline to establish.
  */
+import { TRADE_BRIDGE_PATH } from '../../../config/appNav'
 import { drainBridgeNotifications } from '../../../lib/bridge/bridgeActivityBuffer'
 import { listLiveBridges, reconcileBridges } from '../../../lib/bridge/bridgeStatus'
 import { isEvmChainId } from '../../../lib/bridge/bridgeRouter'
@@ -28,8 +29,7 @@ import { BRIDGE_STATE } from '../../ledger/sources/bridgeLedgerSource'
 
 const EMPTY = { ok: true, entries: [], nextSnapshots: {}, currentIds: [], actionNeededById: {} }
 
-/** Deep link to the Bridge surface (`/wallet?tab=paytransfer&view=bridge`). */
-const BRIDGE_LINK = Object.freeze({ to: '/wallet?tab=paytransfer&view=bridge' })
+const BRIDGE_LINK = Object.freeze({ to: TRADE_BRIDGE_PATH })
 
 export const bridgeSource = {
   key: 'bridge',

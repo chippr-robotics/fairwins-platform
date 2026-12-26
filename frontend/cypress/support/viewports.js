@@ -79,7 +79,7 @@ Cypress.Commands.add('assertReachable', (selector, options = {}) => {
        * exists to catch, and no amount of scrolling fixes it.
        *
        * VERTICALLY we require only that the element INTERSECTS the viewport after scrolling.
-       * Demanding it fit was wrong and CI said so on the first run: `.quick-actions-grid` is a
+       * Demanding it fit was wrong and CI said so on the first run: the wager actions sat in a
        * container 1002px tall, so on a 720px viewport it can never fit — and a member reaches it
        * perfectly well by scrolling. Vertical extent is what scrolling is for; horizontal overflow
        * is a bug.

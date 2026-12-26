@@ -69,6 +69,18 @@ describe('useSelectableAssets — assembly', () => {
     expect(syms).not.toContain('ZERO')
   })
 
+  it('carries each balance as an exact string, and never keeps one from another read', () => {
+    portfolioHoldings = [
+      { ...holding({ address: WBTC1, symbol: 'DAI', decimals: 18, chainId: 137, balance: 2 }), balanceRaw: 1999999999999999999n },
+      holding({ address: USDC, symbol: 'USDC', decimals: 6, chainId: 137, balance: 7 }),
+    ]
+    const { result } = renderHook(() => useSelectableAssets({ activity: ASSET_ACTIVITIES.PAY }))
+    const exact = (symbol) => result.current.options.find((o) => o.symbol === symbol).exactBalance
+    expect(exact('DAI')).toBe('1.999999999999999999')
+    expect(exact('MATIC')).toBe('5')
+    expect(exact('USDC')).toBeNull()
+  })
+
   it('sorts connected-chain assets before off-chain ones', () => {
     portfolioHoldings = [holding({ address: WBTC1, symbol: 'WBTC', decimals: 8, chainId: 1, balance: 2, network: 'Ethereum' })]
     const { result } = renderHook(() => useSelectableAssets({ activity: ASSET_ACTIVITIES.PAY }))

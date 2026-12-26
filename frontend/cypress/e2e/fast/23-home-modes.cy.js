@@ -73,11 +73,13 @@ describe('Home modes (spec 058)', () => {
     cy.get('section[aria-label="Create a challenge"]').should('be.visible')
     cy.get('nav[aria-label="Home mode"] button').contains('Pay').click()
     cy.get('section[aria-label="Pay"]').should('be.visible')
-    // The bar is a home-surface pattern, not app-wide. `/wagers` is now a redirect into the
-    // Transfer section (spec 073), so this also pins that the legacy link still resolves.
+    // `/wagers` is on printed cards, so it has to keep opening the Wager mode.
     cy.visit('/wagers')
-    cy.location('search').should('include', 'tab=paytransfer')
-    cy.location('search').should('include', 'view=wagers')
+    cy.location('search').should('eq', '?mode=wager')
+    cy.get('section[aria-label="Create a challenge"]', { timeout: 10000 }).should('be.visible')
+    // The bar belongs to this screen, not to the app.
+    cy.visit('/wallet?tab=trade')
+    cy.contains('[role="tab"]', 'Swap', { timeout: 15000 }).should('exist')
     cy.get('nav[aria-label="Home mode"]').should('not.exist')
   })
 
@@ -106,5 +108,15 @@ describe('Home modes (spec 058)', () => {
     cy.get('.home-mode-switcher [role="radio"]').contains('Wager').click()
     cy.contains('button', 'Accept a challenge').should('be.visible')
     cy.contains('button', 'My Wagers').should('be.visible')
+  })
+
+  it('[HMM-06] money.wager-entry — the mode is in the URL, so a reload stays on it', () => {
+    cy.viewport(1280, 720)
+    visitHome()
+    cy.get('.home-mode-switcher [role="radio"]').contains('Wager').click()
+    cy.location('search').should('eq', '?mode=wager')
+    cy.reload()
+    cy.get('section[aria-label="Create a challenge"]', { timeout: 10000 }).should('be.visible')
+    cy.get('section[aria-label="Pay"]').should('not.be.visible')
   })
 })

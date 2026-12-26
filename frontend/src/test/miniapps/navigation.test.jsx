@@ -266,14 +266,11 @@ describe('AppNavDrawer — the Apps entry after the rewire (spec 073 FR-009)', (
     expect(screen.getByTestId('loc')).toHaveTextContent('/wallet?tab=apps')
   })
 
-  it('offers no Wagers entry — it is a view inside Transfer now, reached through that entry', () => {
-    // Wagers did not become a package (T030–T033 retired); it moved into Finance ▸ Transfer. The
-    // drawer used to splice it into this group, and that splice must be gone, not merely repointed:
-    // a menu entry beside Apps that lands on a sub-view of Transfer would highlight neither.
+  it('offers no Wagers entry — it is a mode of Payments, reached through that entry', () => {
     renderDrawer()
     expect(screen.queryByRole('button', { name: 'Wagers' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }))
-    expect(screen.getByTestId('loc')).toHaveTextContent('/wallet?tab=paytransfer')
+    fireEvent.click(screen.getByRole('button', { name: 'Payments' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/app')
   })
 
   it('highlights Apps while a mini-app workspace is mounted', () => {
@@ -290,17 +287,15 @@ describe('AppNavDrawer — the Apps entry after the rewire (spec 073 FR-009)', (
     expect(screen.getByRole('button', { name: 'Apps' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('highlights Transfer — not Apps — for the legacy /wagers route and for the view it redirects to', () => {
-    // The redirect is App.jsx's job; the drawer resolves the pre-redirect render too, so the menu
-    // never flashes with nothing selected on the way through.
+  it('highlights Payments — not Apps — for the legacy /wagers route and the mode it opens', () => {
     renderDrawer('/wagers')
-    expect(screen.getByRole('button', { name: 'Transfer' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Payments' })).toHaveAttribute('aria-current', 'page')
     openAppsSection()
     expect(screen.getByRole('button', { name: 'Apps' })).not.toHaveAttribute('aria-current')
 
     cleanup()
-    renderDrawer('/wallet?tab=paytransfer&view=wagers')
-    expect(screen.getByRole('button', { name: 'Transfer' })).toHaveAttribute('aria-current', 'page')
+    renderDrawer('/app?mode=wager')
+    expect(screen.getByRole('button', { name: 'Payments' })).toHaveAttribute('aria-current', 'page')
   })
 })
 
@@ -349,16 +344,9 @@ describe('Apps is absent for a tenant without the miniapps feature', () => {
       </MemoryRouter>
     )
     expect(screen.queryByRole('button', { name: 'Apps' })).toBeNull()
-    /*
-     * A mini-app feature flag must not decide whether WAGERS is reachable. That used to need
-     * defending in the drawer, which spliced Wagers into this very group and so had to re-create
-     * the group when the flag removed it. Wagers now rides Finance ▸ Transfer — a core item no
-     * tenant flag touches — so the property holds by construction. Asserted anyway, because it is
-     * the property that matters and the next person to reorganise the menu should trip this test
-     * rather than discover it from a member.
-     */
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }))
-    expect(screen.getByTestId('loc')).toHaveTextContent('/wallet?tab=paytransfer')
+    // A mini-app feature flag must not decide whether wagers are reachable.
+    fireEvent.click(screen.getByRole('button', { name: 'Payments' }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/app')
   })
 
   it('falls the ?tab=apps deep link back to Account instead of rendering an empty section', async () => {

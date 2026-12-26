@@ -11,7 +11,7 @@ vi.mock('../../hooks/useOpenChallengeCreate', async (importOriginal) => {
   return { ...actual, useOpenChallengeCreate: () => ({ createOpenChallenge, busy: false, error: null }) }
 })
 
-import OpenChallengeModal from '../../components/fairwins/OpenChallengeModal'
+import CreateChallengePanel from '../../components/fairwins/CreateChallengePanel'
 import { buildTakeChallengeUrl, parseTakeChallengeParams, stripTakeChallengeParams } from '../../utils/claimCode/deepLink.js'
 
 // Enter a stake amount on the payments-style number pad (spec 052). Each pad key
@@ -22,16 +22,11 @@ const tapAmount = (amount) => {
   }
 }
 
-describe('OpenChallengeModal (create-only; taking moved to the unified lookup, spec 037)', () => {
+describe('CreateChallengePanel (create-only; taking moved to the unified lookup, spec 037)', () => {
   beforeEach(() => { createOpenChallenge.mockReset() })
 
-  it('renders nothing when closed', () => {
-    const { container } = render(<OpenChallengeModal isOpen={false} onClose={() => {}} />)
-    expect(container.firstChild).toBeNull()
-  })
-
   it('is create-only — no mode tabs/pills at all, just the create form (testing feedback)', () => {
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.getByLabelText(/what's the wager/i, { selector: 'input' })).toBeInTheDocument()
@@ -39,7 +34,7 @@ describe('OpenChallengeModal (create-only; taking moved to the unified lookup, s
 
   it('Maker: gates create until description + stake, then shows the generated code + a scannable QR', async () => {
     createOpenChallenge.mockResolvedValue({ code: 'river tiger kite zoo', wagerId: 9n, txHash: '0xabc' })
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
     const createBtn = screen.getByRole('button', { name: /create wager/i })
     expect(createBtn).toBeDisabled()
     fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Will it rain?' } })
@@ -63,7 +58,7 @@ describe('OpenChallengeModal (create-only; taking moved to the unified lookup, s
 
   it('Maker: passes the chosen accept/resolve deadlines (seconds) to createOpenChallenge', async () => {
     createOpenChallenge.mockResolvedValue({ code: 'river tiger kite zoo', wagerId: 1n, txHash: '0x1' })
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
     fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Will it rain?' } })
     tapAmount('10')
     fireEvent.click(screen.getByRole('button', { name: /create wager/i }))
@@ -82,7 +77,7 @@ describe('OpenChallengeModal (create-only; taking moved to the unified lookup, s
   // dropped along with the control.
 
   it('Maker: the stake is entered on the payments-style number pad (hero amount + USDC token, spec 052)', () => {
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
     // Starts in the zero state ($0) — the amount is the hero, driven by the pad.
     const hero = screen.getByTestId('amount-keypad-hero')
     expect(hero).toHaveTextContent('$0')
@@ -108,43 +103,28 @@ describe('OpenChallengeModal (create-only; taking moved to the unified lookup, s
 
   /*
    * Consuming a code must clear it from the URL — it is a secret, and leaving it there re-fires the
-   * effect and gets it bookmarked. The wager surface used to do that by navigating to the bare
-   * pathname, which was safe only while it owned a whole route (`/wagers`) with nothing else in the
-   * query. It renders inside `/wallet` now, where the query is what selects the section and the
-   * view, so a wholesale drop would land the member on Account mid-accept.
+   * effect and gets it bookmarked. The rest of the query decides
+   * where the member is, so it stays.
    */
   it('strips only the code params, leaving the rest of the query intact', () => {
-    expect(stripTakeChallengeParams('?tab=paytransfer&view=wagers&oc=take&code=river%20tiger'))
-      .toBe('?tab=paytransfer&view=wagers')
+    expect(stripTakeChallengeParams('?mode=wager&oc=take&code=river%20tiger'))
+      .toBe('?mode=wager')
     // Nothing else in the query → no stray '?' left behind.
     expect(stripTakeChallengeParams('?oc=take&code=river+tiger')).toBe('')
     expect(stripTakeChallengeParams('')).toBe('')
     // Idempotent, and harmless on a query that never carried a code.
-    expect(stripTakeChallengeParams('?tab=paytransfer')).toBe('?tab=paytransfer')
+    expect(stripTakeChallengeParams('?mode=pay')).toBe('?mode=pay')
     // The code is gone for real — re-parsing the result finds nothing to consume again.
     expect(parseTakeChallengeParams(stripTakeChallengeParams('?oc=take&code=abc&tab=x'))).toBeNull()
   })
 })
 
-describe('OpenChallengeModal explainers behind info icons (spec 039 US1)', () => {
+describe('CreateChallengePanel success screen (spec 039 US1)', () => {
   beforeEach(() => { createOpenChallenge.mockReset() })
-
-  it('hides the static field explainers by default and reveals each from its icon, one at a time', () => {
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
-    expect(screen.queryByText(/take the other side/i)).toBeNull()
-    expect(screen.queryByText(/single-party self-resolution/i)).toBeNull()
-
-    // The stake caption + its InfoTip, the "How is it resolved?" InfoTip, and the wager
-    // memo's field explainer were all removed to conserve space (specs 052/054/058
-    // feedback — the memo's placeholder now explains itself); the modal-title explainer
-    // is the surviving info icon and still reveals from its icon.
-    fireEvent.click(screen.getByRole('button', { name: 'About open challenges' }))
-    expect(screen.getByRole('note')).toHaveTextContent(/take the other side/i)
-  })
 
   it('keeps dynamic text inline on the success screen: security warning visible, backup explainer behind its icon', async () => {
     createOpenChallenge.mockResolvedValue({ code: 'river tiger kite zoo', wagerId: 9n, txHash: '0xabc' })
-    render(<OpenChallengeModal isOpen onClose={() => {}} />)
+    render(<CreateChallengePanel embedded onClose={() => {}} />)
     fireEvent.change(screen.getByLabelText(/what's the wager/i, { selector: 'input' }), { target: { value: 'Will it rain?' } })
     tapAmount('10')
     fireEvent.click(screen.getByRole('button', { name: /create wager/i }))

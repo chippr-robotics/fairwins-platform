@@ -10,7 +10,7 @@ import SectionIconNav from '../components/nav/SectionIconNav'
 
 const ITEMS = [
   { id: 'trade', label: 'Trade', icon: 'trade' },
-  { id: 'paytransfer', label: 'Transfer', icon: 'transfer' },
+  { id: 'predict', label: 'Predict', icon: 'predict' },
   { id: 'custody', label: 'Protect', icon: 'shield' },
 ]
 
@@ -35,8 +35,8 @@ describe('SectionIconNav (mobile bottom quick-nav)', () => {
   it('calls onSelect with the item id when tapped', () => {
     const onSelect = vi.fn()
     render(<SectionIconNav items={ITEMS} activeId="trade" onSelect={onSelect} />)
-    fireEvent.click(screen.getByRole('button', { name: /^transfer$/i }))
-    expect(onSelect).toHaveBeenCalledWith('paytransfer')
+    fireEvent.click(screen.getByRole('button', { name: 'Predict' }))
+    expect(onSelect).toHaveBeenCalledWith('predict')
   })
 
   it('renders nothing when there is only one sibling (nothing to switch to)', () => {

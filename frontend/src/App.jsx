@@ -14,7 +14,7 @@ import AnnouncementRegion from './components/ui/AnnouncementRegion'
 // Main flow
 import LandingRoute from './components/LandingRoute'
 import HomeScreen from './components/fairwins/HomeScreen'
-import { WAGERS_PATH } from './config/appNav'
+import { LegacyTransferRedirect, WagersRedirect } from './components/nav/LegacyMoneyRedirects'
 import Header from './components/Header'
 import Footer from './components/Footer'
 
@@ -184,13 +184,10 @@ function AppContent() {
           <Route path="/app" element={<HomeScreen />} />
           <Route path="/main" element={<HomeScreen />} />
           <Route path="/fairwins" element={<HomeScreen />} />
-          {/* Wagers moved into Finance ▸ Transfer (spec 073) — it sits beside Transfer and
-              Bridge because all three are ways money leaves this section. `/wagers` stays a
-              live route rather than being deleted: it is on printed cards, saved links and
-              bookmarks, and a redirect costs nothing where a 404 costs a member their way in.
-              `replace` so Back returns where they came from instead of bouncing off it. */}
-          <Route path="/wagers" element={<Navigate to={WAGERS_PATH} replace />} />
-          <Route path="/wallet" element={<WalletPage />} />
+          {/* Old addresses of what Payments and Trade hold now (spec 127). They are on printed cards
+              and in bookmarks, so they redirect instead of ending in a 404. */}
+          <Route path="/wagers" element={<WagersRedirect />} />
+          <Route path="/wallet" element={<LegacyTransferRedirect><WalletPage /></LegacyTransferRedirect>} />
           <Route path="/vouchers" element={<VouchersPage />} />
           <Route path="/friend-market/accept" element={<MarketAcceptancePage />} />
           <Route path="/pools/:address" element={<PoolPage />} />

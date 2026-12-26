@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Reserved. Plan and tasks follow in the feature pull request.
+**Status**: Implemented
 
 **Input**: "I like the one money screen." The choice between three layouts in the interface audit
 (backlog B-060, pull request #1804). Backlog item: B-067.

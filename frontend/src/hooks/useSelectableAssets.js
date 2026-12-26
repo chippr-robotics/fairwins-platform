@@ -8,16 +8,18 @@ import { useAccountAssets } from './useAccountAssets'
 import { getBitcoinNetwork } from '../config/bitcoinNetworks'
 import { NETWORKS, isInCohort } from '../config/networks'
 import { getPortfolioRegistry, getPortfolioChainIds } from '../config/assetTaxonomy'
+import { formatUnits } from '../lib/evm/units'
 import { filterAssetsForActivity, defaultAssetKey } from '../lib/assets/assetActivity'
 
 const toNum = (v) => (v == null || v === '' ? null : Number(v))
+// The balance as an exact decimal string. `balance` is a float, for display and sorting only.
+const exactFrom = (raw, decimals) => (raw == null ? null : formatUnits(raw, decimals))
 
 /**
  * useSelectableAssets (spec 064) — the shared, activity-scoped, acting-account-aware
  * asset option list behind the Universal Asset Selector. It generalizes the
- * `assetOptions` assembly previously inlined in the wallet Transfer form so the home
- * Pay/Request/Wager surfaces and the Transfer ("trade") view all list an identical
- * asset set (FR-001, FR-002).
+ * `assetOptions` assembly so Pay, Request, Wager and Trade all list an identical asset set
+ * (FR-001, FR-002).
  *
  * Data sources (never new network reads — this is a pure memo over already-fetched
  * state):
@@ -44,7 +46,7 @@ const toNum = (v) => (v == null || v === '' ? null : Number(v))
  * stablecoin ⇒ USDC).
  *
  * @param {{ activity: 'pay'|'request'|'wager'|'transfer', actingAddress?: string|null, catalog?: boolean }} params
- * @returns {{ options: object[], defaultKey: string|null, isGasless: (o:object)=>boolean }}
+ * @returns {{ options: object[], defaultKey: string|null, isGasless: (o:object)=>boolean, priceMap?: Map }}
  */
 export function useSelectableAssets({ activity, actingAddress = null, catalog = false } = {}) {
   const { chainId } = useWallet()
@@ -61,7 +63,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
     [tokens.stableAddress],
   )
 
-  // The full (pre-activity-filter) option list — mirrors TransferForm.assetOptions.
+  // The full (pre-activity-filter) option list.
   const allOptions = useMemo(() => {
     const byKey = new Map()
     const put = (opt) => byKey.set(opt.key, { ...(byKey.get(opt.key) || {}), ...opt })
@@ -77,6 +79,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
         decimals: tokens.nativeDecimals,
         networkName: tokens.networkName,
         balance: actingAddress ? null : toNum(balanceOf(TRANSFER_KIND.NATIVE)),
+        exactBalance: actingAddress ? null : balanceOf(TRANSFER_KIND.NATIVE) || null,
       })
     }
     if (tokens.stableAddress) {
@@ -90,6 +93,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
         decimals: tokens.stableDecimals,
         networkName: tokens.networkName,
         balance: actingAddress ? null : toNum(balanceOf(TRANSFER_KIND.STABLE)),
+        exactBalance: actingAddress ? null : balanceOf(TRANSFER_KIND.STABLE) || null,
       })
     }
 
@@ -105,6 +109,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
         decimals: 8,
         networkName: getBitcoinNetwork(btc.networkId)?.name || 'Bitcoin',
         balance: (btc.balances?.spendableSats ?? 0) / 1e8,
+        exactBalance: exactFrom(btc.balances?.spendableSats ?? 0, 8),
       })
     }
 
@@ -123,6 +128,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
         decimals: h.asset.decimals,
         networkName: h.network,
         balance: h.balance,
+        exactBalance: exactFrom(h.balanceRaw, h.asset.decimals),
       })
     }
 
@@ -193,7 +199,7 @@ export function useSelectableAssets({ activity, actingAddress = null, catalog = 
     [quoteGaslessForAsset],
   )
 
-  return { options, defaultKey, isGasless }
+  return { options, defaultKey, isGasless, priceMap: portfolio.priceMap }
 }
 
 export default useSelectableAssets

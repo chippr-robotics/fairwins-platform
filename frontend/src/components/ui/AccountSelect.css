@@ -1,0 +1,133 @@
+/* AccountSelect — the "From" control. */
+.acct-select-static {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  color: var(--color-text-secondary, var(--text-secondary));
+  font-size: 0.875rem;
+}
+.acct-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  color: var(--color-text, var(--text-primary));
+  font-weight: 600;
+}
+.acct-select-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
+  color: var(--brand-secondary);
+}
+.acct-select-addr {
+  color: var(--color-text-secondary, var(--text-secondary));
+  white-space: nowrap;
+}
+.acct-select-current {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Dropdowns (asset + from) — theme-aware custom listbox */
+.acct-select {
+  position: relative;
+}
+.acct-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid var(--color-border, var(--border-color));
+  border-radius: var(--radius-md);
+  background: var(--color-surface, var(--surface-color));
+  color: var(--color-text, var(--text-primary));
+  padding: 0.75rem 0.9rem;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.acct-select-trigger:hover:not(:disabled) {
+  border-color: var(--color-primary, var(--brand-primary));
+}
+.acct-select-trigger:focus-visible {
+  outline: 2px solid var(--color-primary, var(--brand-primary));
+  outline-offset: -1px;
+}
+.acct-select-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.acct-select-chevron {
+  color: var(--color-text-secondary, var(--text-secondary));
+  flex: none;
+}
+.acct-select-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0.25rem;
+  position: absolute;
+  z-index: 1100;
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow: auto;
+  background: var(--color-surface, var(--surface-color, var(--bg-secondary)));
+  color: var(--color-text, var(--text-primary));
+  border: 1px solid var(--color-border, var(--border-color));
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg, 0 10px 15px rgba(0, 0, 0, 0.1));
+}
+.acct-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  color: inherit;
+}
+.acct-select-option:hover,
+.acct-select-option:focus-visible {
+  background: var(--color-surface-secondary, var(--bg-primary));
+  outline: none;
+}
+.acct-select-option.active {
+  box-shadow: 0 0 0 1px var(--color-primary, var(--brand-primary)) inset;
+}
+.acct-select-trigger .acct-select-current {
+  font-size: 0.9375rem;
+}
+
+/* On a phone the address goes under the name, so neither breaks mid-word. */
+@media (max-width: 480px) {
+  .acct-select-trigger {
+    padding-block: 0.2rem;
+    line-height: 1.25;
+  }
+  .acct-select-current,
+  .acct-select-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 0.5rem;
+  }
+  .acct-select-current > :first-child,
+  .acct-select-option > :first-child {
+    grid-row: 1 / span 2;
+  }
+  .acct-select-addr {
+    grid-column: 2;
+    font-size: 0.8125rem;
+  }
+}

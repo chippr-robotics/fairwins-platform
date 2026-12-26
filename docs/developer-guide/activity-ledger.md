@@ -3,8 +3,8 @@
 The activity ledger is the single read path for a member's financial history:
 wager value events, wallet transfers (including failed gasless/sponsored
 operations), earn/lending actions, pool joins/claims/refunds, and
-membership/voucher purchases. The Account tab, the Pay & Transfer Activity
-tab, and the tax report all consume it — which is what makes their line items
+membership/voucher purchases. The Account tab
+and the tax report both consume it — which is what makes their line items
 and totals structurally incapable of disagreeing.
 
 Design artifacts: `specs/051-unified-activity-ledger/` (spec, plan,
@@ -14,7 +14,7 @@ data-model, contracts, quickstart).
 
 ```
 sources/*.js  ──► ledgerRepository ──► useActivityLedger ──► Account tab feed
- (5 domains)        │  normalize            │                Transfer Activity tab
+ (5 domains)        │  normalize            │
                     │  merge/dedup          └───────────────► useAccountStats (tiles/P&L)
                     │  enrich (token+USD)
                     └────────────────────────────────────────► reportBuilder (CSV/PDF)

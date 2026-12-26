@@ -5,7 +5,7 @@
  * more member-facing claims, both of which say something the chain would contradict:
  *
  *   • WalletPage ▸ Membership — "Active — You have access to create and accept P2P wagers"
- *   • Dashboard — the "Get access to create and accept peer-to-peer wagers" CTA banner
+ *   • MembershipBanner — the offer above the wager form
  *
  * Both now read `useRoleDetails` (the acting account), and both honour the third state: an
  * unreadable membership is UNKNOWN, never "you have none". Pitching a purchase there sends a
@@ -53,7 +53,7 @@ function decide(details) {
   return {
     unknown,
     active: Boolean(details?.isActive),
-    // The Dashboard banner's condition, verbatim in shape: only a DEFINITE absence pitches.
+    // MembershipBanner's condition, verbatim in shape: only a DEFINITE absence pitches.
     pitches: Boolean(details) && details.readable !== false && !details.isActive,
   }
 }
@@ -108,8 +108,8 @@ describe('the surfaces read the acting account’s membership hook', () => {
     expect(src).not.toMatch(/hasRole\(ROLES\.WAGER_PARTICIPANT\)/)
   })
 
-  it('the Dashboard banner is gated on useRoleDetails, not hasRole', () => {
-    const src = read('components/fairwins/Dashboard.jsx')
+  it('the banner above the wager form is gated on useRoleDetails, not hasRole', () => {
+    const src = read('components/fairwins/MembershipBanner.jsx')
     expect(src).toMatch(/useRoleDetails/)
     expect(src).not.toMatch(/hasRole\(ROLES\.WAGER_PARTICIPANT\)/)
   })

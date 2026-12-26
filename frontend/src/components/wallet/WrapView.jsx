@@ -9,9 +9,6 @@ import { useNotification } from '../../hooks/useUI'
 import { getNetwork } from '../../config/networks'
 import { formatUnitsForDisplay } from '../../lib/format/amount'
 import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
-// The view is built on the Transfer section's `pt-*` vocabulary. It used to inherit this
-// stylesheet from PayTransferPanel; now that it also mounts under Trade (release 1.14.0) it
-// carries its own import so its styles never depend on which section mounted first.
 import './PayTransfer.css'
 
 /**

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // Spec 034 + create-flow tester punchlist: the group-pool create flow as a wager-style bottom-sheet
-// (matches FriendMarketsModal / OpenChallengeModal) — create-only (no tabs/pills), money-formatted
+// (matches FriendMarketsModal) — create-only (no tabs/pills), money-formatted
 // buy-in, the shared deadline timeline (sliders + tap-to-type), a named approval-threshold selector,
 // and an open-challenge-style share view (code display + copy icon + QR).
 

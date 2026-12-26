@@ -460,8 +460,9 @@
           "depth": "smoke",
           "risk": "information",
           "tests": [
-            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-08",
-            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-09"
+            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-09",
+            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-11",
+            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-12"
           ]
         }
       ]
@@ -4101,46 +4102,50 @@
         {
           "id": "money.send-any-account",
           "name": "A member picks the account to send from on Payments, and the balances, assets and button wording follow it",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "status": "covered",
+          "tier": "on-chain",
+          "depth": "settled",
           "risk": "disclosure",
-          "tests": [],
-          "issue": "#1806"
+          "tests": [
+            "frontend/cypress/e2e/full/29-protect-custody.cy.js::CV-08",
+            "frontend/cypress/e2e/fast/33-account-surfaces.cy.js::AA-01"
+          ]
         },
         {
           "id": "money.transfer-redirects",
           "name": "Old Transfer, Bridge, Wrap and Wagers links open the new locations and keep their query and router state",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
           "risk": "access",
-          "tests": [],
-          "issue": "#1806"
+          "tests": [
+            "frontend/cypress/e2e/fast/40-account-add-wrap-move.cy.js::TRADE-WRAP-03",
+            "frontend/cypress/e2e/fast/40-account-add-wrap-move.cy.js::TRADE-WRAP-04",
+            "frontend/cypress/e2e/fast/23-home-modes.cy.js::HMM-03"
+          ]
         },
         {
           "id": "money.wager-entry",
           "name": "Every wager type, join, accept and My Wagers is reachable from Payments ▸ Wager",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
           "risk": "access",
-          "tests": [],
-          "issue": "#1806"
+          "tests": [
+            "frontend/cypress/e2e/fast/13-dashboard.cy.js::DSH-01",
+            "frontend/cypress/e2e/fast/23-home-modes.cy.js::HMM-06"
+          ]
         },
         {
           "id": "money.bridge-in-trade",
-          "name": "Bridge is a Trade tab, its in-progress list always shows, and it remains when a tenant has no swap",
-          "status": "absent",
-          "tier": "none",
-          "proposedTier": "no-chain",
-          "depth": "none",
+          "name": "Bridge is a Trade tab, and its in-progress list shows even when new bridges are unavailable",
+          "status": "covered",
+          "tier": "no-chain",
+          "depth": "flow",
           "risk": "custody",
-          "tests": [],
-          "issue": "#1806"
+          "tests": [
+            "frontend/cypress/e2e/fast/40-account-add-wrap-move.cy.js::TRADE-BRIDGE-01"
+          ]
         }
       ]
     }
