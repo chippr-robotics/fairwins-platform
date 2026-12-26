@@ -23,6 +23,7 @@ import {
   nameCredentialForAccount,
 } from '../lib/passkey/credentials'
 import { deriveAddress, publicKeyToOwnerBytes, readControllers } from '../lib/passkey/smartAccount'
+import { clearNewAccount, markNewAccount } from '../lib/passkey/newAccount'
 import { getCurrentChainId } from '../config/networks'
 
 export const PASSKEY_CONNECTOR_ID = 'fairwinsPasskey'
@@ -219,6 +220,9 @@ export function passkeyConnector(options = {}) {
         const ownersBytes = [publicKeyToOwnerBytes(credential.publicKey)]
         address = await (deps.deriveAddress ?? deriveAddress)({ chainId: targetChain, ownersBytes, deps })
         rememberCredential({ ...credential, address }, deps.storage)
+        // This key did not exist a moment ago, so nothing can have a seed for it yet (B-038).
+        // Sign-in never sets this.
+        markNewAccount(address, credential.credentialId, deps.sessionStorage)
         // The address exists only now — it is derived from the key the ceremony
         // just produced — so this is the first moment the saved passkey can be
         // named after the account it signs for. Cosmetic and non-throwing.
@@ -314,6 +318,7 @@ export function passkeyConnector(options = {}) {
     /** Full FR-003 sign-out: the session row is removed atomically. */
     async disconnect() {
       writeSession(null, deps.storage)
+      clearNewAccount(deps.sessionStorage)
     },
 
     async getAccounts() {

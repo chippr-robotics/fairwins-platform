@@ -40,8 +40,9 @@ Normative contracts live in `specs/061-bitcoin-transactions/contracts/`:
   derivation contract). `BTC_ENABLED=false` keeps the whole feature dark.
 - **Address rotation.** Fresh receive address per request (never repeated);
   the persisted ledger is a cache — gap-limit-20 discovery rebuilds addresses
-  and the never-decreasing cursor on any device (recovery needs no
-  Bitcoin-specific backup).
+  and the never-decreasing cursor in any browser that holds the account's
+  master seed. The seed itself does **not** travel yet: its wrapped copy is in
+  one browser (see `passkey-accounts.md`, B-038).
 - **Stamps fail-safe.** A coin is spendable only when positively verified
   stamp-free. Degraded/unavailable Stamps recognition ⇒ coins classify
   `unverified` and are protected (excluded from sends and spendable balance,

@@ -36,6 +36,7 @@ vi.mock('../../config/contracts', () => ({
 
 import { passkeyConnector, readSession, writeSession, PASSKEY_CONNECTOR_ID } from '../passkey'
 import { ChainNotSupportedError } from '../../lib/passkey/smartAccount'
+import { isNewAccount } from '../../lib/passkey/newAccount'
 import { rememberCredential, knownCredentials, isTransactComplete } from '../../lib/passkey/credentials'
 import { computeAccountAddress, publicKeyToOwnerBytes } from '../../lib/passkey/smartAccount'
 /*
@@ -77,6 +78,7 @@ function rememberCompleteRecord(credentialId = 'cred-1') {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   build.chainId = 80002
 })
 
@@ -90,6 +92,9 @@ describe('connect', () => {
     expect(session.loginMethod).toBe('passkey')
     expect(session.credentialId).toBe('cred-1')
     expect(session.expiry ?? session.expiresAt).toBeUndefined() // no self-expiry (clarification Q4)
+    expect(isNewAccount(ACCOUNT, 'cred-1')).toBe(true) // only here may a first seed be made unasked (B-038)
+    await connector.disconnect()
+    expect(isNewAccount(ACCOUNT, 'cred-1')).toBe(false)
   })
 
   it('sign-in: unpinned assertion (platform picker) resolves the existing account', async () => {
@@ -99,6 +104,7 @@ describe('connect', () => {
     expect(deps.getAssertion).toHaveBeenCalled()
     expect(deps.createCredential).not.toHaveBeenCalled()
     expect(out.accounts[0].toLowerCase()).toBe(ACCOUNT.toLowerCase())
+    expect(isNewAccount(ACCOUNT, 'cred-1')).toBe(false)
   })
 
   it('sign-in refreshes the credential book so the session can transact (spec 045 FR-005)', async () => {
