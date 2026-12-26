@@ -35,7 +35,8 @@ export function useOpenChallengeCodeVault() {
   //  - passkey account: one WebAuthn PRF ceremony → the account's master seed.
   // Both are deterministic per account, so the same account always unlocks the same on-device vault.
   const getKey = useCallback(async () => {
-    if (keyRef.current) return keyRef.current
+    // Cached per account: another account's key would seal these codes where neither can open them.
+    if (keyRef.current?.account === account) return keyRef.current.key
     let key
     if (loginMethod === 'passkey') {
       if (!account) throw new Error('Connect your account to use code backups.')
@@ -47,7 +48,7 @@ export function useOpenChallengeCodeVault() {
       const sig = await signer.signMessage(CODE_VAULT_SIGN_MESSAGE)
       key = deriveVaultKey(sig)
     }
-    keyRef.current = key
+    keyRef.current = { account, key }
     return key
   }, [loginMethod, account, signer])
 

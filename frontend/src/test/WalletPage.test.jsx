@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import WalletPage from '../pages/WalletPage'
 import { WalletContext, UIContext } from '../contexts'
@@ -8,6 +8,8 @@ import { LEGAL_LINKS } from '../constants/legalLinks'
 // Spec 011 — Account tab entry point for the address QR modal
 // (contracts/address-qr-ui-contract.md, W1–W2). Wallet state is mocked at the
 // context level per repo convention — never raw wagmi hooks.
+
+const registerKeyNow = vi.fn()
 
 // Stub heavy children that are irrelevant to the entry-point contract.
 vi.mock('../components/fairwins/TradePanel', () => ({
@@ -24,6 +26,7 @@ vi.mock('../hooks/useEncryption', () => ({
     isInitialized: false,
     isInitializing: false,
     ensureInitialized: vi.fn(),
+    registerKeyNow: (...a) => registerKeyNow(...a),
   }),
 }))
 vi.mock('../hooks/useUserPreferences', () => ({
@@ -414,5 +417,50 @@ describe('WalletPage — Recovery tab deep links', () => {
       'aria-expanded',
       'false'
     )
+  })
+})
+
+// B-038: a first key is made only when the member says this is their first time.
+describe('WalletPage — creating a first encryption key', () => {
+  // The deep link scrolls to its card on a timer, which these tests outlive; jsdom cannot scroll.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+  afterEach(() => {
+    delete Element.prototype.scrollIntoView
+  })
+
+  const ask = async () => {
+    registerKeyNow.mockReset().mockRejectedValueOnce(
+      Object.assign(new Error('no key here'), { name: 'EncryptionUnavailable', code: 'not-found', canCreate: true })
+    )
+    renderPage({ ...connectedWalletContext, signer: {} }, '/wallet?tab=security#encryption-key')
+    fireEvent.click(await screen.findByRole('button', { name: /register encryption key/i }))
+    return screen.findByRole('dialog', { name: /first time/i })
+  }
+
+  it('asks, and "used it before" creates nothing', async () => {
+    const sheet = await ask()
+    fireEvent.click(within(sheet).getByRole('button', { name: /used it before/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(registerKeyNow).toHaveBeenCalledTimes(1)
+    expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: false })
+  })
+
+  it('"First time" creates it', async () => {
+    const sheet = await ask()
+    registerKeyNow.mockResolvedValueOnce({ alreadyRegistered: false })
+    fireEvent.click(within(sheet).getByRole('button', { name: /create my key/i }))
+    await waitFor(() => expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: true }))
+  })
+
+  it('a key known to exist elsewhere is explained, with no offer to create one', async () => {
+    registerKeyNow.mockReset().mockRejectedValueOnce(
+      Object.assign(new Error('already has an encryption key'), { name: 'EncryptionUnavailable', code: 'exists-elsewhere', canCreate: false })
+    )
+    renderPage({ ...connectedWalletContext, signer: {} }, '/wallet?tab=security#encryption-key')
+    fireEvent.click(await screen.findByRole('button', { name: /register encryption key/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already has an encryption key/i)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

@@ -20,6 +20,8 @@ vi.mock('../../../config/contracts', () => ({
 }))
 
 import ControllersPanel from '../ControllersPanel'
+import { writeSession } from '../../../connectors/passkey'
+import { blobStore, initMasterSeed } from '../../../lib/passkey/prfKeys'
 
 const ACCOUNT = '0x00000000000000000000000000000000000A11CE'
 const WALLET = '0x' + 'c'.repeat(40)
@@ -170,6 +172,45 @@ describe('ControllersPanel', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /remove controller/i }))
     await waitFor(() => expect(walletState.sendCalls).toHaveBeenCalledTimes(1))
     expect(walletState.sendCalls.mock.calls[0][0][0].target).toBe(ACCOUNT) // self-call
+  })
+
+  it('a passkey whose addition stalls still gets its copy of the encryption key (B-038)', async () => {
+    const getAssertion = async () => ({ prfOutput: new Uint8Array(32).fill(7).buffer })
+    writeSession({ address: ACCOUNT, credentialId: 'cred-0', chainId: 137, loginMethod: 'passkey' })
+    await initMasterSeed({ account: ACCOUNT, credentialId: 'cred-0', deps: { getAssertion } })
+    walletState.sendCalls.mockResolvedValueOnce({ state: 'stalled' })
+    const createCredential = vi.fn(async () => ({ credentialId: 'cred-new', publicKey: { x: '0x' + '3'.repeat(64), y: '0x' + '4'.repeat(64) }, prfCapable: true }))
+    renderPanel({ deps: { createCredential, getAssertion } })
+    fireEvent.click(screen.getByRole('button', { name: /add a passkey/i }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /create passkey/i }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/not confirmed yet/i))
+    expect(blobStore().listCredentials(ACCOUNT)).toEqual(['cred-0', 'cred-new'])
+  })
+
+  it('warns before removing the passkey that holds the only usable copy, and keeps that copy', async () => {
+    // cred-ghost was wrapped for an addition that never landed: it is not a controller.
+    localStorage.setItem(
+      'fairwins.passkey.wrappedSeeds.v1',
+      JSON.stringify({ [`${ACCOUNT.toLowerCase()}:cred-1`]: { v: 1 }, [`${ACCOUNT.toLowerCase()}:cred-ghost`]: { v: 1 } })
+    )
+    renderPanel()
+    fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/only copy of your encryption key/i)
+    fireEvent.click(within(dialog).getByRole('button', { name: /remove controller/i }))
+    await waitFor(() => expect(accountState.refresh).toHaveBeenCalled())
+    expect(blobStore().listCredentials(ACCOUNT)).toContain('cred-1')
+  })
+
+  it.each(['stalled', 'failed'])('a %s removal keeps the wrapped encryption key and says so (B-038)', async (state) => {
+    const blobs = JSON.stringify({ [`${ACCOUNT.toLowerCase()}:cred-0`]: { v: 1 }, [`${ACCOUNT.toLowerCase()}:cred-1`]: { v: 1 } })
+    localStorage.setItem('fairwins.passkey.wrappedSeeds.v1', blobs)
+    walletState.sendCalls.mockResolvedValueOnce({ state })
+    renderPanel()
+    fireEvent.click(screen.getAllByRole('button', { name: /remove key 1/i })[0])
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /remove controller/i }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/not confirmed yet|failed on chain/i))
+    expect(localStorage.getItem('fairwins.passkey.wrappedSeeds.v1')).toBe(blobs)
   })
 
   it('summarises the controller count while collapsed, and flags a single-controller account', () => {
