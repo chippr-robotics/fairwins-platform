@@ -21,12 +21,18 @@ import { NETWORKS } from '../../config/networks'
 import { INTENT_ACTIONS, stablecoinDomain } from './intentTypes'
 
 const STORE_KEY = 'fw_relay_unsettled_v1'
-/** Past this, an unsettled record has long expired on chain and says nothing anyone needs. */
-const KEEP_MS = 7 * 24 * 3600 * 1000
+/*
+ * Nothing below is judged by the device clock, which can be wrong: only the chain's block time says
+ * that a request is over, and while it cannot be read everything is kept.
+ */
+/** This far past `validBefore`, a record says nothing anyone needs. */
+const KEEP_S = 7 * 24 * 3600
+/** Above this many records, ones the chain shows are over are dropped early. Never a live one. */
+const MAX_RECORDS = 50
 const CHAIN_READ_DEADLINE_MS = 8000
 /** How far past `validBefore` a block must be before "it can never execute" survives a reorg. */
 export const EXPIRY_MARGIN_S = 120
-/** Signatures are dropped this long after expiry, by the device clock (which may be wrong). */
+/** Signatures are dropped this long after expiry. */
 const STRIP_AFTER_S = 3600
 /** How long a signature of ours is valid (intentClient's default): when it was signed, at the latest. */
 const SIGNED_VALIDITY_S = 3600
@@ -182,6 +188,7 @@ export async function readState(intent, { recordedAt } = {}) {
     const read = async () => {
       const client = getPublicClient(intent.chainId)
       const block = await client.getBlock()
+      tidy(intent.chainId, Number(block.timestamp))
       used = Boolean(
         await readContract(intent.chainId, {
           address: nonceContract(intent),
@@ -378,8 +385,7 @@ function isRecord(record) {
 }
 
 /** An expired request can no longer be sent, so its signatures are not kept. */
-function stripExpired(record) {
-  if (Number(record.intent.validBefore) + STRIP_AFTER_S > Date.now() / 1000) return record
+function stripped(record) {
   const { signature: _signature, authorization, params, ...intent } = record.intent
   // Signatures ride inside the parameters too (an open challenge's claim-code proof).
   const { claimCodeSig: _claimCodeSig, ...kept } = params
@@ -400,9 +406,28 @@ function load() {
       records = []
     }
   }
-  if (!Array.isArray(records)) return []
-  const cutoff = Date.now() - KEEP_MS
-  return records.filter((r) => isRecord(r) && r.at > cutoff).map(stripExpired)
+  return Array.isArray(records) ? records.filter(isRecord) : []
+}
+
+/** Down to the bound, oldest first, among those that are over or used. The rest all stay. */
+function bounded(records) {
+  let excess = records.length - MAX_RECORDS
+  return excess > 0 ? records.filter((r) => !((r.over || r.used) && excess-- > 0)) : records
+}
+
+/** Apply what a block time of `chainId` shows: strip, mark as over, drop. */
+function tidy(chainId, blockTime) {
+  const records = load()
+  const next = []
+  for (const record of records) {
+    const past = record.intent.chainId === Number(chainId) ? blockTime - Number(record.intent.validBefore) : 0
+    if (past > KEEP_S) continue
+    let kept = past > STRIP_AFTER_S ? stripped(record) : record
+    if (past > EXPIRY_MARGIN_S && !kept.over) kept = { ...kept, over: true }
+    next.push(kept)
+  }
+  const result = bounded(next)
+  if (JSON.stringify(result) !== JSON.stringify(records)) save(result)
 }
 
 // The standing notice reads these records, so it is told when they change.
@@ -458,7 +483,12 @@ function save(records) {
 const others = (intent) => load().filter((r) => r.intent.uniquenessMarker !== intent.uniquenessMarker)
 
 export function rememberUnsettled(intent, at = Date.now()) {
-  save([...others(intent), { at, intent }])
+  const records = bounded([...others(intent), { at, intent }])
+  save(records)
+  // Still over: ask the chains which of the older ones are over.
+  if (records.length > MAX_RECORDS) {
+    for (const chainId of new Set(records.slice(0, -1).map((r) => r.intent.chainId))) chainTime(chainId)
+  }
 }
 
 export function forgetUnsettled(intent) {
@@ -479,7 +509,9 @@ export async function chainTime(chainId) {
       timer = setTimeout(() => reject(new Error('read deadline passed')), CHAIN_READ_DEADLINE_MS)
     })
     const block = await Promise.race([getPublicClient(Number(chainId)).getBlock(), deadline])
-    return Number(block.timestamp)
+    const time = Number(block.timestamp)
+    tidy(chainId, time)
+    return time
   } catch {
     return null
   } finally {

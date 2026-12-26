@@ -203,6 +203,10 @@ request" (membership purchase, wager acceptance) calls `check()`, which asks abo
 never signs or sends. The account, signer and network are checked at the moment of sending,
 because a cancel from another account burns that account's nonce and changes nothing.
 
+When another tab or press holds the send, this one signs nothing. It says whether that is the same
+request or another one; only an equal request may later stand in for it, and another one's success is
+never reported as this one's.
+
 A check never answers "nothing to check" for a request it cannot see:
 
 - **Another account or network is selected, or the signer cannot be read**: it says which account to
@@ -233,7 +237,12 @@ it may be gone, or a form check may refuse before anything looks. Settling there
 signer, also settles it before anything new is signed. It stands in for the new
 request **only when every parameter, the payment and the contract are equal**. Otherwise the member is
 told what the earlier one was, it is settled on its own, and the new one is not sent in that run; they
-start it again. Signatures are dropped an hour after expiry, the claim-code proof inside `params` included. Amounts are
+start it again. **The device clock decides none of this.** By the chain's block time, signatures (the claim-code proof
+inside `params` included) are dropped an hour past `validBefore` and the record a week past it; while
+the block time cannot be read, both are kept. Above 50 records, ones the chain shows over are dropped
+early, never one that may still be valid. The same clock decides what the dialog says about the time
+limit and whether it offers Send and Cancel: unread, it says so and offers both (the contract refuses
+a late one). Polling is budgeted on a monotonic clock and reports `expired` only on the chain's word. Amounts are
 shown only for the chain's stablecoin, in its own decimals; a pool payout proposal does not carry its
 token, so it names winners and no amounts. One send at a time per action and subject
 is held with a Web Lock where the browser has one.

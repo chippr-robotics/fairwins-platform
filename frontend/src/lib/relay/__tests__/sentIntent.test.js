@@ -45,6 +45,7 @@ import {
   sameRequest,
   EXPIRY_MARGIN_S,
   canDismiss,
+  chainTime,
   markUsed,
 } from '../sentIntent'
 
@@ -197,8 +198,9 @@ describe('the records', () => {
     forgetUnsettled(intent())
   })
 
-  it('drop the signatures of an expired request', () => {
+  it('drop the signatures of an expired request', async () => {
     rememberUnsettled(intent({ validBefore: nowS() - 4000, authorization: { from: ME, value: '1', v: 27, r: '0x1', s: '0x2' } }))
+    await chainTime(137)
     const [kept] = listUnsettled(own)
     expect(kept.signature).toBeUndefined()
     expect(kept.authorization).toEqual({ from: ME, value: '1' })
@@ -300,13 +302,14 @@ describe('claimSend', () => {
 })
 
 describe('an expired record keeps no signature, wherever it was', () => {
-  it('drops the claim-code proof carried in the parameters', () => {
+  it('drops the claim-code proof carried in the parameters', async () => {
     const open = intent({
       action: 'acceptOpenWager',
       params: { wagerId: '5', taker: ME, claimCodeSig: '0xbeef' },
       validBefore: nowS() - 4000,
     })
     rememberUnsettled(open)
+    await chainTime(137)
     const [held] = listUnsettled({ chainId: 137, action: 'acceptOpenWager', subject: '5', signer: ME })
     expect(held.params).toEqual({ wagerId: '5', taker: ME })
     expect(JSON.stringify(held)).not.toContain('beef')
@@ -319,6 +322,72 @@ describe('an expired record keeps no signature, wherever it was', () => {
   it('and the proof is not part of what is being asked', () => {
     const open = intent({ action: 'acceptOpenWager', params: { wagerId: '5', taker: ME, claimCodeSig: '0xbeef' } })
     expect(sameRequest(open, { params: { wagerId: '5', claimCodeSig: '0xcafe' } })).toBe(true)
+  })
+})
+
+describe('what is kept does not depend on this device’s clock', () => {
+  const DAY = 86_400
+  const signed = (over) => intent({ authorization: { from: ME, value: '1', v: 27, r: '0x1', s: '0x2' }, ...over })
+  const jump = (seconds) => vi.spyOn(Date, 'now').mockReturnValue((nowS() + seconds) * 1000)
+  const stored = () => JSON.parse(window.localStorage.getItem('fw_relay_unsettled_v1') ?? '[]')
+
+  it.each([3 * 3600, 8 * DAY])('a jump of %i s loses neither the record nor its signature', async (seconds) => {
+    rememberUnsettled(signed())
+    jump(seconds)
+    expect(listUnsettled(own)[0].signature).toBe('0x1234')
+    await chainTime(137) // the chain says no time has passed
+    expect(listUnsettled(own)[0]).toMatchObject({ signature: '0x1234', authorization: { r: '0x1' } })
+  })
+
+  it('keeps everything while the chain cannot be read', async () => {
+    rememberUnsettled(signed({ validBefore: nowS() - 30 * DAY }))
+    jump(30 * DAY)
+    h.chain.fail = true
+    await chainTime(137)
+    expect(listUnsettled(own)[0].signature).toBe('0x1234')
+  })
+
+  it('drops a record a week past its limit by the chain’s time, and only on that chain', async () => {
+    rememberUnsettled(signed({ validBefore: nowS() - 8 * DAY }))
+    rememberUnsettled(signed({ chainId: 10, uniquenessMarker: marker('bb'), validBefore: nowS() - 8 * DAY }))
+    await chainTime(137)
+    expect(stored().map((r) => r.intent.chainId)).toEqual([10])
+  })
+
+  it('a read of the nonce tidies as well', async () => {
+    rememberUnsettled(signed({ validBefore: nowS() - 4000 }))
+    await readState(intent({ uniquenessMarker: marker('bb') }))
+    expect(listUnsettled(own)[0].signature).toBeUndefined()
+  })
+
+  const many = (count, validBefore) => {
+    for (let n = 0; n < count; n += 1) {
+      rememberUnsettled(intent({ uniquenessMarker: '0x' + n.toString(16).padStart(64, '0'), validBefore }))
+    }
+  }
+
+  it('is bounded by dropping what the chain shows is over, oldest first', async () => {
+    many(50, nowS() - 600)
+    await chainTime(137)
+    expect(stored()).toHaveLength(50)
+    rememberUnsettled(intent())
+    expect(stored()).toHaveLength(50)
+    expect(stored().at(-1).intent.uniquenessMarker).toBe(marker('aa'))
+    expect(stored()[0].intent.uniquenessMarker.endsWith('01')).toBe(true)
+  })
+
+  it('never by dropping a request that may still be valid', async () => {
+    many(60, nowS() + 3600)
+    jump(30 * DAY)
+    await chainTime(137)
+    expect(stored()).toHaveLength(60)
+  })
+
+  it('asks the chain about the old ones when it is over the bound', async () => {
+    many(50, nowS() - 600)
+    expect(stored()).toHaveLength(50)
+    rememberUnsettled(intent())
+    await vi.waitFor(() => expect(stored()).toHaveLength(50))
   })
 })
 
@@ -372,6 +441,24 @@ describe('finding the event on a chain with fast or slow blocks', () => {
     h.logs = [{ event: 'NonceInvalidated', block: head - 20_000n, transactionHash: '0xfeed' }]
     const i = intent({ validBefore: nowS() - 5000 + 3600 })
     await expect(readState(i)).resolves.toEqual({ state: 'cancelled', txHash: '0xfeed' })
+  })
+
+  it('widens the search when the recent blocks were slower than the older ones', async () => {
+    const head = chainAt(0.25)
+    const headTs = Number(h.chain.timestamp)
+    // 2 s a block for the last 10 000, 0.25 s before: the first estimate falls far short.
+    const tsOf = (n) => {
+      const back = Number(head - n)
+      return BigInt(Math.floor(headTs - Math.min(back, 10_000) * 2 - Math.max(back - 10_000, 0) * 0.25))
+    }
+    h.chain.tsOf = tsOf
+    const sentAt = headTs - 3 * 86400
+    const block = head - BigInt(10_000 + (3 * 86400 - 20 - 20_000) * 4)
+    h.logs = [{ event: 'IntentNonceUsed', block, transactionHash: '0xfeed' }]
+    await expect(readState(intent({ validBefore: sentAt + 3600 }), { recordedAt: sentAt * 1000 })).resolves.toEqual({
+      state: 'executed',
+      txHash: '0xfeed',
+    })
   })
 
   it('stops after a bounded number of windows', async () => {

@@ -27,7 +27,7 @@ vi.mock('../../chains/readContract', () => ({ readContract: vi.fn(async () => h.
 
 import { useIntentAction, INTENT_STATUS, EARLIER_REQUEST_DONE_MESSAGE, DONE_OR_CANCELLED_MESSAGE, NOT_SENT_MESSAGE } from '../useIntentAction'
 import { setRelayDecisionHost } from '../relayDecision'
-import { forgetUnsettled, listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
+import { claimSend, forgetUnsettled, listUnsettled, rememberUnsettled, subjectOf } from '../sentIntent'
 import { OUTCOME_UNRESOLVED } from '../../chains/receiptOutcome'
 
 const ME = '0x00000000000000000000000000000000000000bb'
@@ -579,7 +579,7 @@ describe('accepted is not done', () => {
 
   it.each([
     ['past its time and unused', { timestamp: LATER }, 'expired', 0],
-    ['past its time and the chain unreadable', { fail: true }, 'expired', 1],
+    ['past its time by this device and the chain unreadable', { fail: true }, 'pending', 1],
   ])('%s', async (_name, chain, status, kept) => {
     stuck()
     Object.assign(h.chain, chain)
@@ -920,5 +920,143 @@ describe('check()', () => {
     })
     expect(out).toMatchObject({ txHash: '0xchain' })
     expect(out.error).toBeUndefined()
+  })
+})
+
+/** Two tabs: the other one holds the send, so this one signs nothing and must not borrow its outcome. */
+describe('refused because another send holds the claim', () => {
+  const create = (opponent) => ({ action: 'createWager', params: { opponent, creator: ME } })
+  const A = '0x00000000000000000000000000000000000000a1'
+  const B = '0x00000000000000000000000000000000000000b2'
+  const theirs = claim(create(A))
+
+  const refused = async ({ action = 'createWager', key = '', wants, record = theirs } = {}) => {
+    relayer()
+    const t = setup({ action, subjectFor: () => key, wantedFor: () => wants })
+    const release = await claimSend(`137:${action}:${key}`)
+    if (record) rememberUnsettled(record)
+    const out = await t.run()
+    release()
+    return { t, out }
+  }
+  const check = async (t) => {
+    let out
+    await act(async () => {
+      out = await t.view.result.current.check()
+    })
+    return out
+  }
+  const wantsB = { params: { opponent: B }, targetContract: claim().targetContract }
+  const notSuccess = (t, out) => {
+    expect(out.error).toBeTruthy()
+    expect(out.txHash).toBeUndefined()
+    expect(t.view.result.current.status).not.toBe(INTENT_STATUS.CONFIRMED)
+    expect(t.buildIntent).not.toHaveBeenCalled()
+    expect(t.selfSubmit).not.toHaveBeenCalled()
+  }
+
+  it('says another request is being sent, not this one', async () => {
+    const { out } = await refused({ wants: wantsB })
+    expect(out.error.message).toMatch(/^Another request is being sent \(create a wager against 0x0000…00a1\)\. Yours was not sent\./)
+  })
+
+  it('a check never reports the other request as this one’s success', async () => {
+    const { t } = await refused({ wants: wantsB })
+    h.chain.used = true
+    const out = await check(t)
+    notSuccess(t, out)
+    expect(out.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+  })
+
+  it('also with the other record gone', async () => {
+    const { t } = await refused({ wants: wantsB })
+    forgetUnsettled(theirs)
+    h.chain.used = true
+    const out = await check(t)
+    notSuccess(t, out)
+    expect(out.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+  })
+
+  it('cancelled elsewhere: says the new one was not sent', async () => {
+    const { t } = await refused({ wants: wantsB })
+    forgetUnsettled(theirs)
+    Object.assign(h.chain, { used: true, how: 'NonceInvalidated' })
+    const out = await check(t)
+    expect(out.error.message).toMatch(/earlier request .* is cancelled.*new request was not sent/i)
+  })
+
+  it('two tabs buying different tiers', async () => {
+    const tier = (n) => ({ role: '0x01', tier: n })
+    const record = claim({ action: 'purchaseTier', params: { ...tier(1), member: ME } })
+    const { t, out } = await refused({ action: 'purchaseTier', wants: { params: tier(2), targetContract: claim().targetContract }, record })
+    expect(out.error.message).toMatch(/^Another request is being sent/)
+    h.chain.used = true
+    const checked = await check(t)
+    notSuccess(t, checked)
+    expect(checked.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+  })
+
+  it('the same request is preferred over an older different one', async () => {
+    rememberUnsettled(theirs)
+    const mine = claim({ ...create(B), uniquenessMarker: marker('bb') })
+    const { t, out } = await refused({ wants: wantsB, record: mine })
+    expect(out.error.message).toMatch(/already being sent/)
+    h.chain.used = true
+    expect((await check(t)).txHash).toBe('0xchain')
+  })
+
+  describe('before the other one has signed anything', () => {
+    it('a check says this one was not sent', async () => {
+      const { t, out } = await refused({ wants: wantsB, record: null })
+      expect(out.error.message).toMatch(/Another request is being sent\. Yours was not sent\./)
+      const checked = await check(t)
+      expect(checked.error.message).toMatch(/Your request was not sent, because another one was being sent/)
+      expect(checked.error.notSent).toBe(true)
+      expect(t.buildIntent).not.toHaveBeenCalled()
+    })
+
+    it('and settles theirs as an earlier one once it is recorded', async () => {
+      const { t } = await refused({ wants: wantsB, record: null })
+      rememberUnsettled(theirs)
+      h.chain.used = true
+      const out = await check(t)
+      notSuccess(t, out)
+      expect(out.error.message).toContain(EARLIER_REQUEST_DONE_MESSAGE)
+    })
+  })
+})
+
+describe('a device clock that is wrong', () => {
+  const HOUR = 3600 * 1000
+  const later = (ms) => vi.spyOn(Date, 'now').mockReturnValue(NOW * 1000 + ms)
+
+  it.each([
+    ['the chain says it is not past', () => {}, /it can still go through on Polygon until/],
+    ['the chain cannot be read', () => (h.chain.fail = true), /we could not read Polygon to tell whether that has passed/],
+  ])('fast: %s, so the time limit is not said to have passed', async (_name, chain, said) => {
+    relayer()
+    const t = setup()
+    later(2 * HOUR)
+    chain()
+    const out = await t.run('7')
+    vi.restoreAllMocks()
+    expect(out.error.message).toMatch(said)
+    expect(out.error.message).not.toMatch(/has passed,/)
+  })
+
+  it('polling is not ended early as expired', async () => {
+    let polls = 0
+    relayer({
+      relayIntent: vi.fn(async () => ({ intentId: 'in_1', status: 'queued' })),
+      pollStatus: vi.fn(async () => (++polls < 3 ? { status: 'pending' } : { status: 'confirmed', txHash: '0xrelayed' })),
+    })
+    const t = setup({ maxPollMs: 5000 })
+    let n = 0
+    // Jumps a day forward while it polls.
+    vi.spyOn(Date, 'now').mockImplementation(() => NOW * 1000 + (polls ? 24 * HOUR : 0) + n++)
+    const out = await t.run('7')
+    vi.restoreAllMocks()
+    expect(out.txHash).toBe('0xrelayed')
+    expect(polls).toBe(3)
   })
 })

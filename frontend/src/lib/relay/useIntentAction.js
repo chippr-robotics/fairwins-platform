@@ -34,6 +34,7 @@ import { showRelayProgress } from './relayDecision'
 import { settleIntent } from './settleIntent'
 import { NETWORKS } from '../../config/networks'
 import {
+  chainTime,
   claimSend,
   describeRequest,
   findOut,
@@ -117,14 +118,17 @@ function failedButLiveMessage(intent) {
   )
 }
 
-function unansweredMessage(intent) {
-  const ends = Number(intent.validBefore) * 1000
-  const at = new Date(ends).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  const network = NETWORKS[Number(intent.chainId)]?.name || `chain ${intent.chainId}`
-  const state =
-    Date.now() > ends
-      ? `Its time limit (${at}) has passed, but we could not confirm on ${network} that it did not go through.`
-      : `It may have been sent, and it can still go through on ${network} until ${at}.`
+/** `time` is the chain's block time, or null: the device clock never says that a limit has passed. */
+function unansweredMessage(intent, time) {
+  const at = clock(intent.validBefore)
+  const network = networkName(intent.chainId)
+  let state = `It may have been sent. Its time limit on ${network} is ${at}, and we could not read ${network} to tell whether that has passed.`
+  if (Number.isFinite(time)) {
+    state =
+      time > Number(intent.validBefore)
+        ? `Its time limit (${at}) has passed, but we could not confirm on ${network} that it did not go through.`
+        : `It may have been sent, and it can still go through on ${network} until ${at}.`
+  }
   return `We could not confirm your request. ${state} To check it again, use the notice about it, or do the same action here on this device. Nothing new is signed until it is settled.`
 }
 
@@ -387,11 +391,11 @@ export function useIntentAction({
   const follow = useCallback(
     async (signed, relayer, intentId) => {
       setStatus(INTENT_STATUS.PENDING)
-      const expired = () => signed.validBefore && Date.now() / 1000 > Number(signed.validBefore)
       const read = () => readState(signed, { recordedAt: recordedAt(signed) })
-      const deadline = Date.now() + maxPollMs
+      // A monotonic clock for the budget: a corrected device clock must not end or stretch it.
+      const started = performance.now()
       let last
-      while (Date.now() <= deadline) {
+      while (performance.now() - started <= maxPollMs) {
         try {
           last = await relayer.pollStatus(intentId)
         } catch {
@@ -415,15 +419,15 @@ export function useIntentAction({
           }
           break // the chain cannot be read: not a verdict
         }
-        if (expired()) break
         await sleep(pollIntervalMs)
       }
-      // Poll budget exhausted without a terminal status: stay honestly 'pending' unless expired.
-      if (expired()) {
-        const chain = await read()
-        const stated = finishFromChain(signed, chain, intentId)
-        if (stated) return stated
-        if (chain.state === 'dead') forgetUnsettled(signed)
+      // Poll budget exhausted without a terminal status: stay honestly 'pending', unless the chain
+      // says it is over.
+      const chain = await read()
+      const stated = finishFromChain(signed, chain, intentId)
+      if (stated) return stated
+      if (chain.state === 'dead') {
+        forgetUnsettled(signed)
         setStatus(INTENT_STATUS.EXPIRED)
         emit('expired', { intentId, uniquenessMarker: signed.uniquenessMarker })
         return { via: 'relay', intentId, status: 'expired' }
@@ -499,7 +503,7 @@ export function useIntentAction({
       if (found.kind === 'cancelled') return finishCancelled(earlier)
       if (found.kind === 'used') return finishUsed(earlier)
       if (found.kind === 'accepted') return follow(earlier, relayer, found.intentId)
-      if (found.kind === 'left') return finishUnsettled(earlier, unansweredMessage(earlier))
+      if (found.kind === 'left') return finishUnsettled(earlier, unansweredMessage(earlier, await chainTime(earlier.chainId)))
       // Executed. Where nothing names what it was about (a second wager looks like the first), it is
       // not taken for this run's success.
       if (subject) return finishDone(earlier, found)
@@ -535,14 +539,38 @@ export function useIntentAction({
         setError(e)
         return { via: 'relay', error: e }
       }
-      if (found.kind === 'cancelled') return finishCancelled(made)
+      if (found.kind === 'cancelled') {
+        if (!earlier) return finishCancelled(made)
+        const e = new Error(
+          `Your earlier request (${describeRequest(made)}) is cancelled and can no longer go through. Your new request was not sent. You can start it again.`
+        )
+        e.cancelled = true
+        setStatus(INTENT_STATUS.INVALIDATED)
+        setError(e)
+        return { via: 'relay', status: 'invalidated', error: e }
+      }
       if (found.kind === 'used') return finishUsed(made)
       if (found.kind === 'not-sent') return finishNotSent(made, earlier ? earlierNotSentMessage(made) : undefined)
       // It can still go through, so it is kept again.
       rememberUnsettled(made, at)
-      return finishUnsettled(made, unansweredMessage(made))
+      return finishUnsettled(made, unansweredMessage(made, await chainTime(made.chainId)))
     },
     [finishDone, finishCancelled, finishUsed, finishNotSent, finishUnsettled]
+  )
+
+  /** Which of these records, if any, asks for exactly what `runArgs` ask; else the oldest. */
+  const sameOrOther = useCallback(
+    (records, runArgs) => {
+      let wanted = null
+      try {
+        wanted = records.length && wantedFor ? wantedFor(...runArgs) : null
+      } catch {
+        wanted = null // buildIntent meets the same error and reports it
+      }
+      const mine = wanted ? records.find((r) => sameRequest(r, wanted)) : undefined
+      return { mine, theirs: mine ? undefined : records[0] }
+    },
+    [wantedFor]
   )
 
   /** `check()` for the request the last press was about. */
@@ -578,11 +606,22 @@ export function useIntentAction({
       // One at a time, across tabs where the browser can say so.
       const release = await claimSend(`${chainId}:${action}:${subject}`)
       if (!release) {
-        // What the other holder is sending, so that a later check knows what it is about.
+        // What the other holder is sending need not be what is asked for here: only an equal request
+        // may stand in for this one, now or at a later check.
         const signer = getAccount ? await getAccount().catch(() => null) : null
-        const theirs = listUnsettled({ chainId, action, subject, signer })[0]
-        if (theirs) about(theirs, false)
-        const e = unsettledError('This request is already being sent. Wait for it to finish.')
+        const records = listUnsettled({ chainId, action, subject, signer })
+        const { mine, theirs } = sameOrOther(records, runArgs)
+        let message = 'Another request is being sent. Yours was not sent. Wait for it to finish.'
+        if (mine) {
+          about(mine, false)
+          message = 'This request is already being sent. Wait for it to finish.'
+        } else if (theirs) {
+          about(theirs, true)
+          message = `Another request is being sent (${describeRequest(theirs)}). Yours was not sent. Wait for it to finish.`
+        } else {
+          aboutRef.current = { refused: true, subject }
+        }
+        const e = unsettledError(message)
         e.resumable = true
         setError(e)
         return { via: 'relay', error: e }
@@ -593,9 +632,25 @@ export function useIntentAction({
 
         // Before anything else: self-submitting around an unsettled request would send it twice too.
         const signerAddress = getAccount ? await getAccount().catch(() => null) : null
-        const made = aboutRef.current
+        let made = aboutRef.current
         if (checkOnly) {
-          if (made && (!subjectFor || subjectOf(made.intent.params) === subject)) {
+          if (made?.refused && made.subject === subject) {
+            // Nothing was signed here. Settle what is recorded by now, without borrowing its outcome.
+            const records = listUnsettled({ chainId, action, subject, signer: signerAddress })
+            const { mine, theirs } = sameOrOther(records, runArgs)
+            if (!mine && !theirs) {
+              const e = new Error(
+                'Your request was not sent, because another one was being sent. Check your history, then start it again if you still need to.'
+              )
+              e.notSent = true
+              setStatus(INTENT_STATUS.FAILED)
+              setError(e)
+              return { via: 'relay', error: e }
+            }
+            about(mine ?? theirs, !mine)
+            made = aboutRef.current
+          }
+          if (made?.intent && (!subjectFor || subjectOf(made.intent.params) === subject)) {
             return await checkAbout(made, signerAddress, subject)
           }
           // With no account to look under, "there is nothing" cannot be said.
@@ -690,7 +745,7 @@ export function useIntentAction({
           if (found.kind === 'executed') return finishDone(signed, found)
           if (found.kind === 'cancelled') return finishCancelled(signed)
           if (found.kind === 'used') return finishUsed(signed)
-          if (found.kind === 'left') return finishUnsettled(signed, unansweredMessage(signed))
+          if (found.kind === 'left') return finishUnsettled(signed, unansweredMessage(signed, await chainTime(signed.chainId)))
           accepted = { intentId: found.intentId }
         }
 
@@ -707,7 +762,7 @@ export function useIntentAction({
         release()
       }
     },
-    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent, about, checkAbout, cannotLook]
+    [chainId, buildIntent, runSelfSubmit, emit, action, subjectFor, getAccount, relayTimeoutMs, wantedFor, resume, settleEarlier, settle, follow, finishDone, finishCancelled, finishUsed, finishUnsettled, finishNotSent, about, checkAbout, cannotLook, sameOrOther]
   )
 
   const run = useCallback((...runArgs) => execute(runArgs, false), [execute])

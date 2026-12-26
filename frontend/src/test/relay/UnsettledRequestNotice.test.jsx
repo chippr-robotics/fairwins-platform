@@ -305,6 +305,16 @@ describe('while it is being asked about', () => {
     release()
   })
 
+  it('the question is asked with the chain’s time, not this device’s', async () => {
+    h.chain.ahead = 3660 // past the limit on chain, inside the reorg margin; this device is behind
+    rememberUnsettled(intent)
+    view()
+    await review()
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/has passed on Polygon/)
+    expect(screen.queryByTestId('relay-decision-send-button')).toBeNull()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close' })))
+  })
+
   it('tells a standalone question apart from one about a new press', async () => {
     rememberUnsettled(intent)
     view()

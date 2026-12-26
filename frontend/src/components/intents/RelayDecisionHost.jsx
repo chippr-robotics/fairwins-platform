@@ -70,7 +70,7 @@ function RelayDecisionHost() {
       setRelayDecisionHost(
         (request, signal) =>
           new Promise((resolve) => {
-            const item = { request, resolve, askedAt: Date.now() }
+            const item = { request, resolve }
             setQueue((q) => [...q, item])
             // Whoever asked no longer stands behind the question.
             signal?.addEventListener(
@@ -146,7 +146,7 @@ function RelayDecisionHost() {
 }
 
 function Question({ dialogRef, item, answer }) {
-  const { action, chainId, validBefore, canSend, canCancel, problem, accepted, failed, standalone, earlier, sentAt, details } = item.request
+  const { action, chainId, validBefore, chainTime, canSend, canCancel, problem, accepted, failed, standalone, earlier, sentAt, details } = item.request
   const what = REQUESTS[action] ?? 'request'
   const network = networkOf(chainId)
   const coin = coinOf(chainId)
@@ -159,7 +159,10 @@ function Question({ dialogRef, item, answer }) {
     rows.push(['Asked', new Date(sentAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })])
   }
   // Past its time limit neither sending nor cancelling can do anything but cost a fee.
-  const over = item.askedAt > validBefore * 1000
+  // Only the chain's time counts: this device's clock can be wrong. Unread, the choices stay, and
+  // the contract refuses a late one.
+  const timeRead = Number.isFinite(chainTime)
+  const over = timeRead && chainTime > validBefore
 
   const option = (choice, label, note) => (
     <li>
@@ -202,8 +205,10 @@ function Question({ dialogRef, item, answer }) {
             ? `The relayer accepted your ${what} on ${network}, and it is not confirmed yet.`
             : `The relayer did not answer, so we do not know whether your ${what} was sent on ${network}.`}{' '}
           {over
-            ? `Its time limit, ${until}, has passed, but we could not read ${network} to confirm that it did not go through.`
-            : `It can still go through until ${until}.`}
+            ? `Its time limit, ${until}, has passed on ${network}, but we could not confirm that it did not go through.`
+            : timeRead
+            ? `It can still go through until ${until}.`
+            : `Its time limit is ${until}. We could not read ${network} to tell whether that has passed, so it may still go through.`}
         </p>
         {rows.length ? (
           <dl id="relay-decision-details" className="relay-decision__details" data-testid="relay-decision-details">

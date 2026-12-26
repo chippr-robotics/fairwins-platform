@@ -34,7 +34,7 @@ export function showRelayProgress(progress) {
 
 /**
  * @param {{action: string, chainId: number, validBefore: number, canSend: boolean, canCancel: boolean, problem: string|null}} request
- *   Optional: `accepted` (the relayer has it, unconfirmed), `failed` (it gave up on it), `standalone` (asked from the standing notice).
+ *   Optional: `chainTime` (the chain's latest block time in seconds, or null when unread), `accepted` (the relayer has it, unconfirmed), `failed` (it gave up on it), `standalone` (asked from the standing notice).
  *   For a question about a request from before this press: `earlier: true`, `sentAt` (ms)
  *   and `details: {amount, winner, opponent, recipient}` as strings ready to show.
  * @param {{signal?: AbortSignal}} [options] - aborting takes the question down, answered 'stop'

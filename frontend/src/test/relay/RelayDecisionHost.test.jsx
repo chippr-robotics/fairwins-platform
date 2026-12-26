@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import RelayDecisionHost from '../../components/intents/RelayDecisionHost'
 import { askRelayDecision, showRelayProgress } from '../../lib/relay/relayDecision'
@@ -47,6 +47,19 @@ describe('RelayDecisionHost', () => {
     await expect(answer).resolves.toBe('stop')
   })
 
+  it.each([
+    ['the chain says it is not past', { chainTime: request.validBefore - 60 }, /It can still go through until/],
+    ['the chain cannot be read', { chainTime: null }, /could not read Polygon to tell whether that has passed/],
+  ])('a fast device clock hides nothing when %s', (_name, over, said) => {
+    vi.spyOn(Date, 'now').mockReturnValue((request.validBefore + 86_400) * 1000)
+    render(<RelayDecisionHost />)
+    ask(over)
+    expect(screen.getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByRole('alertdialog').textContent).toMatch(said)
+    expect(screen.getByRole('alertdialog').textContent).not.toMatch(/Its time limit, [^.]*has passed/)
+    vi.restoreAllMocks()
+  })
+
   it('says a question is about an earlier request and shows what it was', async () => {
     render(<RelayDecisionHost />)
     ask({ earlier: true, sentAt: Date.now() - 60_000, details: { amount: '5 USDC', opponent: '0xabc', winner: null } })
@@ -61,9 +74,9 @@ describe('RelayDecisionHost', () => {
     expect(dialog.getAttribute('aria-describedby')).toContain('relay-decision-details')
   })
 
-  it('past the time limit offers neither sending nor cancelling', () => {
+  it('past the time limit by the chain’s time offers neither sending nor cancelling', () => {
     render(<RelayDecisionHost />)
-    ask({ validBefore: Math.floor(Date.now() / 1000) - 60 })
+    ask({ chainTime: request.validBefore + 60 })
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Check again', 'Close'])
     expect(screen.getByRole('alertdialog').textContent).toMatch(/time limit.*has passed/)
   })

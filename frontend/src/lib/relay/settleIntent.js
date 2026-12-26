@@ -4,7 +4,7 @@
  * standing notice (components/intents/UnsettledRequestNotice.jsx).
  */
 import { askRelayDecision, showRelayProgress } from './relayDecision'
-import { canSendSigned, cancelTransaction, detailsOf, findOut, intentTransaction } from './sentIntent'
+import { canSendSigned, cancelTransaction, chainTime, detailsOf, findOut, intentTransaction } from './sentIntent'
 
 /** Nothing more will happen to an intent that reads as one of these. */
 // `used` ends the questions too: sending or cancelling a used nonce can do nothing.
@@ -63,11 +63,15 @@ export async function settleIntent(
       if (signal?.aborted) return { kind: 'left', asked: false }
       const usable = typeof sendTransaction === 'function'
       const cancel = cancelTransaction(signed)
+      // Whether the time limit has passed is the chain's to say; null when it cannot be read.
+      const time = await chainTime(chainId)
+      if (signal?.aborted) return { kind: 'left', asked: false }
       progress(null)
       const choice = await askRelayDecision({
         action: signed.action,
         chainId,
         validBefore: Number(signed.validBefore),
+        chainTime: time,
         canSend: usable && canSendSigned(signed),
         canCancel: usable && !!cancel,
         problem,
