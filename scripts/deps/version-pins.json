@@ -129,24 +129,24 @@
       "id": "node-runtime-image",
       "kind": "container-image",
       "owner": "mark",
-      "pinned": "22.23.3",
+      "pinned": "22.23.5",
       "status": "track",
       "locations": [
         {
           "path": "Dockerfile",
-          "contains": "node:22.23.3-alpine3.24"
+          "contains": "node:22.23.5-alpine3.24"
         },
         {
           "path": "services/relay-gateway/Dockerfile",
-          "contains": "node:22.23.3-alpine3.24"
+          "contains": "node:22.23.5-alpine3.24"
         },
         {
           "path": "services/finops-exporter/Dockerfile",
-          "contains": "node:22.23.3-alpine3.24"
+          "contains": "node:22.23.5-alpine3.24"
         },
         {
           "path": "services/mcp-server/Dockerfile",
-          "contains": "node:22.23.3-alpine3.24"
+          "contains": "node:22.23.5-alpine3.24"
         }
       ],
       "upstream": {
@@ -216,24 +216,24 @@
       "id": "redis-image",
       "kind": "container-image",
       "owner": "relay",
-      "pinned": "7.4.11",
+      "pinned": "7.4.12",
       "status": "track",
       "locations": [
         {
           "path": "infra/vm/gateway/docker-compose.yml",
-          "contains": "redis:7.4.11-alpine"
+          "contains": "redis:7.4.12-alpine"
         },
         {
           "path": "services/relay-gateway/docker-compose.yml",
-          "contains": "redis:7.4.11-alpine"
+          "contains": "redis:7.4.12-alpine"
         },
         {
           "path": "services/oz-relayer/deploy/production/service.yaml",
-          "contains": "redis:7.4.11-alpine"
+          "contains": "redis:7.4.12-alpine"
         },
         {
           "path": "services/oz-relayer/deploy/mordor/service.yaml",
-          "contains": "redis:7.4.11-alpine"
+          "contains": "redis:7.4.12-alpine"
         }
       ],
       "upstream": {

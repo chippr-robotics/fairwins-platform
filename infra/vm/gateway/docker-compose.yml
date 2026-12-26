@@ -503,7 +503,7 @@ services:
   # Do NOT change this image string without the version-pin gate (scripts/deps/version-pins.json).
   redis:
     container_name: fairwins-gateway-redis
-    image: redis:7.4.11-alpine
+    image: redis:7.4.12-alpine
     restart: unless-stopped
     pull_policy: missing
     network_mode: "service:gateway"
