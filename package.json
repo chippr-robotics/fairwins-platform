@@ -146,7 +146,7 @@
   "author": "",
   "license": "Apache-2.0",
   "devDependencies": {
-    "@chainlink/contracts": "1.5.0",
+    "@chainlink/contracts": "2.0.0",
     "@fairwins/intent-types": "*",
     "@google-cloud/kms": "^6.0.0",
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.0",
