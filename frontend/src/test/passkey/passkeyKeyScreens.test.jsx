@@ -2,19 +2,19 @@
  * B-040 on screen: what a member is told about a key their passkey makes, with the real key store and
  * derivation. Only the passkey, the chain reads and the backup are stood in for.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import { bytesToHex } from 'viem'
 import { readFileSync } from 'node:fs'
 
-const h = vi.hoisted(() => ({ wallet: {}, account: {}, getAssertion: vi.fn(), readContract: vi.fn(), showNotification: vi.fn(), notification: null }))
+const h = vi.hoisted(() => ({ backup: false, wallet: {}, account: {}, getAssertion: vi.fn(), readContract: vi.fn(), showNotification: vi.fn(), notification: null }))
 vi.mock('../../hooks/useWalletManagement', () => ({ useWallet: () => h.wallet }))
 vi.mock('../../hooks/usePasskeyAccount', () => ({ usePasskeyAccount: () => h.account }))
 vi.mock('../../hooks/useUI', async (original) => ({ ...(await original()), useNotification: () => ({ notification: h.notification, showNotification: h.showNotification }) }))
 vi.mock('../../lib/passkey/credentials', async (original) => ({ ...(await original()), getAssertion: h.getAssertion }))
 vi.mock('../../lib/chains/readContract', async (original) => ({ ...(await original()), readContract: h.readContract }))
-vi.mock('../../lib/backup/backupRegistry', async (original) => ({ ...(await original()), isBackupAvailable: () => false }))
+vi.mock('../../lib/backup/backupRegistry', async (original) => ({ ...(await original()), isBackupAvailable: () => h.backup }))
 
 import ControllersPanel from '../../components/account/ControllersPanel'
 import EncryptionPhrasePanel from '../../components/account/EncryptionPhrasePanel'
@@ -198,6 +198,8 @@ describe('Devices & controllers', () => {
 })
 
 it('the question says what we do not know, what to do, and what a passkey gives away', async () => {
+  h.backup = true
+  onTestFinished(() => { h.backup = false })
   const onUse = vi.fn()
   const onClose = vi.fn()
   const { baseElement } = render(<PasskeyKeyQuestion open onClose={onClose} onUse={onUse} />)

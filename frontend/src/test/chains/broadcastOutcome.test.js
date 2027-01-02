@@ -1,7 +1,7 @@
 /** When may the app say that a signed transaction was NOT sent? (B-115) */
 import { describe, it, expect } from 'vitest'
 import { createPublicClient, custom, fallback, http, HttpRequestError, TimeoutError } from 'viem'
-import { isNodeRefusal, watchBroadcast } from '../../lib/chains/broadcastOutcome'
+import { endpointAnswerOf, isNodeRefusal, watchBroadcast } from '../../lib/chains/broadcastOutcome'
 
 const answer = (code, message = 'something') => Object.assign(new Error(message), { code })
 /** `error`, `deep` causes down. */
@@ -72,6 +72,19 @@ describe('isNodeRefusal', () => {
     const carried = new HttpRequestError({ url: 'http://node', status, details: 'insufficient funds', cause: answer(-32003) })
     expect(isNodeRefusal(carried)).toBe(false)
   })
+})
+
+describe('endpointAnswerOf', () => {
+  const said = Object.assign(new HttpRequestError({ url: 'http://node', status: 503 }), { endpointAnswer: 'It said no.' })
+
+  it('finds the sentence under what viem wrapped round it', () => {
+    expect(endpointAnswerOf(nested(said, 3))).toBe('It said no.')
+  })
+
+  it.each([['an HTTP failure with no such sentence', new HttpRequestError({ url: 'http://node', status: 503 })], ['a refusal', answer(-32003)], ['nothing', undefined]])(
+    'is null for %s', (_what, error) => {
+      expect(endpointAnswerOf(error)).toBeNull()
+    })
 })
 
 describe('watchBroadcast', () => {

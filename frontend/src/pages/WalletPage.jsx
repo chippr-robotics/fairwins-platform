@@ -42,7 +42,7 @@ import NetworkPanel from '../components/account/NetworkPanel'
 import RecoveryCodesPanel from '../components/account/RecoveryCodesPanel'
 import TaxReportsPanel from '../components/wallet/TaxReportsPanel'
 import SectionIconNav from '../components/nav/SectionIconNav'
-import { firstKeyWarning } from '../components/account/firstKeyCopy'
+import { firstKeyWarning, unseenUses } from '../components/account/firstKeyCopy'
 import { isBackupAvailable } from '../lib/backup/backupRegistry'
 import { isFeatureEnabled } from '../config/tenant'
 import {
@@ -192,6 +192,7 @@ function WalletPage() {
   const assistantEnabled = isNavItemEnabledForTenant('assistant')
   // The Recovery key card may name wagers only where the app offers them (B-109).
   const wagersEnabled = isNavItemEnabledForTenant('wagers')
+  const keyUses = { bitcoin: isFeatureEnabled('bitcoin'), backup: isBackupAvailable(), wagers: wagersEnabled }
   const {
     isStandalone: pwaStandalone,
     canPrompt: pwaCanPrompt,
@@ -632,12 +633,10 @@ function WalletPage() {
                         >
                           <p>
                             This browser holds no encryption key for this account, and we found no sign of one
-                            elsewhere. We cannot see every use, such as a Bitcoin wallet you opened on another device.
+                            elsewhere. {unseenUses(keyUses)}
                           </p>
                           <FirstKeyDoubt doubt={confirmFirstKey?.doubt} />
-                          <p>
-                            {firstKeyWarning({ bitcoin: isFeatureEnabled('bitcoin'), backup: isBackupAvailable(), wagers: wagersEnabled })}
-                          </p>
+                          <p>{firstKeyWarning(keyUses)}</p>
                           <div className="key-actions">
                             <button type="button" className="key-action-btn secondary" onClick={() => setConfirmFirstKey(null)}>
                               I have used it before

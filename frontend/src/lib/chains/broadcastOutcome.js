@@ -74,6 +74,9 @@ export function isNodeRefusal(error) {
   return VERDICTS.has(code) || (code === SERVER_ERROR && says(REASONS))
 }
 
+/** The sentence `nodeFetch` wrote for an endpoint that answered a send with an HTTP error, if that is what happened. */
+export const endpointAnswerOf = (error) => causesOf(error).find((e) => e.endpointAnswer)?.endpointAnswer ?? null
+
 /** transport -> the functions told about each answer. viem keeps ONE listener per transport. */
 const listeners = new WeakMap()
 

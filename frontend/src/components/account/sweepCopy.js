@@ -45,9 +45,17 @@ export function describeSweep(outcomes, { coin, network }) {
 
 export const shortAddr = (a) => (a ? `${a.substring(0, 6)}…${a.substring(a.length - 4)}` : '')
 
+/** What is left to chance while a transfer is open: nobody but this browser knows of it. */
+const remembered = (unsaved) =>
+  unsaved
+    ? 'This browser could not save it, so this page will not remember it after a reload; check the transaction before sending again.'
+    : 'Only this browser remembers it. Until it is confirmed, do not send from this account on another device or clear this browser’s data.'
+
 const EARLIER = {
-  waiting: (symbol) =>
-    `An earlier ${symbol} transfer is not confirmed yet, so nothing can be sent. Check balances again later. This page will not remember it after a reload; check the transaction before sending again.`,
+  waiting: (symbol, unsaved) =>
+    `An earlier ${symbol} transfer is not confirmed yet, so nothing can be sent. Check balances again later. ${remembered(unsaved)}`,
+  behind: (symbol, unsaved) =>
+    `The network’s record of this account is behind an earlier ${symbol} transfer, so nothing can be sent. Check balances again shortly. If this does not change, try another RPC endpoint in Network settings. ${remembered(unsaved)}`,
   missing: (symbol) =>
     `The network has no record of an earlier ${symbol} transfer. If you transfer again, the new one takes its place, and at most one of the two can go through.`,
   sent: (symbol) => `Your earlier ${symbol} transfer went through.`,
@@ -59,12 +67,20 @@ const EARLIER = {
   unread: (symbol) => `We could not check an earlier ${symbol} transfer, so nothing can be sent yet. Check balances again.`,
 }
 
+/** Where a settled one went, or was meant to go. A state that is not here can still go through. */
+const SETTLED_TO = {
+  sent: (address, notHere) => `It went to ${address}${notHere}.`,
+  mined: (address, notHere) => `It was for ${address}${notHere}.`,
+  closed: (address, notHere) => `It was for ${address}${notHere}.`,
+}
+const wouldGoTo = (address, notHere) => `If the earlier one goes through, it goes to ${address}${notHere}.`
+
 /**
  * What a new balance check says about an earlier transfer that was never confirmed (`checkUnconfirmed`).
- * `destination` is the one entered now: the earlier transfer keeps its own, so a different one is named.
+ * `destination` is the one entered now, if any: the earlier transfer keeps its own, so a different one is named.
  */
-export function describeEarlier({ asset, state, to }, destination) {
-  const said = (EARLIER[state] ?? EARLIER.unread)(asset.symbol)
+export function describeEarlier({ asset, state, to, unsaved }, destination) {
+  const said = (EARLIER[state] ?? EARLIER.unread)(asset.symbol, unsaved)
   if (state === 'reverted' || to.toLowerCase() === destination.toLowerCase()) return said
-  return `${said} ${state === 'sent' ? 'It went' : 'If the earlier one goes through, it goes'} to ${shortAddr(to)}, not to the destination you entered now.`
+  return `${said} ${(SETTLED_TO[state] ?? wouldGoTo)(shortAddr(to), destination ? ', not to the destination you entered now' : '')}`
 }
