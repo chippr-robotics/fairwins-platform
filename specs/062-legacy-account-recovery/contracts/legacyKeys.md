@@ -95,14 +95,18 @@ sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onSig
   own reverted receipt, or BOTH a refusal from every endpoint asked and an answer that the signed hash
   is not known; anything else is `uncertain`, with `txHash` and `nonce`. An `uncertain` transfer that is not known to be mined ends the sweep, and the remaining
   assets are `not-tried`.
-- `unconfirmed` is the earlier `uncertain` transfers from this account (`asset`, `txHash`, `nonce`).
+- `unconfirmed` is the earlier `uncertain` transfers from this account (`asset`, `txHash`, `nonce`,
+  `setAside?`).
   Throws before signing anything while `checkUnconfirmed({ from, chainId, client?, transfers })` answers
   `waiting`, `unread` or `behind` for one. `waiting` includes "not found, but the `pending` count is past its
   nonce". `behind` (amended with B-118) is "not found, and the `latest` count is below its nonce": a transfer
   signed there would sit behind a gap. `missing` (not found, and the `latest` count is its nonce) does not
-  stop the sweep, which then starts at the lowest such nonce and not at the `pending` count. When one is
-  `missing`, those at later nonces are `missing` too, because the sweep fills the nonces between. The settled states are `sent`, `reverted`,
-  `mined` (receipt not readable) and `closed` (not found, nonce used).
+  stop the sweep, which then starts at the lowest such nonce and not at the `pending` count. One at a later
+  nonce is `missing` too only when every nonce between belongs to one that is (amended with B-121). The
+  settled states are `sent`, `reverted`, `mined` (receipt not readable) and `closed` (not found, nonce used).
+- One that is `behind` and `setAside` does not hold up the sweep (B-121). The member chose that, after
+  reading what can still happen. With none `missing`, the sweep starts at the `pending` count. In any other
+  state the mark changes nothing.
 - In such a retry, a leg the node refuses as a replacement ends the sweep. It is `uncertain`, with the
   earlier `txHash`, when an earlier transfer at that nonce or later is of the same asset.
 - `onSigned({ asset, txHash, nonce })` (optional, B-118) is called when a transfer is signed and before any
@@ -116,9 +120,20 @@ sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onSig
 
 - `rememberTransfer(owner, { account, chainId, asset, to, txHash, nonce })` adds one. A known hash is left as it is.
 - `listUnconfirmed(owner, { account, chainId })` reads the device each time. A malformed record is dropped, a
-  malformed store is empty, and the newest 50 are kept. `unsaved: true` marks one the browser would not store.
+  malformed store is empty, and no number of records drops one (B-121). Every address, hash and symbol must
+  be a string. `unsaved: true` marks one the browser would not store, `setAside: true` one the member stopped
+  waiting for.
+- `setTransferAside(owner, txHash)` adds that mark. It forgets nothing.
 - `forgetTransfers(owner, txHashes)` is called only once the ending has been on screen.
 - Never throws. See `data-model.md` for the shape.
+
+## New: one sweep at a time (`lib/recovery/sweepLock.js`, B-121)
+
+- `withSweepLock({ account, chainId, locks? }, work)` runs `work` under the Web Lock
+  `fairwins:legacy-sweep:<account>:<chainId>`, asked for with `ifAvailable`. `work` reads the store and sweeps.
+- Throws `SweepBusy`, without running `work`, when another tab has the lock. Any other failure to get it also
+  runs nothing.
+- Runs `work` with no lock where the browser has no Web Locks or keeps them from the page (`SecurityError`).
 
 ## Errors
 

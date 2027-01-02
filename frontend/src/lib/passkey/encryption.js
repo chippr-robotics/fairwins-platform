@@ -30,6 +30,7 @@ import { findSeedEvidence, SEED_STATES } from './seedEvidence'
 import { clearNewAccount, isNewAccount } from './newAccount'
 import { passkeyKind } from './credentials'
 import { noteKeyOpened } from './keyRegistration'
+import { listOf, offeredKeyUses } from './keyUses'
 import { doubtAbout, openPasskeyKey, refuseByKind } from './passkeyKey'
 import { PASSKEY_KINDS } from './userHandle'
 import { deriveKeyPairFromSeed, deriveXWingKeyPairFromSeed } from '../../utils/crypto/envelopeEncryption'
@@ -45,10 +46,15 @@ const NO_SEED = {
     'a record saved in this browser could not be read, so we cannot tell whether this account already has an ' +
     'encryption key. No new one was created, and trying again will not help. Restore your key from its phrase under ' +
     'Recovery ▸ Encryption key phrase. If that is refused too, use another browser',
-  [SEED_STATES.NOT_FOUND]:
-    'this browser holds no encryption key for this account. If this is your first time, create one under ' +
-    'Recovery ▸ Encryption key. If you have used Bitcoin, backup or private wagers before, restore your ' +
-    'key under Recovery ▸ Encryption key phrase, or use the device or browser that has it',
+  get [SEED_STATES.NOT_FOUND]() {
+    const { bitcoin, backup, wagers } = offeredKeyUses()
+    const used = listOf([bitcoin && 'Bitcoin', backup && 'backup', wagers && 'private wagers'], 'or') || 'an encryption key'
+    return (
+      'this browser holds no encryption key for this account. If this is your first time, create one under ' +
+      `Recovery ▸ Encryption key. If you have used ${used} before, restore your ` +
+      'key under Recovery ▸ Encryption key phrase, or use the device or browser that has it'
+    )
+  },
   'later-passkey':
     'this browser holds no encryption key for this account, and this passkey is not the one the account was made ' +
     'with. The first passkey may hold the key, or make it by itself. Sign in with that one, or restore the key under ' +

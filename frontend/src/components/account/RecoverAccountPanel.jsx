@@ -41,6 +41,7 @@ import AddressBookButton from '../ui/AddressBookButton'
 import QRScanner from '../ui/QRScanner'
 import { extractAddressFromScan } from '../../lib/addressBook/scanAddress'
 import ActionSheet from './ActionSheet'
+import { keyUseCopy } from './keyUseCopy'
 import AccordionSection from './AccordionSection'
 import './RecoverAccountPanel.css'
 
@@ -471,9 +472,8 @@ function RecoverAccountPanel({ deps = {}, defaultOpen = false }) {
               passkey on this device.
             </p>
             <p>
-              The new passkey does not bring your encryption key. To open your Bitcoin wallet, backup and private terms,
-              restore that key from its phrase under Recovery ▸ Encryption key phrase, or use a passkey or device that
-              has it.
+              {keyUseCopy().notBrought} from its phrase under Recovery ▸ Encryption key phrase, or use a passkey or
+              device that has it.
             </p>
             <NativeCapabilityNotice capability={NATIVE_CAPABILITIES.PASSKEY_PRF} />
             <div className="recover-step__actions">

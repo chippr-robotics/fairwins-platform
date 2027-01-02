@@ -76,6 +76,8 @@ body {
   min-height: 100vh;
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  /* A transaction hash in a sentence is one long word. Break it only where it would not fit. */
+  overflow-wrap: break-word;
 }
 
 /* Web type hierarchy — Chippr Brand Guidelines v1.0 slide 13.

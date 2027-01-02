@@ -1,7 +1,10 @@
 /** When may the app say that a signed transaction was NOT sent? (B-115) */
 import { describe, it, expect } from 'vitest'
-import { createPublicClient, custom, fallback, http, HttpRequestError, TimeoutError } from 'viem'
-import { endpointAnswerOf, isNodeRefusal, watchBroadcast } from '../../lib/chains/broadcastOutcome'
+import { createPublicClient, custom, fallback, http, HttpRequestError, keccak256, TimeoutError } from 'viem'
+import { Wallet } from 'ethers'
+import { broadcastSigned, endpointAnswerOf, isNodeRefusal, watchBroadcast } from '../../lib/chains/broadcastOutcome'
+import { providerLike } from '../../lib/chains/ethersCompat'
+import { incompleteOutcomeMessage } from '../../lib/chains/receiptOutcome'
 
 const answer = (code, message = 'something') => Object.assign(new Error(message), { code })
 /** `error`, `deep` causes down. */
@@ -134,5 +137,54 @@ describe('watchBroadcast', () => {
     watch.stop()
     await send(client, '0x01')
     expect(watch.refused(), 'nothing was collected').toBe(false)
+  })
+})
+
+describe('what a send screen is given when a signed transaction was handed over and the answer was not a yes', () => {
+  const RAW = '0x1234'
+  const hash = keccak256(RAW)
+  const chain = { id: 1, name: 'Test', nativeCurrency: { name: 'E', symbol: 'E', decimals: 18 }, rpcUrls: { default: { http: ['http://node'] } } }
+  const leg = (reply) => custom({
+    request: async ({ method, params }) => {
+      if (method === 'eth_sendRawTransaction') return reply(params[0])
+      throw answer(-32601, 'no such method')
+    },
+  }, { retryCount: 0 })
+  const clientOf = (...replies) =>
+    createPublicClient({ chain, transport: replies.length > 1 ? fallback(replies.map(leg), { retryCount: 0 }) : leg(replies[0]) })
+  const throws = (e) => () => { throw e }
+  const SAID = 'The network endpoint answered with an error (HTTP 503) and said: “busy”.'
+  const http503 = () => Object.assign(new HttpRequestError({ url: 'http://node', status: 503 }), { endpointAnswer: SAID })
+  const MAY_BE_OUT = `We could not confirm whether this transaction went through. Look for transaction ${hash} in a block explorer before you try again.`
+
+  it('is the hash when the node took it', async () => {
+    await expect(broadcastSigned(clientOf(() => hash), RAW)).resolves.toBe(hash)
+  })
+
+  it.each([
+    ['an HTTP failure, with what the endpoint said', [throws(http503())], `${MAY_BE_OUT} ${SAID}`],
+    ['a dropped connection', [throws(new Error('socket hang up'))], MAY_BE_OUT],
+    ['a node that says it has it', [throws(answer(-32000, 'already known'))], MAY_BE_OUT],
+    ['a failover whose first endpoint went silent', [throws(new Error('socket hang up')), throws(answer(-32000, 'transaction underpriced'))], MAY_BE_OUT],
+  ])('says it may have gone out after %s', async (_what, replies, sentence) => {
+    const error = await broadcastSigned(clientOf(...replies), RAW).catch((e) => e)
+    for (const words of [error.message, error.shortMessage, error.userMessage]) expect(words).toBe(sentence)
+    expect(incompleteOutcomeMessage(error), 'so a screen keeps it from being sent twice').toBe(sentence)
+    expect(error.broadcast).toEqual({ hash, refused: false })
+  })
+
+  it('leaves a refusal as the node gave it', async () => {
+    const error = await broadcastSigned(clientOf(throws(answer(-32000, 'transaction underpriced'))), RAW).catch((e) => e)
+    expect(error.details).toBe('transaction underpriced')
+    expect(incompleteOutcomeMessage(error)).toBeNull()
+    expect(error.broadcast).toEqual({ hash, refused: true })
+  })
+
+  it('says it also to an ethers signer that broadcasts through our provider', async () => {
+    const signer = new Wallet('0x' + '01'.repeat(32), undefined)
+    const signed = await signer.signTransaction({ to: '0x' + '22'.repeat(20), value: 1n, nonce: 0, gasLimit: 21000n, gasPrice: 1n, chainId: 1 })
+    const error = await providerLike(clientOf(throws(http503()))).broadcastTransaction(signed).catch((e) => e)
+    expect(error.shortMessage).toContain(SAID)
+    expect(error.broadcast).toEqual({ hash: keccak256(signed), refused: false })
   })
 })

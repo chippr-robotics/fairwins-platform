@@ -11,6 +11,7 @@ gateway — that composes existing subsystems.
 |---|---|
 | Classify / encrypt / decrypt / vault / sweep | `frontend/src/lib/recovery/legacyKeys.js` |
 | Transfers signed and not yet seen to end | `frontend/src/lib/recovery/unconfirmedTransfers.js` |
+| One sweep at a time across tabs | `frontend/src/lib/recovery/sweepLock.js` |
 | Backup-synced encrypted store (ciphertext only) | `frontend/src/lib/recovery/legacyRecoveredKeysStore.js` |
 | BIP-39 word suggestions (typo help) | `frontend/src/lib/recovery/bip39Suggest.js` |
 | Audit ledger record (no secrets) | `frontend/src/data/ledger/sources/legacyRecoverySource.js` |
@@ -65,6 +66,14 @@ gateway — that composes existing subsystems.
   the member is told the status and the node's words, after the sentence that says it is not confirmed.
   `lib/chains/publicClient.js#nodeFetch` writes that sentence once, for every send through
   `getPublicClient` (B-119). It removes the URL path and every request header value from the node's words.
+  A send that shared its HTTP body with reads keeps the status too, and each read gets its own entry of the
+  failed body where it has one (B-122).
+- **The same words reach every signer that broadcasts bytes of ours** (B-122): a recovered key, a hardware
+  wallet, an ethers signer on our provider. `broadcastOutcome.js#sendFailure` passes a refusal on as it is.
+  For anything else it says the transaction may have gone out and which one to look for, and carries
+  `OUTCOME_UNRESOLVED`, so a screen that asks `isIncompleteOutcome` does not call it failed or send it
+  again. An injected wallet broadcasts for itself, so its errors are its own. A wait for a receipt that
+  times out is not covered either: outside this sweep a screen still shows that as a plain error.
 - **An uncertain transfer ends the sweep**, unless it is known to be mined (a partly executed type 6
   transaction). The rest are `not-tried` and nothing is signed for them: a transfer at the next nonce
   could wait behind a gap and go through much later.
@@ -78,8 +87,26 @@ gateway — that composes existing subsystems.
 - **A `latest` count below the earlier transfer's nonce is `behind`, and nothing is signed** (B-118). Either
   this node has not caught up, or a transaction before the earlier one was dropped. A transfer signed at
   that nonce would wait behind the gap and could go through much later. The member is told to check again
-  shortly and, if that does not help, to try another endpoint. If a transaction before it really was dropped,
-  this does not clear by itself: the account has to send something at the missing nonce from another wallet.
+  shortly and, if that does not help, to try another endpoint.
+- **Only an unbroken run is sent again** (B-121). A transfer further on than the count becomes `missing` when
+  every nonce from there up to it belongs to one that is. With 7 and 8 open and a count of 7, the sweep
+  starts at 7 and reaches 8. With 7 and 10 open, 10 stays `behind` and holds up the sweep.
+- **The way out of `behind`** (B-121). If a transaction before it really was dropped, `behind` never clears by
+  itself. The panel then offers "Stop waiting for this transfer", behind a confirmation. It never happens by
+  itself, and the record is not forgotten: it is marked `setAside`, is checked at every balance check, and
+  goes when its ending has been shown. While it is `behind` it holds nothing up, and the sweep starts at the
+  network's own `pending` count. Should it turn up (`waiting`), or the network not answer, it holds up the
+  next sweep again. What can still happen after that:
+  - The new sweep moves the whole balance. If it fills the gap, the earlier transfer becomes valid and finds
+    nothing to move. A token transfer then reverts, which can cost the account a fee. A coin transfer is
+    invalid for lack of funds.
+  - Both CAN move value when more of the same asset arrives in the account after the new transfer and covers
+    the earlier amount. The earlier one then sends that to its own destination. Nothing can rule this out
+    once the earlier transaction is signed, so the confirmation and the panel say not to send more there.
+  - The earlier transfer can take the nonce of a later leg of the new sweep. That leg then does not go
+    through and its asset stays.
+  - If the new sweep does not send that asset (its fee rose above the limit), the earlier one may still do
+    so, to its own destination.
 - **A retry refused as a replacement** means the earlier transfer is still held somewhere. That asset is
   `uncertain` with the EARLIER hash, not `failed`, and nothing after it is signed.
 - **An earlier transfer keeps its own destination.** The panel names it when the one entered now differs.
@@ -90,14 +117,22 @@ gateway — that composes existing subsystems.
   So a reload during the wait, or leaving the page, does not lose it. The record leaves the store when its
   ending has been on screen, and not before: not when the balances could not be read, and not when the
   sheet was closed during the check. The key is `legacy_sweep_unconfirmed_v1`, per signed-in wallet, on this
-  device. It holds public facts only: account, chain, hash, nonce, asset, destination, time. It is not in
-  `lib/backup/syncedObjects.js`, and a test asserts that.
+  device. It holds public facts only: account, chain, hash, nonce, asset, destination, time, and whether the
+  member stopped waiting for it. It is not in `lib/backup/syncedObjects.js`, and a test asserts that. There
+  is no limit on how many are kept (B-121): a limit would forget one. The browser's own storage limit is
+  the bound, and a record it refuses is the `unsaved` case below.
+- **Two tabs cannot both sign** (B-121). The panel runs the look at the store and the whole sweep under a
+  Web Lock named for the recovered account and chain. It does not wait for the lock: when another tab has
+  it, nothing is signed and the panel says so. Without `navigator.locks` the look at the store alone stands
+  between two tabs, and two that look at the same moment can both send. The lock covers this sweep only, not
+  a send made while operating as the recovered account.
 - **What is left to chance:** a transfer that this node dropped and another node still holds reads as
   `missing`. It can still be mined, in place of the new one, to its own destination. And only this browser,
   signed in with the same wallet, knows of an open transfer. Another device, another signed-in wallet, or
   this browser after its data was cleared signs at the `pending` count, and both transfers can go through.
   The panel says so while one is open. When the browser refuses to store the record, it is kept until a
-  reload, and the panel says that instead.
+  reload. The panel then says, at the uncertain result itself and at every later check while the transfer
+  is open, not to reload or close the page.
 - **"Transfer all" is offered when at least one asset can go.** Each quoted holding has `blocked`:
   `no-fee`, `below-fee` (the coin left after the fees of the assets before it does not cover that asset's
   fee), or `null`. Those fees are estimates and usually come out lower, so the sweep still tries, and

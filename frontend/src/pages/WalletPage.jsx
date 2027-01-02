@@ -43,8 +43,7 @@ import RecoveryCodesPanel from '../components/account/RecoveryCodesPanel'
 import TaxReportsPanel from '../components/wallet/TaxReportsPanel'
 import SectionIconNav from '../components/nav/SectionIconNav'
 import { firstKeyWarning, unseenUses } from '../components/account/firstKeyCopy'
-import { isBackupAvailable } from '../lib/backup/backupRegistry'
-import { isFeatureEnabled } from '../config/tenant'
+import { offeredKeyUses } from '../lib/passkey/keyUses'
 import {
   groupForTab,
   isNavItemEnabledForTenant,
@@ -192,7 +191,7 @@ function WalletPage() {
   const assistantEnabled = isNavItemEnabledForTenant('assistant')
   // The Recovery key card may name wagers only where the app offers them (B-109).
   const wagersEnabled = isNavItemEnabledForTenant('wagers')
-  const keyUses = { bitcoin: isFeatureEnabled('bitcoin'), backup: isBackupAvailable(), wagers: wagersEnabled }
+  const keyUses = offeredKeyUses()
   const {
     isStandalone: pwaStandalone,
     canPrompt: pwaCanPrompt,

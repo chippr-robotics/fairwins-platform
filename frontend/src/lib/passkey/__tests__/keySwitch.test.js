@@ -2,7 +2,13 @@
  * B-042: switching between the keys saved for one passkey. The property under test is the one of a
  * restore: whatever happens on the way, every seed this browser held still opens afterwards.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+const offered = vi.hoisted(() => ({ bitcoin: true }))
+vi.mock('../../../config/tenant', async (original) => {
+  const actual = await original()
+  return { ...actual, isFeatureEnabled: (id) => (id === 'bitcoin' ? offered.bitcoin : actual.isFeatureEnabled(id)) }
+})
+
 import { ensurePasskeyEncryptionKeys } from '../encryption'
 import { applyKeySwitch, prepareKeySwitch } from '../keySwitch'
 import {
@@ -52,10 +58,16 @@ const edit = (key, change) => {
 
 // S1 in use, S2 saved beside it.
 beforeEach(async () => {
+  offered.bitcoin = true
+  // Whatever this shell sets, a test that wants a Bitcoin gateway says so.
+  vi.stubEnv('VITE_BITCOIN_GATEWAY_URL', '')
+  vi.stubEnv('VITE_RELAYER_URL', '')
   localStorage.clear()
   await wrapForController({ ...at, seed: S1, deps: deps() })
   await restoreMasterSeed({ ...at, seed: S2, deps: deps() })
 })
+
+afterEach(() => vi.unstubAllEnvs())
 
 describe('switching', () => {
   it('uses the chosen key, keeps both saved, and asks for the passkey once', async () => {
@@ -227,6 +239,40 @@ describe('a copy that no longer opens', () => {
     await applyKeySwitch({ plan, deps: deps() })
     expect(await inUse()).toEqual(S2)
     expect(heldSeedStore().list(ACCOUNT, CRED).map((e) => e.seedId)).toEqual([seedId(S2), seedId(S1)])
+  })
+})
+
+describe('a Bitcoin send recorded here, in a build without the Bitcoin feature', () => {
+  const NOT_CONFIRMED = 'A Bitcoin send has not confirmed. It can still go through. You will not see it while the other key is in use; do not send it again.'
+  it.each([['not confirmed', { ok: true, found: true, confirmed: false }], ['not readable', { ok: false }]])('%s, and no gateway: it stops nothing and nobody is asked', async (_what, status) => {
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid: 'a'.repeat(64) })
+    const d = deps({ gateway: { getTxStatus: vi.fn(async () => status) } })
+    await expect(prepare(d), 'with Bitcoin it does').rejects.toThrow(/Bitcoin send/)
+    d.gateway.getTxStatus.mockClear()
+    offered.bitcoin = false
+    await applyKeySwitch({ plan: (await prepare(d)).plan, deps: d })
+    expect(await inUse()).toEqual(S2)
+    expect(d.gateway.getTxStatus).not.toHaveBeenCalled()
+    expect(pendingSendStore().list(ACCOUNT), 'the record is kept').toHaveLength(1)
+  })
+
+  // The wallet works wherever a gateway is configured, whatever the tenant's feature says.
+  it.each([
+    ['the feature, no gateway', true, null],
+    ['a Bitcoin gateway only', false, 'VITE_BITCOIN_GATEWAY_URL'],
+    ['the shared gateway only', false, 'VITE_RELAYER_URL'],
+  ])('with %s it stops both steps', async (_what, feature, variable) => {
+    const d = deps({ gateway: { getTxStatus: vi.fn(async () => ({ ok: true, found: true, confirmed: false })) } })
+    const { plan } = await prepare(d)
+    offered.bitcoin = feature
+    if (variable) vi.stubEnv(variable, 'https://gateway.example')
+    const txid = 'a'.repeat(64)
+    pendingSendStore().add(ACCOUNT, { networkId: 'bitcoin', txid })
+    const refusal = { code: 'bitcoin-pending', message: NOT_CONFIRMED, sends: [txid] }
+    await expect(prepare(d)).rejects.toMatchObject(refusal)
+    await expect(applyKeySwitch({ plan, deps: d })).rejects.toMatchObject(refusal)
+    expect(d.gateway.getTxStatus).toHaveBeenCalledWith('bitcoin', txid)
+    expect(await inUse()).toEqual(S1)
   })
 })
 

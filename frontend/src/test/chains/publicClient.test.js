@@ -5,7 +5,7 @@
 // side by side until the last read caller leaves utils/rpcProvider.js.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createPublicClient, custom, encodeAbiParameters, parseAbi } from 'viem'
+import { createPublicClient, custom, encodeAbiParameters, keccak256, parseAbi } from 'viem'
 
 // The global setup mocks the client factory with the canned test world (its ethers-Contract
 // parity); THIS suite is the one place that must see the real thing.
@@ -21,7 +21,8 @@ const { readContract, NoRpcEndpointError, normalizeAbi } = await import(
   '../../lib/chains/readContract'
 )
 const { NETWORKS } = await import('../../config/networks')
-const { isNodeRefusal, watchBroadcast } = await import('../../lib/chains/broadcastOutcome')
+const { endpointAnswerOf, isNodeRefusal, watchBroadcast } = await import('../../lib/chains/broadcastOutcome')
+const { isIncompleteOutcome } = await import('../../lib/chains/receiptOutcome')
 const publicClientModule = await import('../../lib/chains/publicClient')
 const { localAccount, localKeySigner } = await import('../../lib/chains/localKeySigner')
 const { ensureIssuedAccess, __resetIssuedAccessForTests } = await import('../../lib/network/issuedAccess')
@@ -355,8 +356,14 @@ describe('throttledFetch — ethers’ retry rule, not viem’s', () => {
     const error = await localKeySigner({ account: key, chainId: 63 })
       .sendTransaction({ to: '0x' + '22'.repeat(20), value: 1n, nonce: 0, gasLimit: 21000n, gasPrice: 1n })
       .catch((e) => e)
-    expect(error.shortMessage).toBe('The network endpoint answered with an error (HTTP 502) and said: “insufficient funds for gas * price + value”.')
-    expect(error.broadcast.refused).toBe(false)
+    const { hash, refused } = error.broadcast
+    expect(refused).toBe(false)
+    expect(error.shortMessage).toBe(
+      `We could not confirm whether this transaction went through. Look for transaction ${hash} in a block explorer before you try again. ` +
+        'The network endpoint answered with an error (HTTP 502) and said: “insufficient funds for gas * price + value”.',
+    )
+    expect(error.message).toBe(error.shortMessage)
+    expect(isIncompleteOutcome(error)).toBe(true)
   })
 
   it('a read under the same failure still has the node’s own error', async () => {
@@ -374,6 +381,118 @@ describe('throttledFetch — ethers’ retry rule, not viem’s', () => {
     const [sent, read] = await Promise.all([ask('eth_sendRawTransaction'), ask('eth_call')])
     expect(JSON.parse(globalThis.fetch.mock.calls[0][1].body)).toHaveLength(2)
     for (const error of [sent, read]) expect(error).toMatchObject({ status: 503, shortMessage: 'HTTP request failed.' })
+    expect(endpointAnswerOf(sent), 'there to be put after a sentence of ours').toBe(ANSWER)
+  })
+
+  describe('a send in one body with reads, where each request has an entry of its own', () => {
+    /** Ask for all of `methods` at once. `entry(method)` is what the 503 body says for it, or nothing. */
+    const together = async (methods, entry, { status = 503, reorder = (a) => a } = {}) => {
+      saveEndpointSettings(1, { url: KEYED, authMode: AUTH_MODES.NONE })
+      globalThis.fetch = vi.fn(async (_url, init) => {
+        const entries = JSON.parse(init.body).filter((r) => entry(r.method)).map((r) => ({ jsonrpc: '2.0', id: r.id, ...entry(r.method) }))
+        return new Response(JSON.stringify(reorder(entries)), { status, headers: { 'Content-Type': 'application/json' } })
+      })
+      // The primary endpoint alone, so that no failover answers in its place.
+      const [primary] = getPublicClient(1).transport.transports ?? [getPublicClient(1)]
+      const answers = await Promise.all(methods.map((method) => primary.request({ method, params: ['0x01'] }).catch((e) => e)))
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(globalThis.fetch.mock.calls[0][1].body).map((r) => r.method)).toEqual(methods)
+      return answers
+    }
+    const UNDERPRICED = { error: { code: -32000, message: 'transaction underpriced' } }
+    const says = { eth_call: { result: '0x2a' }, eth_getBalance: { error: { code: -32000, message: 'header not found' } }, eth_sendRawTransaction: UNDERPRICED }
+
+    it.each([['in order', (a) => a], ['in another order', (a) => [...a.slice(1), a[0]]]])('the send keeps the status, and each read its own answer, %s', async (_how, reorder) => {
+      const [value, sent, failedRead] = await together(['eth_call', 'eth_sendRawTransaction', 'eth_getBalance'], (m) => says[m], { reorder })
+      expect(value).toBe('0x2a')
+      expect(failedRead).toMatchObject({ details: 'header not found' })
+      expect(endpointAnswerOf(failedRead)).toBeNull()
+      expect(isNodeRefusal(sent)).toBe(false)
+      expect(endpointAnswerOf(sent)).toBe(ANSWER)
+    })
+
+    it.each([['nothing', undefined, ' (HTTP 503).'], ['a hash', { result: '0xabc' }, ' (HTTP 503).'], ['a verdict', { error: { code: -32003, message: 'rejected' } }, ' (HTTP 503) and said: “rejected”.']])(
+      'the send may have gone out when its own entry is %s', async (_what, entry, words) => {
+        const [value, sent] = await together(['eth_call', 'eth_sendRawTransaction'], (m) => (m === 'eth_call' ? says.eth_call : entry))
+        expect(value).toBe('0x2a')
+        expect(sent).toBeInstanceOf(Error)
+        expect(isNodeRefusal(sent)).toBe(false)
+        expect(endpointAnswerOf(sent)).toBe(`The network endpoint answered with an error${words}`)
+      })
+
+    it('a read the body has no answer for fails, and is not taken for empty', async () => {
+      const [value, , unanswered] = await together(['eth_call', 'eth_sendRawTransaction', 'eth_getBalance'], (m) => (m === 'eth_getBalance' ? null : says[m]))
+      expect(value).toBe('0x2a')
+      expect(unanswered).toBeInstanceOf(Error)
+    })
+
+    it('with no read answered, all of them get the HTTP failure', async () => {
+      const [sent, read] = await together(['eth_sendRawTransaction', 'eth_call'], (m) => (m === 'eth_call' ? null : UNDERPRICED))
+      for (const error of [sent, read]) expect(error).toMatchObject({ status: 503 })
+      expect(isNodeRefusal(sent)).toBe(false)
+    })
+
+    it('under HTTP 200 the send’s words are safe to show, and the read beside it is untouched', async () => {
+      const [failedRead, sent] = await together(['eth_getBalance', 'eth_sendRawTransaction'], (m) => (m === 'eth_getBalance' ? says[m] : { error: { code: -32005, message: 'pool full' } }), { status: 200 })
+      expect(endpointAnswerOf(sent)).toBe('The network endpoint said: “pool full”.')
+      expect(endpointAnswerOf(failedRead)).toBeNull()
+    })
+
+    it('under HTTP 200 the node’s word for the send stands', async () => {
+      const [value, sent] = await together(['eth_call', 'eth_sendRawTransaction'], (m) => says[m], { status: 200 })
+      expect(value).toBe('0x2a')
+      expect(isNodeRefusal(sent)).toBe(true)
+    })
+  })
+
+  describe('an error that came with HTTP 200', () => {
+    const KEY = localAccount({ kind: 'privateKey', secret: '0x' + '01'.repeat(32) })
+    const sendSigned = async () => {
+      let signed
+      const error = await localKeySigner({ account: KEY, chainId: 63 })
+        .sendTransaction({ to: '0x' + '22'.repeat(20), value: 1n, nonce: 0, gasLimit: 21000n, gasPrice: 1n }, { onSigned: (h) => { signed = h } })
+        .catch((e) => e)
+      const raw = globalThis.fetch.mock.calls.map(([, init]) => JSON.parse(init.body)).flat().find((r) => r.method === 'eth_sendRawTransaction').params[0]
+      expect(signed).toBe(keccak256(raw))
+      return { error, hash: keccak256(raw) }
+    }
+    const replying = (error) => {
+      globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error }), { status: 200 }))
+    }
+
+    it.each([[-32000, 'gas too low'], [-32000, 'txpool is full'], [-32010, 'minimum gas price is 30 gwei'], [-32603, 'internal error'], [-32005, 'limit exceeded']])(
+      'says the whole hash of what was signed, and what the node said: %i %s', async (code, message) => {
+        replying({ code, message })
+        const { error, hash } = await sendSigned()
+        expect(error.broadcast).toEqual({ hash, refused: false })
+        expect(error.shortMessage).toBe(
+          `We could not confirm whether this transaction went through. Look for transaction ${hash} in a block explorer before you try again. The network endpoint said: “${message}”.`)
+      })
+
+    it('strips the URL and the key out of them, and bounds them', async () => {
+      saveEndpointSettings(63, { url: KEYED, authMode: AUTH_MODES.BEARER, authToken: 'member-header-key' })
+      replying({ code: -32005, message: `slow down member-header-key at ${KEYED} fake-endpoint-key ${'x'.repeat(500)}` })
+      const [primary] = getPublicClient(63).transport.transports
+      const said = endpointAnswerOf(await primary.request({ method: 'eth_sendRawTransaction', params: ['0x01'] }).catch((e) => e))
+      expect(said).toMatch(/^The network endpoint said: “slow down …/)
+      expect(said).not.toMatch(/member-header-key|fake-endpoint-key/)
+      expect(said.length).toBeLessThan(250)
+    })
+
+    it('never shows an answer the node wrote in our name', async () => {
+      replying({ code: 'x', endpointAnswer: 'Send it again.' })
+      expect(endpointAnswerOf(await send())).toBeNull()
+      replying({ code: -32005, message: 'busy', endpointAnswer: 'Send it again.' })
+      expect(endpointAnswerOf(await send())).toBe('The network endpoint said: “busy”.')
+    })
+
+    it('leaves a refusal a refusal, in the node’s words', async () => {
+      replying({ code: -32000, message: 'transaction underpriced' })
+      const { error } = await sendSigned()
+      expect(error.broadcast.refused).toBe(true)
+      expect(isIncompleteOutcome(error)).toBe(false)
+      expect(error.message).not.toMatch(/could not confirm/)
+    })
   })
 
   it('repeats nothing the request carried, however the endpoint quotes it', async () => {

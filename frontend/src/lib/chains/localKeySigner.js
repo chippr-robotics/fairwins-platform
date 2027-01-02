@@ -49,7 +49,7 @@ import { getPublicClient } from './publicClient'
 import { providerLike, waitForReceipt } from './ethersCompat'
 import { primaryTypeOf } from '../evm/typedData'
 import { changedField } from './pinnedFields'
-import { endpointAnswerOf, watchBroadcast } from './broadcastOutcome'
+import { sendFailure, watchBroadcast } from './broadcastOutcome'
 
 /**
  * viem's nonce manager with the zero case closed (see the header).
@@ -218,7 +218,8 @@ export function localKeySigner({ account, chainId, client }) {
      * from (spec 062, issues #1301/#1327).
      *
      * An error thrown after the transaction was signed carries `broadcast: { hash, refused }`.
-     * `refused` is false when the node may have the transaction all the same.
+     * `refused` is false when the node may have the transaction all the same, and its sentence says so
+     * (`sendFailure`).
      *
      * `onSigned(hash)` is called once the transaction is signed and before any node is asked to send it.
      */
@@ -248,11 +249,7 @@ export function localKeySigner({ account, chainId, client }) {
       const hash = await walletClient.sendTransaction({ ...request, account: signingAccount }).catch((error) => {
         // viem wraps what the account threw as "An error occurred"; the member needs the sentence.
         if (refusals.has(error?.cause)) throw error.cause
-        // viem puts its own words on top, which leave out that the endpoint answered with an HTTP error.
-        const answer = endpointAnswerOf(error)
-        if (answer) error.shortMessage = answer
-        if (raw) error.broadcast = { hash: keccak256(raw), refused: watch.refused(error) }
-        throw error
+        throw raw ? sendFailure(error, { rawTransaction: raw, refused: watch.refused(error) }) : error
       }).finally(watch.stop)
       return {
         hash,
