@@ -105,6 +105,7 @@ function makeNode({ chainId, legacy = false, gasFor = () => TOKEN_GAS, feeAnswer
         hashes.add(hash)
         return hash
       }
+      case 'eth_getTransactionByHash': return null
       case 'eth_getTransactionReceipt':
         return hashes.has(params[0])
           ? {
@@ -164,7 +165,10 @@ describe.each(CHAINS)('a node that inflates blank fields, on %s', (_name, chainI
 
     expect(node.sent).toEqual([])
     expect(statuses(outcomes)).toEqual(['AAA:failed', 'BBB:failed', 'COIN:failed'])
-    for (const { error } of outcomes) expect(error).toMatch(/did not say what its fee is, so nothing has been sent/)
+    for (const { error, reason } of outcomes) {
+      expect(error).toMatch(/did not say what its fee is, so nothing has been sent/)
+      expect(reason).toBe('no-fee')
+    }
   })
 })
 
@@ -175,6 +179,7 @@ describe('the ceiling on a token transfer’s gas estimate', () => {
 
     expect(statuses(outcomes)).toEqual(['AAA:failed', 'BBB:sent', 'COIN:sent'])
     expect(outcomes[0].error).toMatch(/far more gas than a token transfer needs, so nothing has been sent for this asset/)
+    expect(outcomes[0].reason).toBe('gas-too-high')
     expect(outcomes[0].detail.gasLimit).toBeUndefined()
     expect(node.sent.map((t) => [t.to, t.nonce])).toEqual([[BBB, 7], [TO, 8]])
   })
@@ -205,6 +210,7 @@ describe('a token leg the node will not accept', () => {
     const node = makeNode({ chainId: 1, rejects: AAA })
     const outcomes = await sweep(node, 1)
     expect(statuses(outcomes)).toEqual(['AAA:failed', 'BBB:sent', 'COIN:sent'])
+    expect(outcomes[0].reason).toBe('failed')
     expect(outcomes[0].detail.gasLimit).toBe(String(TOKEN_GAS))
   })
 })
@@ -225,6 +231,7 @@ describe.each(CHAINS)('the fee the member was shown, on %s', (_name, chainId, le
     expect(outcomes[0].error).toBe(
       'The network fee for this asset rose to 0.12 COIN. The limit when you checked was 0.00018 COIN, so nothing has been sent for it. Check balances again to see the new fee.',
     )
+    expect(outcomes.map((o) => o.reason)).toEqual(Array(3).fill('fee-above-limit'))
     // 25,200 gas for the coin.
     expect(outcomes[2].error).toMatch(/rose to 0\.0504 COIN\. The limit when you checked was 0\.0000756 COIN/)
   })
@@ -284,6 +291,7 @@ describe('the limit itself', () => {
     const outcomes = await quoteAt(node, (q) => { q.holdings.shift() })
     expect(statuses(outcomes)).toEqual(['AAA:failed', 'BBB:sent', 'COIN:sent'])
     expect(outcomes[0].error).toMatch(/No network fee was shown for this asset, so nothing has been sent/)
+    expect(outcomes[0].reason).toBe('no-fee')
   })
 
   it.each([
@@ -314,6 +322,7 @@ describe('the gas estimate for sending coin', () => {
     node.says.coinGas = 100_001n
     const outcomes = await sweep(node, 1)
     expect(statuses(outcomes)).toEqual(['AAA:sent', 'BBB:sent', 'COIN:failed'])
+    expect(outcomes[2].reason).toBe('gas-too-high')
     expect(outcomes[2].error).toMatch(/far more gas than sending coin needs, so nothing has been sent for this asset/)
     expect(node.sent.map((t) => t.to)).toEqual([AAA, BBB])
   })
@@ -370,7 +379,18 @@ describe('the gas for sending coin, by destination', () => {
     const outcomes = await sweep(after, 1, { change })
     expect(statuses(outcomes)).toEqual(['AAA:sent', 'BBB:sent', 'COIN:failed'])
     expect(outcomes[2].error).toMatch(sentence)
+    expect(outcomes[2].reason).toBe('no-fee')
     expect(after.sent.map((t) => t.to)).toEqual([AAA, BBB])
+  })
+})
+
+describe('a token the coin can just pay for, on a network with a data fee', () => {
+  // The coin is 1. The data fee is 0.9, and 1.35 with its margin, which the node does not ask for.
+  it('is not blocked by the margin; the next one is, by the first one’s fee', async () => {
+    const node = makeNode({ chainId: 10 })
+    node.says.l1Fee = () => (BALANCE * 9n) / 10n
+    const quoted = await quoteAllAssets(args(node, 10))
+    expect(quoted.holdings.map((h) => `${h.asset.symbol}:${h.blocked}`)).toEqual(['AAA:null', 'BBB:below-fee', 'COIN:below-fee'])
   })
 })
 
@@ -389,6 +409,7 @@ describe('a balance that could not be read', () => {
     node.says.unread = ['coin']
     const quoted = await quoteAllAssets(args(node, 1))
     expect(quoted.hasNative).toBeNull()
+    expect(quoted.holdings.map((h) => h.blocked)).toEqual([null, null])
     expect(quoted.unread.map((a) => a.symbol)).toEqual(['COIN'])
   })
 
@@ -396,6 +417,7 @@ describe('a balance that could not be read', () => {
     const node = makeNode({ chainId: 1 })
     const outcomes = await sweep(node, 1, { change: (says) => { says.unread = [which] } })
     expect(outcomes.map((o) => o.status)).toEqual([0, 1, 2].map((i) => (i === at ? 'failed' : 'sent')))
+    expect(outcomes[at].reason).toBe('unread')
     expect(outcomes[at].error).toMatch(/balance could not be read, so nothing has been sent for this asset/)
     expect(node.sent.map((t) => t.to)).toEqual([AAA, BBB, TO].filter((_, i) => i !== at))
     expect(node.sent.map((t) => t.nonce)).toEqual([7, 8])

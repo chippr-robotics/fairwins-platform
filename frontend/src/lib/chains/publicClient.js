@@ -16,8 +16,9 @@
  * - Member credential headers attach to the PRIMARY transport only, as static fetch headers,
  *   never written into a URL (spec 069's absolute rule).
  */
-import { createPublicClient, fallback, http } from 'viem'
+import { createPublicClient, fallback, http, HttpRequestError } from 'viem'
 import { resolveRpcEndpoints } from '../network/rpcEndpoints'
+import { redactRpcUrl } from '../network/endpointStore'
 import { ensureIssuedAccess, currentTokenFor } from '../network/issuedAccess'
 import { acquire, penalize } from './hostLimiter'
 import { logScanEndpointFor, DEFAULT_LOG_RANGE } from '../../config/logScanEndpoints'
@@ -68,8 +69,29 @@ export async function throttledFetch(input, init) {
   }
 }
 
+/**
+ * `throttledFetch`, keeping the HTTP status of a failed send.
+ *
+ * viem drops the status when the body of an HTTP failure holds a JSON-RPC error, so a gateway's 503
+ * would read as the node refusing the transaction (`broadcastOutcome.js`). That one case throws here,
+ * without the endpoint's path, which can hold a key. Any other response goes back to viem unread. Only
+ * for sending: a read that fails this way is better off with the node's error.
+ */
+export async function nodeFetch(input, init) {
+  const response = await throttledFetch(input, init)
+  if (response.ok || !String(init?.body ?? '').includes('"eth_sendRawTransaction"')) return response
+  const error = (await response.clone().json().catch(() => null))?.error
+  if (typeof error?.code !== 'number' || typeof error.message !== 'string') return response
+  throw new HttpRequestError({
+    details: error.message,
+    headers: response.headers,
+    status: response.status,
+    url: redactRpcUrl(String(input)),
+  })
+}
+
 /** The attempt policy every transport here is built with (see DIVERGENCE 24 above). */
-const SINGLE_ATTEMPT = { retryCount: 0, fetchFn: throttledFetch }
+const SINGLE_ATTEMPT = { retryCount: 0, fetchFn: nodeFetch }
 
 /**
  * ETC mainnet (61) and Mordor (63): their Caddy-fronted core-geth/besu endpoints answer

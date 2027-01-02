@@ -39,7 +39,8 @@ never-used recovered account gets its first two transactions at the same nonce).
 ```
 quoteAllAssets({ kind, secret, chainId, to, client?, registry? }) → Promise<{
   from: string, to: string | null, chainId: number,
-  holdings: Array<{ asset, balance: bigint, fee: bigint | null, feeLimit: bigint | null }>,
+  holdings: Array<{ asset, balance: bigint, fee: bigint | null, feeLimit: bigint | null,
+                   blocked: 'no-fee' | 'below-fee' | null }>,   // why it cannot be sent now (B-115)
                                                  // balance read and not zero; ERC-20s then native
   unread: asset[],                               // balance could not be read (B-110)
   networkFee: bigint, networkFeeLimit: bigint,   // totals of the fees that are known
@@ -59,13 +60,17 @@ quoteAllAssets({ kind, secret, chainId, to, client?, registry? }) → Promise<{
   that asset is not sent. `feeLimit` is 1.5 times `fee`.
 - Gas for the coin: 21,000 when `to` has no code, otherwise the network's estimate (always the
   estimate on Arbitrum), plus 20%. A failed estimate or code read means no fee, never 21,000.
+- `blocked` is cumulative, in the order the sweep sends. It is `below-fee` for a token when the coin left
+  after the fees of the assets before it does not cover its fee, and for the coin when what is left is
+  not above its own fee. Fees are counted without the margin on the data fee, except the coin's own. A
+  coin that was not read blocks nothing.
 - Read-only; no signing.
 
 ## New: `sweepAllAssets`
 
 ```
-sweepAllAssets({ kind, secret, to, chainId, quoted, client?, onProgress? }) → Promise<Array<{
-  asset, status: 'sent'|'skipped'|'failed'|'uncertain', txHash?: string, error?: string,
+sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onProgress? }) → Promise<Array<{
+  asset, status: 'sent'|'skipped'|'failed'|'uncertain', reason?: string, txHash?: string, error?: string,
 }>>
 ```
 
@@ -81,6 +86,23 @@ sweepAllAssets({ kind, secret, to, chainId, quoted, client?, onProgress? }) → 
 - Balances, the coin's gas and the data fee are read again (amended with B-110 and B-111). Any of them
   that cannot be read now makes that asset `failed` with a sentence, and the sweep continues. The data
   fee counts towards the `feeLimit` check.
+- `reason` (amended with B-115) is on every `skipped` and `failed` outcome, and is a `NOT_SENT` code:
+  `empty`, `gone`, `not-tried` or `below-fee` when `skipped`; `below-fee`, `unread`, `no-fee`,
+  `fee-above-limit`, `gas-too-high` or `failed` when `failed`. `empty` is the coin that the other
+  transfers' fees used up. `gone` is an asset the quote showed a balance for and that is zero when the
+  sweep starts. Every quoted asset ends with an outcome.
+- Once a transaction is handed to the node: `sent` needs its own successful receipt; `failed` needs its
+  own reverted receipt, or BOTH a refusal from every endpoint asked and an answer that the signed hash
+  is not known; anything else is `uncertain`, with `txHash` and `nonce`. An `uncertain` transfer that is not known to be mined ends the sweep, and the remaining
+  assets are `not-tried`.
+- `unconfirmed` is the earlier `uncertain` transfers from this account (`asset`, `txHash`, `nonce`).
+  Throws before signing anything while `checkUnconfirmed({ from, chainId, client?, transfers })` answers
+  `waiting` or `unread` for one. `waiting` includes "not found, but the `pending` count is past its nonce".
+  `missing` (no record of it, and neither count is past its nonce) does not stop the sweep, which then
+  starts at the lowest such nonce and not at the `pending` count. The settled states are `sent`, `reverted`,
+  `mined` (receipt not readable) and `closed` (not found, nonce used).
+- In such a retry, a leg the node refuses as a replacement ends the sweep. It is `uncertain`, with the
+  earlier `txHash`, when an earlier transfer at that nonce or later is of the same asset.
 - `onProgress(outcome)` (optional) is called after each asset for live UI.
 - **Never** logs the secret; the signer is built once via `signerForSecret`, and ONE client serves the reads, the nonce, the fee schedule and every send.
 

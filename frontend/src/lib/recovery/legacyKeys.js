@@ -36,7 +36,7 @@
  * as an asset that moved).
  */
 
-import { encodeFunctionData } from 'viem'
+import { encodeFunctionData, TransactionNotFoundError } from 'viem'
 import { estimateL1Fee } from 'viem/op-stack'
 import { isAddress } from '../evm/address'
 import { isValidMnemonic } from '../evm/mnemonic'
@@ -50,7 +50,9 @@ import { TRANSFER_ABI } from '../transfer/eip3009Transfer'
 import { loadLegacyRecoveredKeys, saveLegacyRecoveredKeys } from './legacyRecoveredKeysStore'
 import { getAssertion } from '../passkey/credentials'
 import { prfSalt, EncryptionUnavailable, requirePrfHere } from '../passkey/prfKeys'
-import { incompleteOutcomeMessage } from '../chains/receiptOutcome'
+import { incompleteOutcomeMessage, OUTCOME_KIND, readReceiptOutcome } from '../chains/receiptOutcome'
+import { isReplacementRefusal } from '../chains/broadcastOutcome'
+import { waitForReceipt } from '../chains/ethersCompat'
 
 // PBKDF2 work factor. OWASP's 2023 floor for PBKDF2-HMAC-SHA256 is 600k; we sit
 // above it. Stored per-entry so a future bump stays backward-compatible.
@@ -413,6 +415,25 @@ const feeLimitFor = (fee) => (fee * FEE_LIMIT_NUM) / FEE_LIMIT_DEN
 const BALANCE_OF_ABI = normalizeAbi(['function balanceOf(address) view returns (uint256)'])
 const TRANSFER_CALL_ABI = normalizeAbi(TRANSFER_ABI)
 
+/*
+ * Why an asset was not sent, as a code, so that no surface has to read a sentence to find out. It is
+ * the `reason` of a `skipped` or `failed` outcome, and the `blocked` of a quoted holding.
+ */
+export const NOT_SENT = {
+  EMPTY: 'empty', // read as zero when its turn came, so nothing was left behind
+  BELOW_FEE: 'below-fee', // the coin does not cover the network fee
+  UNREAD: 'unread', // the balance could not be read
+  NO_FEE: 'no-fee', // no usable network fee, when quoted or when sent
+  FEE_ABOVE_LIMIT: 'fee-above-limit', // the fee rose above what the member was shown
+  GAS_TOO_HIGH: 'gas-too-high', // the gas estimate is above the ceiling
+  GONE: 'gone', // the quote showed a balance, and it was read as zero when the sweep started
+  NOT_TRIED: 'not-tried', // an earlier transfer is not confirmed, so this one was not signed
+  FAILED: 'failed', // anything else: refused by the node, or reverted
+}
+
+/** An error this module raises on purpose. Not `reason`: ethers puts a contract's own words there. */
+const refusal = (notSent, message) => Object.assign(new Error(message), { notSent })
+
 /**
  * The fee fields a transaction must CARRY so it is priced exactly as the reserve set aside for
  * it was sized — never left to be read again during populate, where a tick up in the price turns
@@ -428,7 +449,7 @@ const TRANSFER_CALL_ABI = normalizeAbi(TRANSFER_ABI)
  */
 export function pinnedFeeFields(price, priority) {
   if (price === 0n) {
-    throw new Error('The network did not say what its fee is, so nothing has been sent. Try again in a moment.')
+    throw refusal(NOT_SENT.NO_FEE, 'The network did not say what its fee is, so nothing has been sent. Try again in a moment.')
   }
   if (priority == null) return { gasPrice: price }
   return { maxFeePerGas: price, maxPriorityFeePerGas: priority > price ? price : priority }
@@ -444,7 +465,8 @@ async function tokenTransferGas(client, { from, token, data, chainId }) {
   const gas = await client.estimateGas({ account: from, to: token, data })
   const ceiling = TOKEN_TRANSFER_GAS_CEILING_BY_CHAIN[Number(chainId)] ?? TOKEN_TRANSFER_GAS_CEILING
   if (gas > ceiling) {
-    throw new Error(
+    throw refusal(
+      NOT_SENT.GAS_TOO_HIGH,
       'The network asked for far more gas than a token transfer needs, so nothing has been sent for this asset. Check the RPC endpoint in Network settings, then try again.',
     )
   }
@@ -464,7 +486,8 @@ async function l1DataFee(client, { from, to, value, data, chainId }) {
   try {
     fee = await estimateL1Fee(client, { account: from, to, value, data, gasPriceOracleAddress: OP_GAS_PRICE_ORACLE })
   } catch {
-    throw new Error(
+    throw refusal(
+      NOT_SENT.NO_FEE,
       'The network did not say what it charges to post this transfer to Ethereum, so nothing has been sent for this asset. Check balances again.',
     )
   }
@@ -548,12 +571,16 @@ function nodeMessageOf(e) {
 const firstLine = (text) => String(text).split('\n')[0].trim()
 
 /**
- * A stable, honest reason for a per-asset failure. Never surfaces the library's own
+ * A stable, honest reason for a per-asset failure, as a sentence and a `NOT_SENT` code. Never surfaces the library's own
  * `could not coalesce error` placeholder, which names no cause a member (or a CI log) can act on.
  *
- * @returns {string}
+ * Too little coin is the one case that has to be read out of the node's words: nodes answer it with
+ * the same code as every other refusal.
+ *
+ * @returns {{ reason: string, error: string }}
  */
-export function describeTransferFailure(e) {
+function readTransferFailure(e) {
+  const failed = (error) => ({ reason: e?.notSent ?? NOT_SENT.FAILED, error })
   const node = nodeMessageOf(e)
   const raw = e?.reason || e?.shortMessage || (e?.message ? firstLine(e.message) : '')
   const both = `${raw} ${node ?? ''}`
@@ -561,13 +588,16 @@ export function describeTransferFailure(e) {
   // `InsufficientFundsError` says "exceeds the balance of the account", and a send it could not
   // even price says the total cost exceeds it. Same fact, different sentence.
   if (/insufficient funds|enough funds|max upfront cost|gas \* price \+ value|exceeds the balance|exceeds transaction sender account balance/i.test(both)) {
-    return 'Not enough coin left to cover this transfer and its network fee.'
+    return { reason: e?.notSent ?? NOT_SENT.BELOW_FEE, error: 'Not enough coin left to cover this transfer and its network fee.' }
   }
   if (/could not coalesce/i.test(raw)) {
-    return node || 'The network refused this transfer without saying why.'
+    return failed(node || 'The network refused this transfer without saying why.')
   }
-  return raw || node || 'The transfer did not go through.'
+  return failed(raw || node || 'The transfer did not go through.')
 }
+
+/** The sentence alone. */
+export const describeTransferFailure = (e) => readTransferFailure(e).error
 
 /**
  * Diagnostics for a per-asset outcome: enough to answer "by how much did it miss?" from a CI log
@@ -586,6 +616,8 @@ const outcomeDetail = ({ gasPrice, gasLimit, reserve, balance, coinBalance }) =>
   return detail
 }
 
+const isSameAsset = (a, b) => a?.kind === b.kind && a.address === b.address
+
 /** The platform-supported fungible assets on a chain (native + ERC-20; NFTs excluded). */
 export function supportedAssetsForChain(chainId, registry) {
   const all = registry ?? getPortfolioRegistry(chainId)
@@ -593,12 +625,11 @@ export function supportedAssetsForChain(chainId, registry) {
 }
 
 /**
- * Every supported asset the account holds, ERC-20s first and the coin last (it pays the fees).
+ * The balance of every supported asset, ERC-20s first and the coin last (it pays the fees).
  *
- * `balance` is null for an asset whose balance could not be read. That is not a zero: only an asset
- * that was read as empty is left out.
+ * `balance` is null for an asset whose balance could not be read. That is not a zero.
  */
-async function readHoldings({ client, from, chainId, registry }) {
+async function readBalances({ client, from, chainId, registry }) {
   const assets = supportedAssetsForChain(chainId, registry)
   const reads = await Promise.all(
     assets.map(async (asset) => {
@@ -620,8 +651,7 @@ async function readHoldings({ client, from, chainId, registry }) {
       }
     })
   )
-  const held = reads.filter((h) => h.balance !== 0n)
-  return [...held.filter((h) => h.asset.kind === 'erc20'), ...held.filter((h) => h.asset.kind === 'native')]
+  return [...reads.filter((h) => h.asset.kind === 'erc20'), ...reads.filter((h) => h.asset.kind === 'native')]
 }
 
 /**
@@ -638,14 +668,16 @@ async function coinTransferGas(client, { from, to, chainId }) {
     try {
       gas = await client.estimateGas({ account: from, to, value: 1n })
     } catch {
-      throw new Error(
+      throw refusal(
+        NOT_SENT.NO_FEE,
         'The network could not work out the gas for this transfer. The destination may not accept it. Nothing has been sent for this asset. Check balances again.',
       )
     }
   }
   const ceiling = COIN_TRANSFER_GAS_CEILING_BY_CHAIN[Number(chainId)] ?? COIN_TRANSFER_GAS_CEILING
   if (gas > ceiling) {
-    throw new Error(
+    throw refusal(
+      NOT_SENT.GAS_TOO_HIGH,
       'The network asked for far more gas than sending coin needs, so nothing has been sent for this asset. Check the RPC endpoint in Network settings, then try again.',
     )
   }
@@ -657,7 +689,8 @@ async function hasCode(client, address) {
     // viem answers undefined for an address with no code.
     return (await client.getCode({ address })) !== undefined
   } catch {
-    throw new Error(
+    throw refusal(
+      NOT_SENT.NO_FEE,
       'The network could not say whether the destination is a contract, so nothing has been sent for this asset. Check balances again.',
     )
   }
@@ -677,8 +710,15 @@ const transferData = (to, amount) =>
  * `hasNative` is null when the coin is one of them. `hasL1DataFee` says that part of each fee is set
  * when the transaction is included, so the final fee can be above the limit.
  *
+ * `blocked` says why an asset cannot be sent as things stand: `NOT_SENT.NO_FEE`, or
+ * `NOT_SENT.BELOW_FEE` when the coin left after the fees of the assets before it, in the order the
+ * sweep sends, does not cover its own. Those fees are estimates and usually come out lower, so the
+ * sweep still tries. It is null for an asset that can go, and for a token when the coin balance could
+ * not be read.
+ *
  * @returns {Promise<{ from: string, to: string|null, chainId: number|undefined,
- *   holdings: Array<{ asset: object, balance: bigint, fee: bigint|null, feeLimit: bigint|null }>,
+ *   holdings: Array<{ asset: object, balance: bigint, fee: bigint|null, feeLimit: bigint|null,
+ *     blocked: string|null }>,
  *   unread: object[], networkFee: bigint, networkFeeLimit: bigint,
  *   nativeGasReserve: bigint|null, nativeGasLimit: bigint|null, gasPrice: bigint,
  *   maxPriorityFeePerGas: bigint|null, hasNative: boolean|null,
@@ -689,8 +729,8 @@ export async function quoteAllAssets({ kind, secret, chainId, client, registry, 
   if (!publicClient) throw new Error('No network connection to read balances.')
   const from = addressFromSecret({ kind, secret })
   const chain = chainId ?? publicClient.chain?.id
-  const reads = await readHoldings({ client: publicClient, from, chainId, registry })
-  const held = reads.filter((h) => h.balance != null)
+  const reads = await readBalances({ client: publicClient, from, chainId, registry })
+  const held = reads.filter((h) => h.balance)
   const unread = reads.filter((h) => h.balance == null).map((h) => h.asset)
   const destination = to && isAddress(to) ? to : null
 
@@ -713,15 +753,24 @@ export async function quoteAllAssets({ kind, secret, chainId, client, registry, 
         isCoin ? nativeGasLimit : tokenTransferGas(publicClient, { from, token: tx.to, data: tx.data, chainId: chain }),
         l1DataFee(publicClient, { from, ...tx, chainId: chain }),
       ])
-      return gas * gasPrice + l1Fee
+      // The node checks a token's fee without the margin on the data fee, so neither does `least`.
+      return { fee: gas * gasPrice + l1Fee, least: gas * gasPrice + (l1Fee * L1_FEE_DEN) / L1_FEE_NUM }
     } catch {
       return null
     }
   }
-  const holdings = await Promise.all(held.map(async (holding) => {
-    const fee = await feeFor(holding)
-    return { ...holding, fee, feeLimit: fee == null ? null : feeLimitFor(fee) }
-  }))
+  const coinUnread = unread.some((a) => a.kind === 'native')
+  let coinLeft = coinUnread ? null : (held.find((h) => h.asset.kind === 'native')?.balance ?? 0n)
+  const fees = await Promise.all(held.map(feeFor))
+  const holdings = held.map((holding, i) => {
+    const priced = fees[i]
+    if (!priced) return { ...holding, fee: null, feeLimit: null, blocked: NOT_SENT.NO_FEE }
+    const { fee, least } = priced
+    // The coin is sent less its own fee, so it needs more than the fee. A token needs the fee covered.
+    const short = coinLeft != null && (holding.asset.kind === 'native' ? coinLeft <= fee : coinLeft < least)
+    if (coinLeft != null && !short) coinLeft -= least
+    return { ...holding, fee, feeLimit: feeLimitFor(fee), blocked: short ? NOT_SENT.BELOW_FEE : null }
+  })
   const coin = holdings.find((h) => h.asset.kind === 'native')
 
   return {
@@ -737,30 +786,135 @@ export async function quoteAllAssets({ kind, secret, chainId, client, registry, 
     gasPrice,
     maxPriorityFeePerGas,
     hasL1DataFee: OP_STACK_CHAINS.has(Number(chain)),
-    hasNative: unread.some((a) => a.kind === 'native') ? null : Boolean(coin),
+    hasNative: coinUnread ? null : Boolean(coin),
   }
 }
 
 /** Refuse a transfer whose network fee is above the limit the member was shown for it. */
 function requireShownFee(fee, limit, coin) {
   if (limit == null) {
-    throw new Error('No network fee was shown for this asset, so nothing has been sent for it. Check balances again.')
+    throw refusal(NOT_SENT.NO_FEE, 'No network fee was shown for this asset, so nothing has been sent for it. Check balances again.')
   }
   if (fee <= limit) return
   const inCoin = (amount) => `${formatUnits(amount, coin?.decimals ?? 18)} ${coin?.symbol ?? 'coin'}`
-  throw new Error(
+  throw refusal(
+    NOT_SENT.FEE_ABOVE_LIMIT,
     `The network fee for this asset rose to ${inCoin(fee)}. The limit when you checked was ${inCoin(limit)}, so nothing has been sent for it. Check balances again to see the new fee.`,
   )
 }
 
+const UNCONFIRMED =
+  'We could not confirm whether this transfer went through. Check it in a block explorer before you try again.'
+
+const EARLIER_HELD =
+  'The network still has an earlier transfer of this asset, and that one may still move it. Nothing new was sent for it.'
+
+/** A leg that threw before its transaction was signed, or that the network refused or reverted. */
+const failedLeg = (e) => ({ status: 'failed', ...readTransferFailure(e) })
+
 /**
- * A leg that threw. `uncertain` (spec 126) is a transaction that may have moved the asset anyway:
- * it is not "failed", and the surface must not offer the sweep again.
+ * Sign one transfer, send it, and say what became of it. Never throws.
+ *
+ * Once the transaction is handed to the node there are three answers. `sent`: its own receipt says it
+ * succeeded. `failed`: its own receipt says it reverted, or the node refused it AND says it does not
+ * know the transaction. `uncertain`: anything else, a wait that timed out or a lost answer included. An
+ * uncertain transfer may have moved the asset, so it is not "failed".
+ *
+ * `tx` is set when the node has the transaction, so its nonce and its fee are spent. `mined` is false
+ * when that is not known. An uncertain answer carries its hash and nonce, for `checkUnconfirmed`.
+ * `nonceHeld` is set when the node refused because it has another transaction at this nonce.
  */
-function failedLeg(e) {
-  const incomplete = incompleteOutcomeMessage(e)
-  return incomplete ? { status: 'uncertain', error: incomplete } : { status: 'failed', error: describeTransferFailure(e) }
+async function deliver({ signer, client, request }) {
+  const unconfirmed = (txHash) => ({ status: 'uncertain', error: UNCONFIRMED, txHash, nonce: request.nonce, mined: false })
+  let tx
+  try {
+    tx = await signer.sendTransaction(request)
+  } catch (e) {
+    const { hash, refused } = e?.broadcast ?? {}
+    if (!hash) return failedLeg(e)
+    // The answer may be lost and the transaction not, so a refusal alone is not believed.
+    const { state } = await lookUp(client, hash)
+    if (state === 'missing' && refused) return { ...failedLeg(e), nonceHeld: isReplacementRefusal(e) }
+    if (state !== 'found') return unconfirmed(hash)
+    tx = { hash, gasLimit: request.gasLimit, wait: () => waitForReceipt(client, hash) }
+  }
+  // A receipt for another hash is a transaction that took this one's place.
+  const isOwn = (receipt) => receipt?.hash === tx.hash || receipt?.transactionHash === tx.hash
+  try {
+    const receipt = await tx.wait()
+    return isOwn(receipt) ? { status: 'sent', txHash: tx.hash, tx, receipt, mined: true } : { ...unconfirmed(tx.hash), tx }
+  } catch (e) {
+    const receipt = isOwn(e?.receipt) ? e.receipt : null
+    if (receipt?.reverted) return { ...failedLeg(e), tx, receipt, mined: true }
+    // With a receipt of its own it is mined, whatever else is unknown.
+    return { ...unconfirmed(tx.hash), error: incompleteOutcomeMessage(e) ?? UNCONFIRMED, tx, receipt, mined: Boolean(receipt) }
+  }
 }
+
+/** Ask the node for a transaction: `found`, `missing` only when it says it has none, else `unread`. */
+async function lookUp(client, hash) {
+  try {
+    const transaction = await client.getTransaction({ hash })
+    return transaction ? { state: 'found', transaction } : { state: 'unread' }
+  } catch (e) {
+    return { state: e instanceof TransactionNotFoundError ? 'missing' : 'unread' }
+  }
+}
+
+/** How a mined transfer ended: `sent`, `reverted`, or `mined` when its receipt does not say. */
+async function readEnding(client, hash, transaction) {
+  try {
+    const receipt = await client.getTransactionReceipt({ hash })
+    const { kind } = readReceiptOutcome(receipt, transaction)
+    return { [OUTCOME_KIND.SUCCESS]: 'sent', [OUTCOME_KIND.REVERTED]: 'reverted' }[kind] ?? 'mined'
+  } catch {
+    return 'mined'
+  }
+}
+
+/**
+ * What became of the transfers an earlier sweep could not confirm. Each comes back with a `state`.
+ *
+ * Nothing may be signed while one of them is (`holdsUpTransfers`):
+ * - `waiting`: the network has it and it is not mined. Also when the lookup does not find it but the
+ *   account's pending count is past its nonce: something holds that nonce, and it may be this transfer. A
+ *   new one at the same nonce would race it, and one at the pending count could be mined as well as it.
+ * - `unread`: the network did not say.
+ *
+ * It can be sent again:
+ * - `missing`: the network has no record of it and nothing holds its nonce. It could still turn up, so
+ *   the next transfer is signed at that same nonce, and at most one of the two can go through.
+ *
+ * It is settled: `sent`, `reverted`, `mined` (its receipt does not say which), or `closed` (not found, and
+ * its nonce is used, so if it is not mined already it never will be).
+ *
+ * @param {{ from: string, chainId?: number, client?: object, transfers: Array<{ txHash: string, nonce: number }> }} args
+ */
+export async function checkUnconfirmed({ from, chainId, client, transfers }) {
+  const publicClient = client ?? getPublicClient(chainId)
+  const stateOf = async ({ txHash, nonce }) => {
+    if (!publicClient) return 'unread'
+    const { state, transaction } = await lookUp(publicClient, txHash)
+    if (state === 'unread') return state
+    if (state === 'found') return transaction.blockNumber == null ? 'waiting' : readEnding(publicClient, txHash, transaction)
+    try {
+      const [mined, pending] = await Promise.all(
+        ['latest', 'pending'].map((blockTag) => publicClient.getTransactionCount({ address: from, blockTag })),
+      )
+      if (mined > nonce) return 'closed'
+      return pending > nonce ? 'waiting' : 'missing'
+    } catch {
+      return 'unread'
+    }
+  }
+  return Promise.all(transfers.map(async (t) => ({ ...t, state: await stateOf(t) })))
+}
+
+/** Whether a transfer `checkUnconfirmed` answered for rules out sending anything now. */
+export const holdsUpTransfers = ({ state }) => state === 'waiting' || state === 'unread'
+
+/** Whether it can still go through, so it has to be remembered. */
+export const isUnsettled = (transfer) => holdsUpTransfers(transfer) || transfer.state === 'missing'
 
 /**
  * Sweep ALL supported assets held by the legacy key to `to`. Transfers each
@@ -776,13 +930,24 @@ function failedLeg(e) {
  * Balances are read again here. An asset whose balance cannot be read now is a failed outcome,
  * whatever the quote said: it is never taken for empty.
  *
+ * Every asset the quote showed a balance for ends with an outcome, `GONE` when it is empty now. Every
+ * `skipped` or `failed` outcome carries a `NOT_SENT` code as `reason`; `EMPTY` is the coin that the
+ * other transfers' fees used up.
+ *
+ * An `uncertain` transfer that is not known to be mined ends the sweep, and the rest are `NOT_TRIED`.
+ * Nobody knows whether its nonce is used. A transfer signed at the next nonce could wait behind a gap
+ * and go through much later, and one signed at the same nonce could replace it.
+ *
  * @param {object} args
  * @param {object} args.quoted - the quote on screen when the member confirmed
+ * @param {Array<{ asset: object, txHash: string, nonce: number }>} [args.unconfirmed] - transfers from this
+ *   account that an earlier sweep left `uncertain`. Nothing is signed while one of them holds up the sweep,
+ *   and the first transfer is signed at the lowest nonce of those that are `missing`
  * @param {(outcome: object) => void} [args.onProgress] - called after each asset
- * @returns {Promise<Array<{ asset: object, status: 'sent'|'skipped'|'failed'|'uncertain',
+ * @returns {Promise<Array<{ asset: object, status: 'sent'|'skipped'|'failed'|'uncertain', reason?: string,
  *   txHash?: string, error?: string, detail?: object }>>}
  */
-export async function sweepAllAssets({ kind, secret, to, chainId, client, registry, quoted, onProgress }) {
+export async function sweepAllAssets({ kind, secret, to, chainId, client, registry, quoted, unconfirmed = [], onProgress }) {
   if (!isAddress(to)) throw new Error('Enter a valid destination address.')
   const publicClient = client ?? getPublicClient(chainId)
   if (!publicClient) throw new Error('No network connection to read balances.')
@@ -798,14 +963,18 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
   ) {
     throw new Error('The account, destination or network changed since you checked. Nothing has been sent. Check balances again.')
   }
+  const earlier = await checkUnconfirmed({ from, client: publicClient, transfers: unconfirmed })
+  if (earlier.some(holdsUpTransfers)) {
+    throw new Error('An earlier transfer is not confirmed yet. Nothing has been sent. Check balances again.')
+  }
   const [holdings, { gas: nativeGasLimit, error: coinGasError }] = await Promise.all([
-    readHoldings({ client: publicClient, from, chainId, registry }),
+    readBalances({ client: publicClient, from, chainId, registry }),
     // Kept until the coin's turn: it is the coin that cannot be sent, not the assets ahead of it.
     coinTransferGas(publicClient, { from, to, chainId: chain }).then((gas) => ({ gas }), (error) => ({ gas: null, error })),
   ])
   const coin = supportedAssetsForChain(chainId, registry).find((a) => a.kind === 'native')
-  const shownLimit = (asset) =>
-    quoted.holdings.find((h) => h.asset.kind === asset.kind && h.asset.address === asset.address)?.feeLimit ?? null
+  const shown = (asset) => quoted.holdings.find((h) => isSameAsset(h.asset, asset))
+  const shownLimit = (asset) => shown(asset)?.feeLimit ?? null
   // Gas alone: the coin's Ethereum data fee, where there is one, is read when its turn comes.
   const gasReserveAt = (p) => (nativeGasLimit == null ? null : nativeGasLimit * p)
   /*
@@ -838,8 +1007,14 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
    * Read once, then advance ONLY when a transfer was actually broadcast: an asset that fails
    * before broadcast consumes no nonce, and one that reverts after broadcast consumes its own,
    * so the assets behind it never queue up behind a gap that will never be filled.
+   *
+   * With an earlier transfer `missing`, the sweep starts at ITS nonce, whatever the node counts now: that
+   * is what makes the new transfer and the earlier one unable to both go through.
    */
-  let nonce = await publicClient.getTransactionCount({ address: from, blockTag: 'pending' })
+  const missing = earlier.filter((t) => t.state === 'missing')
+  let nonce = missing.length
+    ? Math.min(...missing.map((t) => t.nonce))
+    : await publicClient.getTransactionCount({ address: from, blockTag: 'pending' })
 
   /*
    * The coin balance is tracked HERE as well, for the same reason the nonce is — and it is the
@@ -859,6 +1034,24 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
    * — two independent estimates, neither trusted alone, and the conservative one governs.
    * (Issues #1301/#1327; intermittent in `28-legacy-recovery-sweep.cy.js::LKR-S2`.)
    */
+  let halted = false
+  /** Send one leg and keep the sweep's own figures in step with what became of it. */
+  const send = async (asset, request, l1Fee) => {
+    const { tx, receipt, mined, nonceHeld, ...outcome } = await deliver({ signer, client: publicClient, request: { ...request, nonce } })
+    if (tx) {
+      nonce += 1
+      coinSpent += coinSpentBy(tx, receipt, price, l1Fee)
+    }
+    if (outcome.status === 'uncertain' && !mined) halted = true
+    if (nonceHeld && missing.length) {
+      // An earlier transfer turned up after all. Those below this nonce have been replaced by this sweep.
+      halted = true
+      const held = missing.find((t) => t.nonce >= nonce && isSameAsset(t.asset, asset))
+      if (held) return { status: 'uncertain', error: EARLIER_HELD, txHash: held.txHash, nonce: held.nonce }
+    }
+    return outcome
+  }
+
   const coinHeld = holdings.find((h) => h.asset.kind === 'native')
   const quotedCoin = coinHeld ? coinHeld.balance : 0n
   let coinSpent = 0n
@@ -878,12 +1071,23 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
   let priority = quoted.maxPriorityFeePerGas
 
   for (const { asset, balance } of holdings) {
+    if (balance === 0n) {
+      if (shown(asset)?.balance) {
+        record({ asset, status: 'skipped', reason: NOT_SENT.GONE, error: 'The balance was gone when we came to move it.' })
+      }
+      continue
+    }
     if (balance == null) {
       record({
         asset,
         status: 'failed',
+        reason: NOT_SENT.UNREAD,
         error: 'The balance could not be read, so nothing has been sent for this asset. Check balances again.',
       })
+      continue
+    }
+    if (halted) {
+      record({ asset, status: 'skipped', reason: NOT_SENT.NOT_TRIED, error: 'Not tried, because an earlier transfer is not confirmed.' })
       continue
     }
     if (asset.kind === 'native') {
@@ -906,6 +1110,11 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
       }
       const tracked = trackedCoin()
       const current = read == null ? tracked : (read < tracked ? read : tracked)
+      // Both figures have to say so. One alone can be a stale node, or an upper bound on what was spent.
+      if (read === 0n && tracked === 0n) {
+        record({ asset, status: 'skipped', reason: NOT_SENT.EMPTY, error: 'The network fees of the other transfers used all of it.' })
+        continue
+      }
 
       /*
        * Re-read the FEE for the same reason the balance is re-read, and it is a separate failure.
@@ -945,7 +1154,7 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
       price = coinFee.price
       const sendable = current > reserve ? current - reserve : 0n
       if (sendable <= 0n) {
-        record({ asset, status: 'skipped', error: 'Not enough to cover the network fee.', detail: detail() })
+        record({ asset, status: 'skipped', reason: NOT_SENT.BELOW_FEE, error: 'Not enough to cover the network fee.', detail: detail() })
         continue
       }
       /*
@@ -962,23 +1171,8 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
        * Pinning is safe as well as exact: `price` is a max fee (base * 2 + tip on an EIP-1559
        * chain), so it still covers a base fee that climbs after the transaction is signed.
        */
-      let coinTx = null
-      try {
-        coinTx = await signer.sendTransaction({
-          to,
-          value: sendable,
-          gasLimit: nativeGasLimit,
-          nonce,
-          ...fees,
-        })
-        nonce += 1
-        const receipt = await coinTx.wait()
-        coinSpent += coinSpentBy(coinTx, receipt, price, l1Fee)
-        record({ asset, status: 'sent', txHash: coinTx.hash })
-      } catch (e) {
-        if (coinTx) coinSpent += coinSpentBy(coinTx, e?.receipt, price, l1Fee)
-        record({ asset, ...failedLeg(e), detail: detail() })
-      }
+      const outcome = await send(asset, { to, value: sendable, gasLimit: nativeGasLimit, ...fees }, l1Fee)
+      record({ asset, ...outcome, ...(outcome.status !== 'sent' && { detail: detail() }) })
       continue
     }
     /*
@@ -991,9 +1185,8 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
      * rises, so a token transfer is never pinned below a base fee that would leave it unmineable.
      */
     const tokenFee = await raisedFeeSchedule(publicClient, price, priority)
-    let tokenTx = null
     let tokenGas = null
-    let l1Fee = 0n
+    let outcome
     try {
       const fees = pinnedFeeFields(tokenFee.price, tokenFee.priority)
       const data = transferData(to, balance)
@@ -1003,21 +1196,19 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
         data,
         chainId: chain,
       })
-      l1Fee = await l1DataFee(publicClient, { from, to: asset.address, data, chainId: chain })
+      const l1Fee = await l1DataFee(publicClient, { from, to: asset.address, data, chainId: chain })
       requireShownFee(tokenGas * tokenFee.price + l1Fee, shownLimit(asset), coin)
       price = tokenFee.price
       priority = tokenFee.priority
       // Every field is stated, so the node is never asked to fill one in.
-      tokenTx = await signer.sendTransaction({ to: asset.address, data, gasLimit: tokenGas, nonce, ...fees })
-      nonce += 1
-      const receipt = await tokenTx.wait()
-      coinSpent += coinSpentBy(tokenTx, receipt, price, l1Fee)
-      record({ asset, status: 'sent', txHash: tokenTx.hash })
+      outcome = await send(asset, { to: asset.address, data, gasLimit: tokenGas, ...fees }, l1Fee)
     } catch (e) {
-      if (tokenTx) coinSpent += coinSpentBy(tokenTx, e?.receipt, price, l1Fee)
-      record({
-        asset,
-        ...failedLeg(e),
+      outcome = failedLeg(e)
+    }
+    record({
+      asset,
+      ...outcome,
+      ...(outcome.status !== 'sent' && {
         detail: outcomeDetail({
           gasPrice: tokenFee.price,
           gasLimit: tokenGas,
@@ -1025,8 +1216,8 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
           balance,
           coinBalance: trackedCoin(),
         }),
-      })
-    }
+      }),
+    })
   }
 
   return outcomes

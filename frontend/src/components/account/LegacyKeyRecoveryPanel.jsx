@@ -23,6 +23,7 @@ import { formatUnits } from '../../lib/evm/units'
 import { useWallet } from '../../hooks/useWalletManagement'
 import { useAddressBook } from '../../hooks/useAddressBook'
 import { getNetwork } from '../../config/networks'
+import { getTransactionUrl } from '../../config/blockExplorer'
 import { captureLegacyRecovery } from '../../data/ledger/sources/legacyRecoverySource'
 import AddressInput from '../ui/AddressInput'
 import AddressBookButton from '../ui/AddressBookButton'
@@ -39,13 +40,17 @@ import {
   legacyKeyVault,
   quoteAllAssets,
   sweepAllAssets,
+  checkUnconfirmed,
+  holdsUpTransfers,
+  isUnsettled,
+  NOT_SENT,
 } from '../../lib/recovery/legacyKeys'
 import { readSession } from '../../connectors/passkey'
 import { nativeCapability, NATIVE_CAPABILITIES } from '../../lib/native/runtime'
 import { suggestWords, applySuggestion, currentWord, unknownWordsIn } from '../../lib/recovery/bip39Suggest'
+import { describeSweep, describeEarlier, shortAddr } from './sweepCopy'
 import './LegacyKeyRecoveryPanel.css'
 
-const shortAddr = (a) => (a ? `${a.substring(0, 6)}…${a.substring(a.length - 4)}` : '')
 const KIND_LABEL = { privateKey: 'private key', mnemonic: 'word list' }
 const kindNoun = (kind) => (kind === 'mnemonic' ? 'word list' : 'private key')
 
@@ -126,9 +131,12 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   // Transfer working state.
   const [destInput, setDestInput] = useState('')
   const [destResolved, setDestResolved] = useState('')
-  const [checked, setChecked] = useState(null) // { quote, account, to, chainId } — what was asked, and the answer
+  const [checked, setChecked] = useState(null) // { quote, earlier, account, to, chainId } — what was asked, and the answer
   const checkId = useRef(0) // the newest balance check; an older one's answer is dropped
   const [outcomes, setOutcomes] = useState(null)
+  // Transfers sent from here that were never confirmed: { account, chainId, symbol, txHash, nonce }.
+  // Kept when the sheet closes, so that opening it again does not forget them.
+  const [unconfirmed, setUnconfirmed] = useState([])
 
   // Unlock (stored-key → move funds later).
   const [unlockEntry, setUnlockEntry] = useState(null)
@@ -166,13 +174,17 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   }, [destResolved, destInput])
 
   // The fee shown is for one account, destination and network, so it stops standing when any changes.
-  const quote =
+  const current =
     checked &&
     checked.account === active?.address &&
     checked.to === destTarget &&
     checked.chainId === chainId
-      ? checked.quote
+      ? checked
       : null
+  const quote = current?.quote ?? null
+  // What that check said about transfers never confirmed.
+  const earlier = current?.earlier
+  const heldUp = Boolean(earlier?.some(holdsUpTransfers))
 
   const refreshStored = useCallback(() => setStored(vault.list()), [vault])
   useEffect(() => { refreshStored() }, [refreshStored])
@@ -310,20 +322,29 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   const checkBalances = useCallback(async () => {
     if (!active) return
     setNotice(null)
+    setOutcomes(null)
     setPhase('quoting')
     const id = (checkId.current += 1)
     try {
+      // Asked before the balances are read, so a transfer that is over shows in them.
+      const mine = unconfirmed.filter((t) => t.account === active.address && t.chainId === chainId)
+      const earlier = mine.length
+        ? await checkUnconfirmed({ from: active.address, chainId, client: deps.client, transfers: mine })
+        : []
       // Pass the destination so every fee is estimated against it.
       const q = await quoteAllAssets({ kind: active.kind, secret: active.secret, chainId, client: deps.client, to: destTarget || undefined })
       if (id !== checkId.current) return
-      setChecked({ quote: q, account: active.address, to: destTarget, chainId })
+      // A settled one is shown with this check, and then forgotten.
+      const over = earlier.filter((t) => !isUnsettled(t)).map((t) => t.txHash)
+      if (over.length) setUnconfirmed((prev) => prev.filter((t) => !over.includes(t.txHash)))
+      setChecked({ quote: q, earlier, account: active.address, to: destTarget, chainId })
       setPhase('idle')
     } catch (e) {
       if (id !== checkId.current) return
       setPhase('idle')
       setNotice({ kind: 'error', text: `Could not read balances on ${networkName}: ${e.reason || e.shortMessage || e.message}` })
     }
-  }, [active, chainId, deps.client, networkName, destTarget])
+  }, [active, chainId, deps.client, networkName, destTarget, unconfirmed])
 
   const doSweep = useCallback(async () => {
     if (!active || !destTarget || !quote) return
@@ -339,17 +360,30 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
         client: deps.client,
         // What is on screen now is the limit on what gets signed.
         quoted: quote,
+        unconfirmed: earlier.filter(isUnsettled),
         onProgress: (o) => setOutcomes((prev) => [...(prev || []), o]),
       })
       setOutcomes(results)
       setPhase('idle')
-      const anyFail = results.some((r) => r.status === 'failed' || r.status === 'uncertain')
-      if (!anyFail) setStep('done')
+      const open = results.filter((r) => r.status === 'uncertain' && r.txHash)
+      if (open.length) {
+        const added = open.map((r) => ({ account: active.address, chainId, asset: r.asset, to: destTarget, txHash: r.txHash, nonce: r.nonce }))
+        // One already known keeps its own destination.
+        setUnconfirmed((prev) => [...prev, ...added.filter((a) => !prev.some((t) => t.txHash === a.txHash))])
+      }
+      const unfinished = describeSweep(results, { coin: nativeSymbol, network: networkName })
+      if (!unfinished) {
+        setStep('done')
+        return
+      }
+      setNotice({ kind: 'warn', text: unfinished })
+      // The balances on screen are no longer what the account holds.
+      if (results.some((r) => r.status === 'sent' || r.status === 'uncertain')) setChecked(null)
     } catch (e) {
       setPhase('idle')
       setNotice({ kind: 'error', text: `The transfer could not start: ${e.reason || e.shortMessage || e.message}` })
     }
-  }, [active, destTarget, chainId, deps.client, quote])
+  }, [active, destTarget, chainId, deps.client, quote, earlier, nativeSymbol, networkName])
 
   const startTransferStored = useCallback((entry) => {
     resetWizard()
@@ -400,7 +434,18 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   const noFeeReason = noFee.some((h) => h.asset.kind === 'native')
     ? 'The destination may not accept the transfer, or the network did not give a usable answer.'
     : 'The token may be refusing the transfer, or the network did not answer.'
+  // Assets the coin may not pay to send after the ones before them (the fees are estimates).
+  // With no coin at all, the sentence below says so.
+  const tooLittle = quote && !noNativeForGas ? quote.holdings.filter((h) => h.blocked === NOT_SENT.BELOW_FEE) : []
+  const tooLittleSymbols = tooLittle.map((h) => h.asset.symbol)
+  const nothingCanMove = Boolean(quote) && (noNativeForGas || quote.holdings.every((h) => h.blocked))
   const nothingHasAFee = Boolean(quote) && noFeeSymbols.length === quote.holdings.length
+
+  const renderTxLink = (txHash) => {
+    const url = getTransactionUrl(chainId, txHash)
+    if (!url) return <code>{txHash}</code>
+    return <a href={url} target="_blank" rel="noopener noreferrer">View transaction {shortAddr(txHash)}</a>
+  }
 
   const renderOutcomes = () =>
     outcomes && outcomes.length > 0 && (
@@ -416,6 +461,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
                   : o.status === 'uncertain'
                     ? o.error
                     : `failed${o.error ? ` — ${o.error}` : ''}`}
+              {o.status === 'uncertain' && o.txHash && <> {renderTxLink(o.txHash)}</>}
             </span>
           </li>
         ))}
@@ -790,6 +836,11 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
 
             {quote && (
               <div className="lkr-quote" role="status">
+                {earlier.map((t) => (
+                  <p key={t.txHash} className={`lkr-notice${t.state === 'sent' ? '' : ' lkr-notice--warn'}`}>
+                    {describeEarlier(t, destTarget)} {renderTxLink(t.txHash)}
+                  </p>
+                ))}
                 {quote.holdings.length === 0 && unreadSymbols.length === 0 && (
                   <p className="lkr-quote__empty">No supported-asset balances found on {networkName} for this account.</p>
                 )}
@@ -823,6 +874,13 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
                       <p className="lkr-notice lkr-notice--warn">
                         No network fee could be worked out for {noFeeSymbols.join(', ')}, so nothing will be sent for{' '}
                         {noFeeSymbols.length === 1 ? 'it' : 'them'}. {noFeeReason} Check balances again.
+                      </p>
+                    )}
+                    {tooLittleSymbols.length > 0 && (
+                      <p className="lkr-notice lkr-notice--warn">
+                        This account {nothingCanMove ? 'has' : 'may have'} too little {nativeSymbol} to pay the network fee
+                        for {tooLittleSymbols.join(', ')}, so {tooLittleSymbols.length === 1 ? 'it' : 'they'}{' '}
+                        {nothingCanMove ? 'will' : 'may'} not be moved.
                       </p>
                     )}
                   </>
@@ -859,7 +917,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={busy || !destTarget || !quote || quote.holdings.length === 0 || noNativeForGas || nothingHasAFee}
+                  disabled={busy || !destTarget || !quote || nothingCanMove || heldUp}
                   onClick={doSweep}
                 >
                   {phase === 'sweeping' ? 'Transferring…' : 'Transfer all'}
@@ -869,7 +927,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
           </div>
         )}
 
-        {/* Step 6 — done (all assets moved with no failure). */}
+        {/* Step 6 — done (every asset that had a balance was sent). */}
         {step === 'done' && (
           <div className="recover-step">
             <p role="status" className="recover-step__ok">✓ Funds moved to your smart account.</p>

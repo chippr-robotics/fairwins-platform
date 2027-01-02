@@ -14,11 +14,12 @@
  * decoded back through the ERC-20 ABI, the nonce and the fee fields come out of the signed
  * envelope, and a leg that "sent" produced a signature over exactly what is claimed.
  */
-import { describe, it, expect, vi } from 'vitest'
-import { createPublicClient, custom, parseTransaction, decodeFunctionData, keccak256, encodeAbiParameters, parseAbi } from 'viem'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { createPublicClient, custom, fallback, http, parseTransaction, decodeFunctionData, keccak256, encodeAbiParameters, parseAbi } from 'viem'
 import {
   quoteAllAssets,
   sweepAllAssets,
+  checkUnconfirmed,
   supportedAssetsForChain,
   describeTransferFailure,
 } from '../../lib/recovery/legacyKeys'
@@ -162,6 +163,8 @@ function makeNode(balances, opts = {}) {
         })
         return hash
       }
+      case 'eth_getTransactionByHash':
+        return null
       case 'eth_getTransactionReceipt':
         return receipts.get(params[0]) ?? null
       default:
@@ -223,6 +226,38 @@ describe('quoteAllAssets', () => {
   })
 })
 
+describe('quoteAllAssets — what cannot be sent as things stand', () => {
+  const blocked = async (balances, opts) =>
+    (await quote(makeNode(balances, opts), { to: TO })).holdings.map((h) => `${h.asset.symbol}:${h.blocked}`)
+  const COIN_FEE = 25_200n * GAS
+  const TOKEN_FEE = 21_000n * GAS
+
+  it('is the coin when its own fee would take all of it, and nothing one wei above', async () => {
+    expect(await blocked({ native: COIN_FEE })).toEqual(['ETH:below-fee'])
+    expect(await blocked({ native: COIN_FEE + 1n })).toEqual(['ETH:null'])
+  })
+
+  it('is a token when the coin does not cover its fee', async () => {
+    expect(await blocked({ native: TOKEN_FEE - 1n, [USDC]: 5n })).toEqual(['USDC:below-fee', 'ETH:below-fee'])
+    expect(await blocked({ native: TOKEN_FEE, [USDC]: 5n })).toEqual(['USDC:null', 'ETH:below-fee'])
+    expect(await blocked({ native: 0n, [USDC]: 5n })).toEqual(['USDC:below-fee'])
+  })
+
+  it('counts the fees of the assets sent before it', async () => {
+    const both = { [USDC]: 5n, [DAI]: 5n }
+    expect(await blocked({ native: 2n * TOKEN_FEE - 1n, ...both })).toEqual(['USDC:null', 'DAI:below-fee', 'ETH:below-fee'])
+    expect(await blocked({ native: 2n * TOKEN_FEE, ...both })).toEqual(['USDC:null', 'DAI:null', 'ETH:below-fee'])
+    expect(await blocked({ native: 2n * TOKEN_FEE + COIN_FEE, ...both })).toEqual(['USDC:null', 'DAI:null', 'ETH:below-fee'])
+    expect(await blocked({ native: 2n * TOKEN_FEE + COIN_FEE + 1n, ...both })).toEqual(['USDC:null', 'DAI:null', 'ETH:null'])
+    // An asset with no usable fee is not sent, so it takes nothing from the ones behind it.
+    expect(await blocked({ native: TOKEN_FEE, ...both }, { failToken: USDC })).toEqual(['USDC:no-fee', 'DAI:null', 'ETH:below-fee'])
+  })
+
+  it('is an asset with no usable fee', async () => {
+    expect(await blocked({ native: 10n ** 17n, [USDC]: 5n }, { failToken: USDC })).toEqual(['USDC:no-fee', 'ETH:null'])
+  })
+})
+
 describe('sweepAllAssets', () => {
   it('transfers every non-zero asset (ERC-20s then native) with per-asset outcomes', async () => {
     const node = makeNode({ native: 10n ** 17n, [USDC]: 5_000_000n })
@@ -254,6 +289,7 @@ describe('sweepAllAssets', () => {
       {
         asset: expect.objectContaining({ symbol: 'ETH' }),
         status: 'skipped',
+        reason: 'below-fee',
         error: expect.any(String),
         // Why it could not: the price used, what was reserved, and what was there (issues
         // #1301/#1327). Without these a CI-only failure says an asset did not move, not by how
@@ -267,6 +303,30 @@ describe('sweepAllAssets', () => {
         },
       },
     ])
+  })
+
+  it('codes a coin the other transfers used up as empty, not as left behind', async () => {
+    // The token's gas takes exactly what there is, so the chain and the receipts both say zero.
+    const outcomes = await sweep(makeNode({ native: 21_000n * GAS, [USDC]: 5n }, { gasUsed: 21_000n }))
+    expect(outcomes.map((o) => [o.asset.symbol, o.status, o.reason])).toEqual([['USDC', 'sent', undefined], ['ETH', 'skipped', 'empty']])
+  })
+
+  it('does not call the coin empty on the word of one balance read', async () => {
+    const node = makeNode({ native: 10n ** 17n, [USDC]: 5n })
+    const outcomes = await sweep(node, { onProgress: () => { node.balances.native = 0n } })
+    expect(outcomes.map((o) => [o.asset.symbol, o.status, o.reason])).toEqual([['USDC', 'sent', undefined], ['ETH', 'skipped', 'below-fee']])
+  })
+
+  it('gives an asset emptied after the quote an outcome of its own', async () => {
+    const node = makeNode({ native: 10n ** 17n, [USDC]: 5n, [DAI]: 0n })
+    const request = { kind: 'privateKey', secret: PK, to: TO, chainId: 1, client: node.client }
+    const quoted = await quoteAllAssets(request)
+    node.balances[USDC] = 0n
+    // DAI was empty from the start, so nobody was told it would move.
+    expect((await sweepAllAssets({ ...request, quoted })).map((o) => [o.asset.symbol, o.status, o.reason]))
+      .toEqual([['USDC', 'skipped', 'gone'], ['ETH', 'sent', undefined]])
+    node.balances.native = 0n
+    expect((await sweepAllAssets({ ...request, quoted })).map((o) => o.reason)).toEqual(['gone', 'gone'])
   })
 
   it('numbers each transfer itself, and a pre-broadcast failure consumes no nonce', async () => {
@@ -621,6 +681,7 @@ describe('describeTransferFailure', () => {
     return sweep(node).then((outcomes) => {
       expect(outcomes[0].status).toBe('failed')
       expect(outcomes[0].error).toMatch(/network fee/i)
+      expect(outcomes[0].reason).toBe('below-fee')
       expect(outcomes[0].error).not.toMatch(/Request Arguments/i)
       expect(outcomes[0].detail.gasPrice).toBe(String(GAS))
     })
@@ -630,11 +691,265 @@ describe('describeTransferFailure', () => {
 describe('sweepAllAssets — a leg that may have moved the asset (spec 126)', () => {
   it('is uncertain, not failed', async () => {
     const node = makeNode({ native: 10n ** 17n, [USDC]: 5_000_000n })
-    node.client.waitForTransactionReceipt = async () => {
-      throw Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED' })
+    // Mined, so its nonce and fee are known, and the next leg can go.
+    node.client.waitForTransactionReceipt = async ({ hash }) => {
+      throw Object.assign(new Error('could not tell'), { code: 'OUTCOME_UNRESOLVED', receipt: { hash } })
     }
     const outcomes = await sweep(node)
     expect(outcomes.map((o) => o.status)).toEqual(['uncertain', 'uncertain'])
     expect(outcomes[0].error).toBe('could not tell')
+  })
+})
+
+describe('sweepAllAssets — a transaction the node may have', () => {
+  const read = (outcomes) => outcomes.map((o) => [o.asset.symbol, o.status, o.reason])
+  const START = { native: 10n ** 17n, [USDC]: 5n, [DAI]: 5n }
+  const STOPPED = [['USDC', 'uncertain', undefined], ['DAI', 'skipped', 'not-tried'], ['ETH', 'skipped', 'not-tried']]
+  const UNCONFIRMED = 'We could not confirm whether this transfer went through. Check it in a block explorer before you try again.'
+
+  /** The node's answers, with `over` put in front of them for `eth_sendRawTransaction` and lookups. */
+  const through = (node, over) => {
+    const inner = node.client.request
+    const request = ({ method, params }) => (over[method] ? over[method](params, () => inner({ method, params })) : inner({ method, params }))
+    return { ...node, client: createPublicClient({ chain: CHAIN, transport: custom({ request }, { retryCount: 0 }) }) }
+  }
+  const rpcError = (code, message) => Object.assign(new Error(message), { code })
+
+  it.each([
+    ['the wait times out', async () => { throw new Error('timed out') }],
+    ['a frame transaction’s outcome is unresolved, with no receipt', async () => { throw Object.assign(new Error(UNCONFIRMED), { code: 'OUTCOME_UNRESOLVED' }) }],
+    ['another transaction took its place', async () => ({ transactionHash: '0x' + '99'.repeat(32), status: 'success', blockNumber: 1n, gasUsed: 1n })],
+    ['another transaction took its place and reverted', async () => ({ transactionHash: '0x' + '99'.repeat(32), status: 'reverted', blockNumber: 1n, gasUsed: 1n })],
+  ])('is uncertain when %s, and nothing is signed after it', async (_what, wait) => {
+    const node = makeNode({ ...START })
+    node.client.waitForTransactionReceipt = wait
+    const outcomes = await sweep(node)
+    expect(read(outcomes)).toEqual(STOPPED)
+    expect(outcomes[0]).toMatchObject({ error: UNCONFIRMED, txHash: expect.stringMatching(/^0x[0-9a-f]{64}$/), nonce: 7 })
+    expect(node.sent.map((t) => t.asset)).toEqual([USDC])
+  })
+
+  it('is uncertain when its receipt states no status, but mined, so the sweep goes on', async () => {
+    const node = makeNode({ ...START })
+    const real = node.client.waitForTransactionReceipt
+    node.client.waitForTransactionReceipt = async (args) => ({ ...(await real(args)), ...(node.sent.length === 1 && { status: null }) })
+    expect(read(await sweep(node))).toEqual([['USDC', 'uncertain', undefined], ['DAI', 'sent', undefined], ['ETH', 'sent', undefined]])
+    expect(node.sent.map((t) => t.nonce)).toEqual([7, 8, 9])
+  })
+
+  it('has failed when its receipt says it reverted, and the sweep goes on at the next nonce', async () => {
+    const node = makeNode({ ...START })
+    const real = node.client.waitForTransactionReceipt
+    let first = true
+    node.client.waitForTransactionReceipt = async (args) => {
+      const receipt = await real(args)
+      const status = first ? 'reverted' : receipt.status
+      first = false
+      return { ...receipt, status }
+    }
+    expect(read(await sweep(node))).toEqual([['USDC', 'failed', 'failed'], ['DAI', 'sent', undefined], ['ETH', 'sent', undefined]])
+    expect(node.sent.map((t) => t.nonce)).toEqual([7, 8, 9])
+  })
+
+  // The node took the transaction; what came back says otherwise, or nothing.
+  it.each([
+    ['the connection drops', new Error('socket hang up')],
+    ['a proxy answers with its own failure', rpcError(-32603, 'internal error')],
+    ['the node is busy', rpcError(-32005, 'limit exceeded')],
+    ['the node says it already has it', rpcError(-32000, 'already known')],
+    ['the node says it timed out', rpcError(-32000, 'request timed out')],
+    ['the node has lost its place', rpcError(-32000, 'header not found')],
+    ['the node says it in Besu’s words', rpcError(-32000, 'Known transaction')],
+  ])('is uncertain when %s and it cannot be found', async (_what, error) => {
+    const node = makeNode({ ...START })
+    const outcomes = await sweep(through(node, { eth_sendRawTransaction: async (_p, next) => { await next(); throw error } }))
+    expect(read(outcomes)).toEqual(STOPPED)
+    expect(outcomes[0]).toMatchObject({ error: UNCONFIRMED, txHash: expect.stringMatching(/^0x/) })
+    expect(node.sent).toHaveLength(1)
+  })
+
+  it.each([
+    ['cannot be asked', async () => { throw new Error('socket hang up') }],
+    ['has no such method', async () => { throw rpcError(-32601, 'no such method') }],
+  ])('is uncertain when the node refuses it and then %s whether it has it', async (_what, lookup) => {
+    const node = makeNode({ ...START })
+    const outcomes = await sweep(through(node, {
+      eth_sendRawTransaction: async (_p, next) => { await next(); throw rpcError(-32000, 'transaction underpriced') },
+      eth_getTransactionByHash: lookup,
+    }))
+    expect(read(outcomes)).toEqual(STOPPED)
+    expect(node.sent, 'nothing else was signed').toHaveLength(1)
+  })
+
+  it('is followed to its receipt when the answer was lost and the node has it', async () => {
+    const node = makeNode({ ...START })
+    const outcomes = await sweep(through(node, {
+      eth_sendRawTransaction: async (_p, next) => { await next(); throw new Error('socket hang up') },
+      eth_getTransactionByHash: async ([hash]) => ({ hash, type: '0x2', nonce: '0x7', value: '0x0', gas: '0x1' }),
+    }))
+    expect(read(outcomes)).toEqual([['USDC', 'sent', undefined], ['DAI', 'sent', undefined], ['ETH', 'sent', undefined]])
+    expect(node.sent.map((t) => t.nonce)).toEqual([7, 8, 9])
+  })
+
+  it.each([
+    ['insufficient funds for gas * price + value', 'below-fee'],
+    ['replacement transaction underpriced', 'failed'],
+  ])('has failed when the node refuses it: %s', async (words, reason) => {
+    const node = makeNode({ ...START })
+    const outcomes = await sweep(through(node, { eth_sendRawTransaction: async () => { throw rpcError(-32000, words) } }))
+    expect(read(outcomes)).toEqual([['USDC', 'failed', reason], ['DAI', 'failed', reason], ['ETH', 'failed', reason]])
+    expect(outcomes[0].txHash).toBeUndefined()
+  })
+
+  // Spec 069: the caller only sees the last endpoint's answer.
+  it.each([
+    ['the first endpoint dropped the connection', new Error('socket hang up'), STOPPED],
+    ['both endpoints refused', rpcError(-32000, 'transaction underpriced'), [['USDC', 'failed', 'failed'], ['DAI', 'failed', 'failed'], ['ETH', 'failed', 'failed']]],
+  ])('with a failover, when %s', async (_what, firstError, expected) => {
+    const node = makeNode({ ...START })
+    const leg = (error) => custom({
+      request: ({ method, params }) => (method === 'eth_sendRawTransaction' ? Promise.reject(error) : node.client.request({ method, params })),
+    }, { retryCount: 0 })
+    const client = createPublicClient({
+      chain: CHAIN,
+      transport: fallback([leg(firstError), leg(rpcError(-32000, 'transaction underpriced'))], { retryCount: 0 }),
+    })
+    expect(read(await sweep({ ...node, client }))).toEqual(expected)
+  })
+})
+
+describe('a transfer an earlier sweep could not confirm', () => {
+  const USDC_ASSET = { kind: 'erc20', address: USDC, symbol: 'USDC' }
+  const EARLIER = { asset: USDC_ASSET, txHash: '0x' + 'ab'.repeat(32), nonce: 7 }
+  const pending = { hash: EARLIER.txHash, type: '0x2', nonce: '0x7', value: '0x0', gas: '0x1', blockNumber: null }
+  const lost = new Error('socket hang up')
+
+  /** The fake node with its answers to the lookup and the nonce reads replaced. */
+  const asked = ({ found = null, used = 7, pending: queued = used, receipt = lost, refuse, refuseFrom = 0, balances }) => {
+    const node = makeNode({ native: 10n ** 17n, [USDC]: 5n, ...balances })
+    const inner = node.client.request
+    const say = (v) => { if (v instanceof Error) throw v; return v }
+    const request = async ({ method, params }) => {
+      if (method === 'eth_getTransactionByHash' && params[0] === EARLIER.txHash) return say(found)
+      if (method === 'eth_getTransactionCount') {
+        const count = params[1] === 'pending' ? queued : used
+        return say(count instanceof Error ? count : hex(count))
+      }
+      if (method === 'eth_getTransactionReceipt' && params[0] === EARLIER.txHash) return say(receipt)
+      if (method === 'eth_sendRawTransaction' && refuse && node.sent.length >= refuseFrom) throw Object.assign(new Error(refuse), { code: -32000 })
+      return inner({ method, params })
+    }
+    return { ...node, client: createPublicClient({ chain: CHAIN, transport: custom({ request }, { retryCount: 0 }) }) }
+  }
+  const check = (node) => checkUnconfirmed({ from: LEGACY_ADDR, chainId: 1, client: node.client, transfers: [EARLIER] })
+
+  const mined = { ...pending, blockNumber: '0x65' }
+  const receiptSaying = (status) => ({
+    transactionHash: EARLIER.txHash, blockNumber: '0x65', type: '0x2', logs: [], gasUsed: '0x1', cumulativeGasUsed: '0x1', effectiveGasPrice: '0x1', ...(status && { status }),
+  })
+
+  it.each([
+    ['the network has it, not mined', { found: pending }, ['waiting']],
+    ['it is mined and succeeded', { found: mined, receipt: receiptSaying('0x1') }, ['sent']],
+    ['it is mined and reverted', { found: mined, receipt: receiptSaying('0x0') }, ['reverted']],
+    ['it is mined and its receipt states no status', { found: mined, receipt: receiptSaying(null) }, ['mined']],
+    ['it is mined and its receipt cannot be read', { found: mined }, ['mined']],
+    ['the network does not answer', { found: lost }, ['unread']],
+    ['there is no record of it and its nonce is free', {}, ['missing']],
+    ['there is no record of it and its nonce is used', { used: 8 }, ['closed']],
+    ['there is no record of it, but something holds its nonce', { pending: 8 }, ['waiting']],
+    ['there is no record of it and the nonce cannot be read', { used: lost, pending: 7 }, ['unread']],
+    ['there is no record of it and the pending count cannot be read', { pending: lost }, ['unread']],
+  ])('%s', async (_what, says, states) => {
+    expect((await check(asked(says))).map((t) => t.state)).toEqual(states)
+  })
+
+  const retry = async (node, unconfirmed = [EARLIER]) => {
+    const request = { kind: 'privateKey', secret: PK, to: TO, chainId: 1, client: node.client }
+    return sweepAllAssets({ ...request, quoted: await quoteAllAssets(request), unconfirmed })
+  }
+
+  it.each([['is still waiting', { found: pending }], ['is not found but something holds its nonce', { pending: 8 }], ['cannot be checked', { found: lost }]])(
+    'signs nothing while it %s', async (_what, says) => {
+      const node = asked(says)
+      await expect(retry(node)).rejects.toThrow('An earlier transfer is not confirmed yet. Nothing has been sent. Check balances again.')
+      expect(node.sent).toEqual([])
+    })
+
+  // A node behind a pool can count fewer than were sent. The transfer's own nonce is used, not the count.
+  it.each([[7, [EARLIER]], [5, [EARLIER]], [5, [{ ...EARLIER, txHash: '0x' + 'cd'.repeat(32), nonce: 8 }, EARLIER]]])(
+    'with no record of it and a count of %i, starts at the lowest nonce of %o', async (used, unconfirmed) => {
+      const node = asked({ used })
+      expect((await retry(node, unconfirmed)).map((o) => o.status)).toEqual(['sent', 'sent'])
+      expect(node.sent.map((t) => t.nonce)).toEqual([7, 8])
+    })
+
+  it('starts at the pending count when the earlier one has settled', async () => {
+    const node = asked({ used: 8, pending: 9 })
+    await retry(node)
+    expect(node.sent.map((t) => t.nonce)).toEqual([9, 10])
+  })
+
+  const REPLACED = 'replacement transaction underpriced'
+  it('is uncertain, with the earlier hash, when the node refuses the new one as its replacement', async () => {
+    const outcomes = await retry(asked({ refuse: REPLACED }))
+    expect(outcomes.map((o) => [o.status, o.reason])).toEqual([['uncertain', undefined], ['skipped', 'not-tried']])
+    expect(outcomes[0]).toMatchObject({
+      txHash: EARLIER.txHash,
+      nonce: 7,
+      error: 'The network still has an earlier transfer of this asset, and that one may still move it. Nothing new was sent for it.',
+    })
+  })
+
+  // Two can be open at once when a retry was not confirmed either.
+  const DAI_EARLIER = { asset: { kind: 'erc20', address: DAI, symbol: 'DAI' }, txHash: '0x' + 'cd'.repeat(32), nonce: 7 }
+  it('names the earlier one of that asset when it is further on', async () => {
+    const outcomes = await retry(asked({ refuse: REPLACED }), [DAI_EARLIER, { ...EARLIER, nonce: 8 }])
+    expect(outcomes[0]).toMatchObject({ status: 'uncertain', txHash: EARLIER.txHash, nonce: 8 })
+  })
+
+  it('does not name one whose nonce this sweep has used', async () => {
+    const node = asked({ refuse: REPLACED, refuseFrom: 1, balances: { [DAI]: 5n } })
+    const outcomes = await retry(node, [DAI_EARLIER])
+    expect(outcomes.map((o) => [o.status, o.reason])).toEqual([['sent', undefined], ['failed', 'failed'], ['skipped', 'not-tried']])
+  })
+
+  it.each([
+    ['the earlier one is of another asset', REPLACED, { ...EARLIER, asset: { ...USDC_ASSET, address: DAI } }, 'not-tried'],
+    ['it is refused for another reason', 'transaction underpriced', EARLIER, 'failed'],
+  ])('has failed when %s', async (_what, refuse, earlier, rest) => {
+    const outcomes = await retry(asked({ refuse }), [earlier])
+    expect(outcomes.map((o) => o.reason)).toEqual(['failed', rest])
+    expect(outcomes[0]).toMatchObject({ status: 'failed' })
+    expect(outcomes[0].txHash).toBeUndefined()
+  })
+})
+
+describe('sweepAllAssets — what the endpoint URL holds', () => {
+  const KEY = 'fake-endpoint-key'
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is in no outcome when the endpoint fails the send', async () => {
+    const { nodeFetch } = await vi.importActual('../../lib/chains/publicClient')
+    const node = makeNode({ native: 10n ** 17n, [USDC]: 5n })
+    let sends = 0
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const { id, method, params } = JSON.parse(init.body)
+      const answer = (body, status = 200) => new Response(JSON.stringify({ jsonrpc: '2.0', id, ...body }), { status, headers: { 'Content-Type': 'application/json' } })
+      if (method === 'eth_sendRawTransaction') {
+        sends += 1
+        return answer({ error: { code: -32000, message: 'transaction underpriced' } }, 503)
+      }
+      try {
+        return answer({ result: await node.client.request({ method, params }) })
+      } catch (e) {
+        return answer({ error: { code: -32601, message: String(e.details ?? 'no') } })
+      }
+    }))
+    const client = createPublicClient({ chain: CHAIN, transport: http(`https://rpc.example/v2/${KEY}`, { retryCount: 0, fetchFn: nodeFetch }) })
+    const outcomes = await sweep({ ...node, client })
+    expect(sends).toBe(1)
+    expect(outcomes.map((o) => o.status)).toEqual(['uncertain', 'skipped'])
+    expect(JSON.stringify(outcomes)).not.toContain(KEY)
   })
 })

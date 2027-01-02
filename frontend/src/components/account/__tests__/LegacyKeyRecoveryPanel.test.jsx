@@ -24,6 +24,7 @@ const mockWallet = {
 vi.mock('../../../hooks/useWalletManagement', () => ({ useWallet: () => mockWallet }))
 
 vi.mock('../../../config/networks', () => ({
+  NETWORKS: { 137: { explorer: { baseUrl: 'https://polygonscan.com' } } },
   getNetwork: () => ({ name: 'Polygon', nativeCurrency: { symbol: 'MATIC' }, explorer: { baseUrl: 'https://polygonscan.com' } }),
   // The panel pulls in connectors/passkey (readSession), which resolves a passkey session's
   // chain from the build's home network (issue #1286).
@@ -52,9 +53,14 @@ const lib = vi.hoisted(() => ({
   decryptLegacySecretWithPasskey: vi.fn(),
   quoteAllAssets: vi.fn(),
   sweepAllAssets: vi.fn(),
+  checkUnconfirmed: vi.fn(),
   store: new Map(),
 }))
-vi.mock('../../../lib/recovery/legacyKeys', () => ({
+vi.mock('../../../lib/recovery/legacyKeys', async (importOriginal) => ({
+  NOT_SENT: (await importOriginal()).NOT_SENT,
+  holdsUpTransfers: (await importOriginal()).holdsUpTransfers,
+  isUnsettled: (await importOriginal()).isUnsettled,
+  checkUnconfirmed: lib.checkUnconfirmed,
   classifySecret: lib.classifySecret,
   encryptLegacySecret: lib.encryptLegacySecret,
   encryptLegacySecretWithPasskey: lib.encryptLegacySecretWithPasskey,
@@ -72,12 +78,14 @@ vi.mock('../../../lib/recovery/legacyKeys', () => ({
 }))
 
 import LegacyKeyRecoveryPanel from '../LegacyKeyRecoveryPanel'
+import { describeEarlier, shortAddr } from '../sweepCopy'
 
-/** A quote as the library answers it. `fee: null` is an asset the network gave no usable fee for. */
+/** A quote as the library answers it. `fee: null` is an asset the network gave no usable fee for; a fourth entry is its `blocked`. */
 const quoteOf = (...rows) => {
-  const holdings = rows.map(([symbol, balance, fee]) => ({
+  const holdings = rows.map(([symbol, balance, fee, blocked]) => ({
     asset: { id: symbol, symbol, kind: symbol === 'MATIC' ? 'native' : 'erc20', decimals: symbol === 'USDC' ? 6 : 18 },
     balance, fee, feeLimit: fee == null ? null : (fee * 3n) / 2n,
+    blocked: fee == null ? 'no-fee' : blocked ?? null,
   }))
   return {
     from: LEGACY_ADDR, holdings, unread: [], hasNative: rows.some(([symbol]) => symbol === 'MATIC'),
@@ -115,6 +123,22 @@ function renderPanel(props = {}) {
   fireEvent.click(screen.getByRole('button', { name: /legacy key & word-list recovery/i }))
   return utils
 }
+
+describe('describeEarlier — another destination is entered now', () => {
+  const to = '0x' + 'AB'.repeat(20)
+  const say = (state, destination) => describeEarlier({ asset: { symbol: 'USDC' }, state, to }, destination)
+  const SENT = 'Your earlier USDC transfer went through.'
+
+  it('names where it went, or would go', () => {
+    expect(say('sent', DEST)).toBe(`${SENT} It went to 0xABAB…ABAB, not to the destination you entered now.`)
+    expect(say('waiting', DEST)).toMatch(/ If the earlier one goes through, it goes to 0xABAB…ABAB, not to the destination you entered now\.$/)
+  })
+
+  it('says nothing of it when it moved nothing, or when it is the same address', () => {
+    expect(say('reverted', DEST)).toBe('Your earlier USDC transfer failed on the network and moved nothing.')
+    expect(say('sent', to.toLowerCase())).toBe(SENT)
+  })
+})
 
 describe('LegacyKeyRecoveryPanel', () => {
   it('renders nothing when disconnected', () => {
@@ -463,6 +487,192 @@ describe('LegacyKeyRecoveryPanel', () => {
     await checkBalances(user)
     await user.click(await screen.findByRole('button', { name: 'Transfer all' }))
     expect(await screen.findByText('skipped — Not enough to cover the network fee.')).toBeInTheDocument()
+  })
+
+  describe('what it says when a transfer ends', () => {
+    const COIN = { symbol: 'MATIC' }
+    const USDC = { symbol: 'USDC' }
+    const transfer = async (results) => {
+      const user = userEvent.setup()
+      lib.quoteAllAssets.mockResolvedValue(quoteOf(['USDC', 5_000_000n, 1n], ['MATIC', 10n ** 17n, 1n]))
+      lib.sweepAllAssets.mockResolvedValue(results)
+      await checkBalances(user)
+      audit.captureLegacyRecovery.mockClear()
+      await user.click(await screen.findByRole('button', { name: 'Transfer all' }))
+      expect(audit.captureLegacyRecovery).not.toHaveBeenCalled()
+    }
+    const succeeded = () => screen.queryAllByText(/funds moved/i).length > 0
+
+    it('says the funds moved when everything that had a balance moved', async () => {
+      await transfer([{ asset: USDC, status: 'sent' }, { asset: COIN, status: 'skipped', reason: 'empty' }])
+      expect(await screen.findByText('✓ Funds moved to your smart account.')).toBeInTheDocument()
+    })
+
+    it('names the coin that stayed, and withdraws balances that are no longer true', async () => {
+      await transfer([{ asset: USDC, status: 'sent' }, { asset: COIN, status: 'skipped', reason: 'below-fee' }])
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Not everything was moved\. Moved: USDC\. Not moved: MATIC \(not enough MATIC to pay the network fee\)\. Check balances again to try the rest\.$/,
+      )
+      expect(succeeded()).toBe(false)
+      expect(screen.queryByText('Network fee limit')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+    })
+
+    it('says nothing was moved when every asset stayed', async () => {
+      await transfer([{ asset: USDC, status: 'failed', reason: 'unread' }, { asset: COIN, status: 'skipped', reason: 'below-fee' }])
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Nothing was moved\. Not moved: USDC \(the balance could not be read\), MATIC \(not enough MATIC to pay the network fee\)\.$/,
+      )
+      expect(succeeded()).toBe(false)
+    })
+
+    it('says nothing was moved when the account was empty by then', async () => {
+      await transfer([])
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^Nothing was moved\. We found no supported assets left in this account on Polygon\.$/)
+      expect(succeeded()).toBe(false)
+    })
+
+    it('names an asset that was emptied in between, and does not call it a success', async () => {
+      await transfer([{ asset: USDC, status: 'skipped', reason: 'gone' }, { asset: COIN, status: 'sent' }])
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Not everything was moved\. Moved: MATIC\. Not moved: USDC \(the balance was gone when we came to move it\)\.$/,
+      )
+      expect(succeeded()).toBe(false)
+    })
+
+    it('shows the transaction to check, and offers no second transfer, when one is not confirmed', async () => {
+      const txHash = '0x' + 'ab'.repeat(32)
+      await transfer([{ asset: USDC, status: 'uncertain', error: 'could not tell', txHash }, { asset: COIN, status: 'skipped', reason: 'not-tried' }])
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^We could not confirm whether USDC moved\. Not moved: MATIC \(not tried, because an earlier transfer is not confirmed\)\.$/,
+      )
+      expect(screen.getByRole('link', { name: /view transaction/i })).toHaveAttribute('href', `https://polygonscan.com/tx/${txHash}`)
+      expect(screen.queryByText('Network fee limit')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Transfer all' })).not.toBeInTheDocument()
+    })
+
+    describe('checking again after one was not confirmed', () => {
+      const txHash = '0x' + 'ab'.repeat(32)
+      const again = async (states) => {
+        await transfer([{ asset: USDC, status: 'uncertain', error: 'could not tell', txHash, nonce: 7 }])
+        await screen.findByText(/could not tell/)
+        lib.checkUnconfirmed.mockImplementation(async ({ transfers }) => states.map((state, i) => ({ ...transfers[i], state })))
+        await userEvent.click(screen.getByRole('button', { name: 'Check balances' }))
+        await screen.findByText('Network fee limit')
+        expect(screen.queryByText(/could not tell/), 'the old result is gone').not.toBeInTheDocument()
+        expect(lib.checkUnconfirmed).toHaveBeenLastCalledWith(expect.objectContaining({
+          from: LEGACY_ADDR, chainId: 137, transfers: [expect.objectContaining({ txHash, nonce: 7 })],
+        }))
+        return screen.getByRole('button', { name: 'Transfer all' })
+      }
+
+      it.each([
+        ['waiting', /^An earlier USDC transfer is not confirmed yet, so nothing can be sent\. Check balances again later\. This page will not remember it after a reload; check the transaction before sending again\.$/],
+        ['unread', /^We could not check an earlier USDC transfer, so nothing can be sent yet\. Check balances again\.$/],
+      ])('offers no transfer while it is %s, and says so', async (state, sentence) => {
+        expect(await again([state])).toBeDisabled()
+        expect(screen.getByText(sentence)).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: /view transaction/i })).toHaveAttribute('href', `https://polygonscan.com/tx/${txHash}`)
+      })
+
+      it('offers it when there is no record of it, says what that means, and tells the sweep', async () => {
+        const button = await again(['missing'])
+        expect(screen.getByText(/^The network has no record of an earlier USDC transfer\. If you transfer again, the new one takes its place, and at most one of the two can go through\.$/)).toBeInTheDocument()
+        await userEvent.click(button)
+        expect(lib.sweepAllAssets).toHaveBeenLastCalledWith(expect.objectContaining({ unconfirmed: [expect.objectContaining({ txHash, nonce: 7, asset: USDC })] }))
+      })
+
+      it('asks about it before it reads the balances', async () => {
+        await again(['missing'])
+        const last = (fn) => fn.mock.invocationCallOrder.at(-1)
+        expect(last(lib.checkUnconfirmed)).toBeLessThan(last(lib.quoteAllAssets))
+      })
+
+      it('names the earlier destination when another is entered now, and keeps it after a refused retry', async () => {
+        await again(['missing'])
+        const other = '0x' + '9'.repeat(40)
+        const input = screen.getByLabelText('Destination smart account')
+        await userEvent.clear(input)
+        await userEvent.type(input, other)
+        const check = async () => {
+          await userEvent.click(screen.getByRole('button', { name: 'Check balances' }))
+          expect(await screen.findByText(new RegExp(`at most one of the two can go through\\. If the earlier one goes through, it goes to ${shortAddr(DEST)}, not to the destination you entered now\\.$`))).toBeInTheDocument()
+        }
+        await check()
+        await userEvent.click(screen.getByRole('button', { name: 'Transfer all' }))
+        await screen.findByText(/could not tell/)
+        await check()
+        expect(lib.checkUnconfirmed.mock.lastCall[0].transfers).toHaveLength(1)
+      })
+
+      it.each([
+        ['sent', 'Your earlier USDC transfer went through.'],
+        ['reverted', 'Your earlier USDC transfer failed on the network and moved nothing.'],
+        ['mined', 'Your earlier USDC transfer was processed, but we could not read whether it succeeded. Check it before sending again.'],
+        ['closed', 'We could not find your earlier USDC transfer, and another transaction may have taken its place. If it has not gone through already, it never will.'],
+      ])('says how it ended, once, when it is %s, and then forgets it', async (state, sentence) => {
+        const line = (text, el) => el.tagName === 'P' && el.textContent.startsWith(`${sentence} View transaction`)
+        expect(await again([state])).toBeEnabled()
+        expect(screen.getByText(line)).toBeInTheDocument()
+        lib.checkUnconfirmed.mockClear()
+        await userEvent.click(screen.getByRole('button', { name: 'Check balances' }))
+        await waitFor(() => expect(lib.quoteAllAssets).toHaveBeenCalledTimes(3))
+        expect(lib.checkUnconfirmed).not.toHaveBeenCalled()
+        await waitFor(() => expect(screen.queryByText(line)).not.toBeInTheDocument())
+      })
+
+      it('does not tell the sweep of a settled one', async () => {
+        await userEvent.click(await again(['sent']))
+        expect(lib.sweepAllAssets).toHaveBeenLastCalledWith(expect.objectContaining({ unconfirmed: [] }))
+      })
+
+      it('still knows of it when the sheet was closed and the account opened again', async () => {
+        await transfer([{ asset: USDC, status: 'uncertain', error: 'could not tell', txHash, nonce: 7 }])
+        await screen.findByText(/could not tell/)
+        lib.decryptLegacySecret.mockResolvedValue('0xkey')
+        lib.checkUnconfirmed.mockImplementation(async ({ transfers }) => transfers.map((t) => ({ ...t, state: 'waiting' })))
+        await userEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1))
+        const row = within(screen.getByRole('list', { name: /Recovered legacy keys/ })).getAllByRole('listitem')[0]
+        await userEvent.click(within(row).getByRole('button', { name: 'Move funds' }))
+        await userEvent.type(screen.getByLabelText('Passphrase'), 'unlockme1')
+        await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+        await userEvent.click(await screen.findByRole('button', { name: 'Check balances' }))
+        expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+      })
+    })
+
+    it('says an uncertain asset is uncertain, not that it moved or stayed', async () => {
+      await transfer([{ asset: USDC, status: 'uncertain', error: 'could not tell' }, { asset: COIN, status: 'failed', reason: 'failed' }])
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^We could not confirm whether USDC moved\. Not moved: MATIC \(the transfer did not go through\)\.$/,
+      )
+      expect(succeeded()).toBe(false)
+    })
+  })
+
+  it.each([
+    ['the coin alone', [['MATIC', 5n, 9n, 'below-fee']], 'MATIC, so it will not be moved.'],
+    ['a token and the coin', [['USDC', 5n, 9n, 'below-fee'], ['MATIC', 5n, 9n, 'below-fee']], 'USDC, MATIC, so they will not be moved.'],
+  ])('offers no transfer, and says why, when the coin cannot pay for %s', async (_what, rows, ending) => {
+    lib.quoteAllAssets.mockResolvedValue(quoteOf(...rows))
+    await checkBalances(userEvent.setup())
+    expect(await screen.findByText(`This account has too little MATIC to pay the network fee for ${ending}`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+  })
+
+  it('offers no transfer when one asset has no fee and the coin cannot pay for the other', async () => {
+    lib.quoteAllAssets.mockResolvedValue(quoteOf(['USDC', 5n, null], ['MATIC', 5n, 9n, 'below-fee']))
+    await checkBalances(userEvent.setup())
+    expect(await screen.findByText(/worked out for USDC/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+  })
+
+  it('still offers the transfer when a token can go and the coin cannot', async () => {
+    lib.quoteAllAssets.mockResolvedValue(quoteOf(['USDC', 5n, 4n], ['MATIC', 5n, 5n, 'below-fee']))
+    await checkBalances(userEvent.setup())
+    expect(await screen.findByText('This account may have too little MATIC to pay the network fee for MATIC, so it may not be moved.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Transfer all' })).toBeEnabled()
   })
 
   it('unlocks a stored key before moving funds', async () => {
