@@ -9,7 +9,7 @@
  * component's orchestration; their internals are covered in their own suites.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import { __resetRuntimeForTests } from '../../../lib/native/runtime'
@@ -79,6 +79,7 @@ vi.mock('../../../lib/recovery/legacyKeys', async (importOriginal) => ({
 
 import LegacyKeyRecoveryPanel from '../LegacyKeyRecoveryPanel'
 import { describeEarlier, shortAddr } from '../sweepCopy'
+import { STORE_KEY, listUnconfirmed, rememberTransfer } from '../../../lib/recovery/unconfirmedTransfers'
 
 /** A quote as the library answers it. `fee: null` is an asset the network gave no usable fee for; a fourth entry is its `blocked`. */
 const quoteOf = (...rows) => {
@@ -98,6 +99,7 @@ const LEGACY_ADDR = '0x' + 'f'.repeat(40)
 const DEST = mockWallet.address
 
 beforeEach(() => {
+  localStorage.clear()
   lib.store.clear()
   vi.clearAllMocks()
   lib.classifySecret.mockReturnValue({ kind: 'empty' })
@@ -137,6 +139,25 @@ describe('describeEarlier — another destination is entered now', () => {
   it('says nothing of it when it moved nothing, or when it is the same address', () => {
     expect(say('reverted', DEST)).toBe('Your earlier USDC transfer failed on the network and moved nothing.')
     expect(say('sent', to.toLowerCase())).toBe(SENT)
+  })
+
+  it.each(['waiting', 'behind', 'unread', 'missing'])('says it may still go there only while it can: %s', (state) => {
+    expect(say(state, DEST)).toMatch(/ If the earlier one goes through, it goes to 0xABAB…ABAB, not to the destination you entered now\.$/)
+  })
+
+  it.each(['mined', 'closed'])('says where it was for once it is over: %s', (state) => {
+    expect(say(state, DEST)).toMatch(/ It was for 0xABAB…ABAB, not to the destination you entered now\.$/)
+    expect(say(state, DEST)).not.toMatch(/If the earlier one goes through/)
+  })
+
+  it('names no destination entered now when there is none', () => {
+    expect(say('sent', '')).toBe(`${SENT} It went to 0xABAB…ABAB.`)
+  })
+
+  it('says a transfer the browser could not save is lost on a reload', () => {
+    const said = describeEarlier({ asset: { symbol: 'USDC' }, state: 'waiting', to, unsaved: true }, to)
+    expect(said).toMatch(/this page will not remember it after a reload/)
+    expect(said).not.toMatch(/only this browser remembers/i)
   })
 })
 
@@ -491,11 +512,18 @@ describe('LegacyKeyRecoveryPanel', () => {
 
   describe('what it says when a transfer ends', () => {
     const COIN = { symbol: 'MATIC' }
-    const USDC = { symbol: 'USDC' }
+    const USDC = { kind: 'erc20', address: '0x' + 'c'.repeat(40), symbol: 'USDC' }
     const transfer = async (results) => {
       const user = userEvent.setup()
       lib.quoteAllAssets.mockResolvedValue(quoteOf(['USDC', 5_000_000n, 1n], ['MATIC', 10n ** 17n, 1n]))
-      lib.sweepAllAssets.mockResolvedValue(results)
+      // As the library does it: a transfer is announced when it is signed, and its outcome follows.
+      lib.sweepAllAssets.mockImplementation(async ({ onSigned, onProgress }) => {
+        for (const o of results) {
+          if (o.txHash) onSigned(o)
+          onProgress(o)
+        }
+        return results
+      })
       await checkBalances(user)
       audit.captureLegacyRecovery.mockClear()
       await user.click(await screen.findByRole('button', { name: 'Transfer all' }))
@@ -567,7 +595,8 @@ describe('LegacyKeyRecoveryPanel', () => {
       }
 
       it.each([
-        ['waiting', /^An earlier USDC transfer is not confirmed yet, so nothing can be sent\. Check balances again later\. This page will not remember it after a reload; check the transaction before sending again\.$/],
+        ['waiting', /^An earlier USDC transfer is not confirmed yet, so nothing can be sent\. Check balances again later\. Only this browser remembers it\. Until it is confirmed, do not send from this account on another device or clear this browser’s data\.$/],
+        ['behind', /^The network’s record of this account is behind an earlier USDC transfer, so nothing can be sent\. Check balances again shortly\. If this does not change, try another RPC endpoint in Network settings\. Only this browser remembers it\./],
         ['unread', /^We could not check an earlier USDC transfer, so nothing can be sent yet\. Check balances again\.$/],
       ])('offers no transfer while it is %s, and says so', async (state, sentence) => {
         expect(await again([state])).toBeDisabled()
@@ -639,6 +668,125 @@ describe('LegacyKeyRecoveryPanel', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Check balances' }))
         expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+      })
+    })
+
+    describe('what this browser remembers of a transfer', () => {
+      const txHash = '0x' + 'ab'.repeat(32)
+      const open = { asset: USDC, status: 'uncertain', error: 'could not tell', txHash, nonce: 7 }
+      const remembered = () => listUnconfirmed(DEST, { account: LEGACY_ADDR, chainId: 137 })
+      const fact = { account: LEGACY_ADDR, chainId: 137, asset: USDC, to: DEST, txHash, nonce: 7 }
+      const answers = (state) => lib.checkUnconfirmed.mockImplementation(async ({ transfers }) => transfers.map((t) => ({ ...t, state })))
+      const ENDED = /^Your earlier USDC transfer went through\./
+      const check = () => userEvent.click(screen.getByRole('button', { name: 'Check balances' }))
+
+      it('is asked about after a reload, and holds up the next transfer', async () => {
+        await transfer([open])
+        await screen.findByText(/could not tell/)
+        cleanup()
+        lib.store.clear()
+        answers('waiting')
+        await checkBalances(userEvent.setup())
+        expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
+        expect(lib.checkUnconfirmed).toHaveBeenCalledWith(expect.objectContaining({ transfers: [expect.objectContaining({ txHash, nonce: 7 })] }))
+        expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+        expect(remembered()).toHaveLength(1)
+      })
+
+      it('is written down while the transfer is still being waited for', async () => {
+        lib.quoteAllAssets.mockResolvedValue(quoteOf(['USDC', 5_000_000n, 1n], ['MATIC', 10n ** 17n, 1n]))
+        let finish
+        lib.sweepAllAssets.mockImplementation(({ onSigned, onProgress }) => {
+          onSigned(open)
+          return new Promise((resolve) => { finish = () => { onProgress({ ...open, status: 'sent' }); resolve([]) } })
+        })
+        await checkBalances(userEvent.setup())
+        await userEvent.click(await screen.findByRole('button', { name: 'Transfer all' }))
+        expect(remembered()).toMatchObject([{ txHash, to: DEST }])
+        cleanup()
+        await act(async () => finish())
+        expect(remembered(), 'nobody saw how it ended').toHaveLength(1)
+      })
+
+      it.each([['sent', {}], ['failed', { reason: 'failed', error: 'refused' }]])('is forgotten when its outcome, %s, is on screen', async (status, rest) => {
+        await transfer([{ ...open, ...rest, status }])
+        await waitFor(() => expect(screen.queryByText('Transferring…')).not.toBeInTheDocument())
+        expect(lib.sweepAllAssets).toHaveBeenCalled()
+        expect(remembered()).toEqual([])
+      })
+
+      it('is kept when the very same transfer is signed again and refused', async () => {
+        rememberTransfer(DEST, fact)
+        answers('missing')
+        await transfer([{ ...open, status: 'failed', reason: 'failed', error: 'refused' }])
+        await screen.findByText(/refused/)
+        expect(remembered()).toHaveLength(1)
+      })
+
+      it('shows how it ended when the destination changed after the check, and only then forgets it', async () => {
+        rememberTransfer(DEST, fact)
+        answers('sent')
+        lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+        await checkBalances(userEvent.setup())
+        await screen.findByText(ENDED)
+        fireEvent.change(screen.getByLabelText('Destination smart account'), { target: { value: '0x' + '9'.repeat(40) } })
+        expect(screen.queryByText('Network fee limit'), 'the quote is withdrawn').not.toBeInTheDocument()
+        expect(screen.getByText(ENDED)).toHaveTextContent(`It went to ${shortAddr(DEST)}, not to the destination you entered now.`)
+        expect(remembered()).toEqual([])
+      })
+
+      it('shows how it ended when the destination changed while the check was running', async () => {
+        rememberTransfer(DEST, fact)
+        answers('sent')
+        let quoted
+        lib.quoteAllAssets.mockImplementation(() => new Promise((resolve) => { quoted = resolve }))
+        await checkBalances(userEvent.setup())
+        await waitFor(() => expect(lib.quoteAllAssets).toHaveBeenCalled())
+        fireEvent.change(screen.getByLabelText('Destination smart account'), { target: { value: '0x' + '9'.repeat(40) } })
+        expect(remembered(), 'not shown yet').toHaveLength(1)
+        await act(async () => quoted(quoteOf(['MATIC', 10n ** 17n, 1n])))
+        expect(screen.getByText(ENDED)).toBeInTheDocument()
+        expect(remembered()).toEqual([])
+      })
+
+      it.each([
+        ['the balances could not be read', () => lib.quoteAllAssets.mockRejectedValue(new Error('no answer')), () => screen.findByText(/Could not read balances/)],
+        ['the sheet was closed during the check', () => {
+          lib.quoteAllAssets.mockImplementation(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Do this later' }))
+            return quoteOf(['MATIC', 10n ** 17n, 1n])
+          })
+        }, () => waitFor(() => expect(screen.queryByRole('button', { name: 'Check balances' })).not.toBeInTheDocument())],
+      ])('is kept when %s, because its ending was not shown', async (_why, arrange, happened) => {
+        rememberTransfer(DEST, fact)
+        answers('sent')
+        arrange()
+        await checkBalances(userEvent.setup())
+        await happened()
+        expect(screen.queryByText(ENDED)).not.toBeInTheDocument()
+        expect(remembered()).toHaveLength(1)
+      })
+
+      it('stops a transfer when another tab sent one since the check', async () => {
+        lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+        await checkBalances(userEvent.setup())
+        await screen.findByText('Network fee limit')
+        rememberTransfer(DEST, fact)
+        await userEvent.click(screen.getByRole('button', { name: 'Transfer all' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('An earlier transfer from this account is not confirmed yet. Nothing has been sent. Check balances again.')
+        expect(lib.sweepAllAssets).not.toHaveBeenCalled()
+        answers('waiting')
+        await check()
+        expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
+      })
+
+      it('says nothing when the store is damaged', async () => {
+        localStorage.setItem(`fw_user_${DEST}_${STORE_KEY}`, '{"transfers":[{"txHash":"0x1"},null,7]}')
+        lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+        await checkBalances(userEvent.setup())
+        await screen.findByText('Network fee limit')
+        expect(lib.checkUnconfirmed).not.toHaveBeenCalled()
+        expect(screen.queryByText(/earlier/)).not.toBeInTheDocument()
       })
     })
 

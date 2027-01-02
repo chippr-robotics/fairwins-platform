@@ -69,7 +69,7 @@ quoteAllAssets({ kind, secret, chainId, to, client?, registry? }) → Promise<{
 ## New: `sweepAllAssets`
 
 ```
-sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onProgress? }) → Promise<Array<{
+sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onSigned?, onProgress? }) → Promise<Array<{
   asset, status: 'sent'|'skipped'|'failed'|'uncertain', reason?: string, txHash?: string, error?: string,
 }>>
 ```
@@ -97,14 +97,28 @@ sweepAllAssets({ kind, secret, to, chainId, quoted, unconfirmed?, client?, onPro
   assets are `not-tried`.
 - `unconfirmed` is the earlier `uncertain` transfers from this account (`asset`, `txHash`, `nonce`).
   Throws before signing anything while `checkUnconfirmed({ from, chainId, client?, transfers })` answers
-  `waiting` or `unread` for one. `waiting` includes "not found, but the `pending` count is past its nonce".
-  `missing` (no record of it, and neither count is past its nonce) does not stop the sweep, which then
-  starts at the lowest such nonce and not at the `pending` count. The settled states are `sent`, `reverted`,
+  `waiting`, `unread` or `behind` for one. `waiting` includes "not found, but the `pending` count is past its
+  nonce". `behind` (amended with B-118) is "not found, and the `latest` count is below its nonce": a transfer
+  signed there would sit behind a gap. `missing` (not found, and the `latest` count is its nonce) does not
+  stop the sweep, which then starts at the lowest such nonce and not at the `pending` count. When one is
+  `missing`, those at later nonces are `missing` too, because the sweep fills the nonces between. The settled states are `sent`, `reverted`,
   `mined` (receipt not readable) and `closed` (not found, nonce used).
 - In such a retry, a leg the node refuses as a replacement ends the sweep. It is `uncertain`, with the
   earlier `txHash`, when an earlier transfer at that nonce or later is of the same asset.
+- `onSigned({ asset, txHash, nonce })` (optional, B-118) is called when a transfer is signed and before any
+  node is asked to send it. That asset's `onProgress` is the next one. The caller stores the record then.
+- An `uncertain` outcome whose endpoint answered with an HTTP error and a JSON-RPC body says so in `error`,
+  with the status and the node's words (B-119).
 - `onProgress(outcome)` (optional) is called after each asset for live UI.
 - **Never** logs the secret; the signer is built once via `signerForSecret`, and ONE client serves the reads, the nonce, the fee schedule and every send.
+
+## New: the store of unfinished transfers (`lib/recovery/unconfirmedTransfers.js`, B-118)
+
+- `rememberTransfer(owner, { account, chainId, asset, to, txHash, nonce })` adds one. A known hash is left as it is.
+- `listUnconfirmed(owner, { account, chainId })` reads the device each time. A malformed record is dropped, a
+  malformed store is empty, and the newest 50 are kept. `unsaved: true` marks one the browser would not store.
+- `forgetTransfers(owner, txHashes)` is called only once the ending has been on screen.
+- Never throws. See `data-model.md` for the shape.
 
 ## Errors
 

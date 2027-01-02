@@ -92,6 +92,21 @@ Produced by `quoteAllAssets` and consumed by `sweepAllAssets`.
 - **Outcome** `{ asset, status: 'sent'|'skipped'|'failed'|'uncertain', reason?, txHash?, error? }[]` — one
   per holding, order = ERC-20s then native. `reason` codes: see `contracts/legacyKeys.md`.
 
+## Entity: Unfinished Transfer (device only, not backed up; B-118)
+
+`localStorage`, per signed-in wallet, key `legacy_sweep_unconfirmed_v1`, value `{ v: 1, transfers: [...] }`:
+
+| Field | Value |
+|---|---|
+| `account`, `chainId` | the recovered account and the chain |
+| `txHash`, `nonce` | of the signed transaction |
+| `asset` | `{ kind: 'native'|'erc20', address|null, symbol }` |
+| `to` | where that transfer sends it |
+| `at` | when it was signed, in milliseconds |
+
+Written when the transfer is signed, before it is sent. Removed when its ending has been shown. At most 50,
+the newest. **Invariants**: no key material and no amount; absent from `lib/backup/syncedObjects.js`.
+
 ## State transitions (import wizard)
 
 ```

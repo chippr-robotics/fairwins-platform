@@ -45,6 +45,7 @@ import {
   isUnsettled,
   NOT_SENT,
 } from '../../lib/recovery/legacyKeys'
+import { listUnconfirmed, rememberTransfer, forgetTransfers } from '../../lib/recovery/unconfirmedTransfers'
 import { readSession } from '../../connectors/passkey'
 import { nativeCapability, NATIVE_CAPABILITIES } from '../../lib/native/runtime'
 import { suggestWords, applySuggestion, currentWord, unknownWordsIn } from '../../lib/recovery/bip39Suggest'
@@ -131,12 +132,15 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   // Transfer working state.
   const [destInput, setDestInput] = useState('')
   const [destResolved, setDestResolved] = useState('')
-  const [checked, setChecked] = useState(null) // { quote, earlier, account, to, chainId } — what was asked, and the answer
+  const [checked, setChecked] = useState(null) // { quote, earlier, owner, account, to, chainId } — what was asked, and the answer
   const checkId = useRef(0) // the newest balance check; an older one's answer is dropped
   const [outcomes, setOutcomes] = useState(null)
-  // Transfers sent from here that were never confirmed: { account, chainId, symbol, txHash, nonce }.
-  // Kept when the sheet closes, so that opening it again does not forget them.
-  const [unconfirmed, setUnconfirmed] = useState([])
+  // Whether an outcome can still be seen. A sweep goes on after the member leaves the page.
+  const onScreen = useRef(false)
+  useEffect(() => {
+    onScreen.current = true
+    return () => { onScreen.current = false }
+  }, [])
 
   // Unlock (stored-key → move funds later).
   const [unlockEntry, setUnlockEntry] = useState(null)
@@ -185,6 +189,18 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   // What that check said about transfers never confirmed.
   const earlier = current?.earlier
   const heldUp = Boolean(earlier?.some(holdsUpTransfers))
+  // How a transfer ended does not depend on the destination, so it stays when that changes.
+  const endings = useMemo(
+    () =>
+      open && step === 'transfer' && checked && checked.account === active?.address && checked.chainId === chainId
+        ? checked.earlier.filter((t) => !isUnsettled(t))
+        : [],
+    [open, step, checked, active, chainId]
+  )
+  // Shown once, then forgotten. This runs after the endings are on screen, and only then.
+  useEffect(() => {
+    if (endings.length) forgetTransfers(checked.owner, endings.map((t) => t.txHash))
+  }, [endings, checked])
 
   const refreshStored = useCallback(() => setStored(vault.list()), [vault])
   useEffect(() => { refreshStored() }, [refreshStored])
@@ -327,30 +343,44 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     const id = (checkId.current += 1)
     try {
       // Asked before the balances are read, so a transfer that is over shows in them.
-      const mine = unconfirmed.filter((t) => t.account === active.address && t.chainId === chainId)
+      const mine = listUnconfirmed(sessionAddress, { account: active.address, chainId })
       const earlier = mine.length
         ? await checkUnconfirmed({ from: active.address, chainId, client: deps.client, transfers: mine })
         : []
       // Pass the destination so every fee is estimated against it.
       const q = await quoteAllAssets({ kind: active.kind, secret: active.secret, chainId, client: deps.client, to: destTarget || undefined })
       if (id !== checkId.current) return
-      // A settled one is shown with this check, and then forgotten.
-      const over = earlier.filter((t) => !isUnsettled(t)).map((t) => t.txHash)
-      if (over.length) setUnconfirmed((prev) => prev.filter((t) => !over.includes(t.txHash)))
-      setChecked({ quote: q, earlier, account: active.address, to: destTarget, chainId })
+      setChecked({ quote: q, earlier, owner: sessionAddress, account: active.address, to: destTarget, chainId })
       setPhase('idle')
     } catch (e) {
       if (id !== checkId.current) return
       setPhase('idle')
       setNotice({ kind: 'error', text: `Could not read balances on ${networkName}: ${e.reason || e.shortMessage || e.message}` })
     }
-  }, [active, chainId, deps.client, networkName, destTarget, unconfirmed])
+  }, [active, chainId, deps.client, networkName, destTarget, sessionAddress])
 
   const doSweep = useCallback(async () => {
     if (!active || !destTarget || !quote) return
     setNotice(null)
+    const known = listUnconfirmed(sessionAddress, { account: active.address, chainId }).map((t) => t.txHash)
+    if (known.some((hash) => !earlier.some((t) => t.txHash === hash))) {
+      // Another tab sent one since this check.
+      setChecked(null)
+      setNotice({ kind: 'warn', text: 'An earlier transfer from this account is not confirmed yet. Nothing has been sent. Check balances again.' })
+      return
+    }
     setPhase('sweeping')
     setOutcomes([])
+    let signed = null
+    /** Forget the transfer just signed once its ending is on screen, unless it is still open. */
+    const settle = (outcome) => {
+      const hash = signed
+      signed = null
+      if (!hash || !onScreen.current) return
+      if (outcome.status === 'uncertain' && outcome.txHash === hash) return
+      // The same transfer signed again has the same hash. Refused now, the first one may still be out there.
+      if (outcome.status === 'sent' || !known.includes(hash)) forgetTransfers(sessionAddress, [hash])
+    }
     try {
       const results = await sweepAllAssets({
         kind: active.kind,
@@ -361,16 +391,18 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
         // What is on screen now is the limit on what gets signed.
         quoted: quote,
         unconfirmed: earlier.filter(isUnsettled),
-        onProgress: (o) => setOutcomes((prev) => [...(prev || []), o]),
+        // Written down before it is sent: a reload during the wait must not lose it.
+        onSigned: ({ asset, txHash, nonce }) => {
+          signed = txHash
+          rememberTransfer(sessionAddress, { account: active.address, chainId, asset, to: destTarget, txHash, nonce })
+        },
+        onProgress: (o) => {
+          setOutcomes((prev) => [...(prev || []), o])
+          settle(o)
+        },
       })
       setOutcomes(results)
       setPhase('idle')
-      const open = results.filter((r) => r.status === 'uncertain' && r.txHash)
-      if (open.length) {
-        const added = open.map((r) => ({ account: active.address, chainId, asset: r.asset, to: destTarget, txHash: r.txHash, nonce: r.nonce }))
-        // One already known keeps its own destination.
-        setUnconfirmed((prev) => [...prev, ...added.filter((a) => !prev.some((t) => t.txHash === a.txHash))])
-      }
       const unfinished = describeSweep(results, { coin: nativeSymbol, network: networkName })
       if (!unfinished) {
         setStep('done')
@@ -383,7 +415,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
       setPhase('idle')
       setNotice({ kind: 'error', text: `The transfer could not start: ${e.reason || e.shortMessage || e.message}` })
     }
-  }, [active, destTarget, chainId, deps.client, quote, earlier, nativeSymbol, networkName])
+  }, [active, destTarget, chainId, deps.client, quote, earlier, nativeSymbol, networkName, sessionAddress])
 
   const startTransferStored = useCallback((entry) => {
     resetWizard()
@@ -446,6 +478,12 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     if (!url) return <code>{txHash}</code>
     return <a href={url} target="_blank" rel="noopener noreferrer">View transaction {shortAddr(txHash)}</a>
   }
+
+  const renderEarlier = (t) => (
+    <p key={t.txHash} className={`lkr-notice${t.state === 'sent' ? '' : ' lkr-notice--warn'}`}>
+      {describeEarlier(t, destTarget)} {renderTxLink(t.txHash)}
+    </p>
+  )
 
   const renderOutcomes = () =>
     outcomes && outcomes.length > 0 && (
@@ -834,13 +872,11 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
               </button>
             </div>
 
+            {endings.length > 0 && <div role="status">{endings.map(renderEarlier)}</div>}
+
             {quote && (
               <div className="lkr-quote" role="status">
-                {earlier.map((t) => (
-                  <p key={t.txHash} className={`lkr-notice${t.state === 'sent' ? '' : ' lkr-notice--warn'}`}>
-                    {describeEarlier(t, destTarget)} {renderTxLink(t.txHash)}
-                  </p>
-                ))}
+                {earlier.filter(isUnsettled).map(renderEarlier)}
                 {quote.holdings.length === 0 && unreadSymbols.length === 0 && (
                   <p className="lkr-quote__empty">No supported-asset balances found on {networkName} for this account.</p>
                 )}

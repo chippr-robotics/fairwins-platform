@@ -69,6 +69,37 @@ export async function throttledFetch(input, init) {
   }
 }
 
+/** As much of a node's own words as a member is shown. */
+const MAX_WORDS = 200
+
+/**
+ * A node's own words, with nothing in them that the request carried: an endpoint can repeat the URL or the
+ * key it was called with. Other URLs (its own upstream) keep only their host.
+ */
+function withoutCredentials(words, input, init) {
+  const { pathname, searchParams } = new URL(String(input))
+  const inUrl = [...pathname.split('/'), ...searchParams.values()].filter((part) => part.length >= 8)
+  const inHeaders = [...new Headers(init?.headers)]
+    .filter(([name]) => name !== 'content-type')
+    .flatMap(([, value]) => [value, ...value.split(/\s+/).filter((part) => part.length >= 4)])
+  const said = [...inUrl, ...inHeaders]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .reduce((text, secret) => text.replaceAll(secret, '…'), words.replace(/\b(?:https?|wss?):\/\/\S+/gi, redactRpcUrl))
+    .replace(/\s+/g, ' ')
+    .trim()
+  return said.length > MAX_WORDS ? `${said.slice(0, MAX_WORDS)}…` : said
+}
+
+/** The requests of one body: viem sends an array where the chain batches, a lone request included. */
+function requestsIn(body) {
+  try {
+    return [JSON.parse(body)].flat()
+  } catch {
+    return []
+  }
+}
+
 /**
  * `throttledFetch`, keeping the HTTP status of a failed send.
  *
@@ -76,18 +107,32 @@ export async function throttledFetch(input, init) {
  * would read as the node refusing the transaction (`broadcastOutcome.js`). That one case throws here,
  * without the endpoint's path, which can hold a key. Any other response goes back to viem unread. Only
  * for sending: a read that fails this way is better off with the node's error.
+ *
+ * viem calls every such failure "HTTP request failed." The member is shown `shortMessage`, so it says here
+ * what the status was and what the node said (B-119). `endpointAnswer` is the same sentence, for a caller
+ * with a sentence of its own to put it after. A send batched with reads keeps viem's words, because the reads
+ * get this error too.
  */
 export async function nodeFetch(input, init) {
   const response = await throttledFetch(input, init)
   if (response.ok || !String(init?.body ?? '').includes('"eth_sendRawTransaction"')) return response
-  const error = (await response.clone().json().catch(() => null))?.error
-  if (typeof error?.code !== 'number' || typeof error.message !== 'string') return response
-  throw new HttpRequestError({
-    details: error.message,
+  const answer = await response.clone().json().catch(() => null)
+  const onlySends = requestsIn(init.body).every(({ method }) => method === 'eth_sendRawTransaction')
+  const answers = onlySends ? [answer].flat() : [answer]
+  const error = answers.map((a) => a?.error).find((e) => typeof e?.code === 'number' && typeof e.message === 'string')
+  if (!error) return response
+  const details = withoutCredentials(error.message, input, init)
+  const failure = new HttpRequestError({
+    details,
     headers: response.headers,
     status: response.status,
     url: redactRpcUrl(String(input)),
   })
+  if (onlySends) {
+    failure.endpointAnswer = `The network endpoint answered with an error (HTTP ${response.status})${details ? ` and said: “${details}”.` : '.'}`
+    failure.shortMessage = failure.endpointAnswer
+  }
+  throw failure
 }
 
 /** The attempt policy every transport here is built with (see DIVERGENCE 24 above). */
@@ -124,10 +169,11 @@ function primaryTransport(route, chainId) {
   }
   if (issuedRoute) {
     // Per-request injection: the token the store holds NOW, not the one held at build time.
-    options.onFetchRequest = (request) => {
+    // The plain `init` goes back, not the Request: `nodeFetch` has to read the body to know a send from a
+    // read, and a Request's body is a stream that can be sent only once, so a 429 could not be tried again.
+    options.onFetchRequest = (_request, init) => {
       const token = currentTokenFor(chainId)
-      if (token) request.headers.set('authorization', `Bearer ${token}`)
-      return request
+      return token ? { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } } : init
     }
   }
   return http(route.primary.url, options)

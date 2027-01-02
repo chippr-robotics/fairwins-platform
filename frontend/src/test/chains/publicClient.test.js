@@ -23,6 +23,8 @@ const { readContract, NoRpcEndpointError, normalizeAbi } = await import(
 const { NETWORKS } = await import('../../config/networks')
 const { isNodeRefusal, watchBroadcast } = await import('../../lib/chains/broadcastOutcome')
 const publicClientModule = await import('../../lib/chains/publicClient')
+const { localAccount, localKeySigner } = await import('../../lib/chains/localKeySigner')
+const { ensureIssuedAccess, __resetIssuedAccessForTests } = await import('../../lib/network/issuedAccess')
 
 const MEMBER_RPC = 'https://polygon-mainnet.g.alchemy.com/v2/member-key'
 const MEMBER_FAILOVER = 'https://polygon.drpc.org'
@@ -330,6 +332,112 @@ describe('throttledFetch — ethers’ retry rule, not viem’s', () => {
     const error = await publicClientModule.nodeFetch(KEYED, { body: '{"method":"eth_sendRawTransaction"}' }).catch((e) => e)
     expect(error).toMatchObject({ status: 503, url: 'https://keyed.example/…' })
     expect(error.message).not.toContain('fake-endpoint-key')
+  })
+
+  const ANSWER = 'The network endpoint answered with an error (HTTP 503) and said: “transaction underpriced”.'
+  const saying = (message, { array = false, status = 503 } = {}) => {
+    const one = { jsonrpc: '2.0', id: 1, error: { code: -32000, message } }
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(array ? [one] : one), { status, headers: { 'Content-Type': 'application/json' } }))
+  }
+
+  // viem's own sentence is "HTTP request failed.", which is what every send surface showed (B-119).
+  it.each([[63, false], [1, true], [1, false]])('a failed send on chain %i says the status and the node’s words (array: %s)', async (chainId, array) => {
+    saveEndpointSettings(chainId, { url: KEYED, authMode: AUTH_MODES.NONE })
+    saying('transaction underpriced', { array })
+    const error = await getPublicClient(chainId).request({ method: 'eth_sendRawTransaction', params: ['0x01'] }).catch((e) => e)
+    expect(error).toMatchObject({ status: 503, shortMessage: ANSWER, details: 'transaction underpriced' })
+    expect(isNodeRefusal(error)).toBe(false)
+  })
+
+  it('a local key’s send says so too, where viem would put its own sentence for the reason on top', async () => {
+    saying('insufficient funds for gas * price + value', { status: 502 })
+    const key = localAccount({ kind: 'privateKey', secret: '0x' + '01'.repeat(32) })
+    const error = await localKeySigner({ account: key, chainId: 63 })
+      .sendTransaction({ to: '0x' + '22'.repeat(20), value: 1n, nonce: 0, gasLimit: 21000n, gasPrice: 1n })
+      .catch((e) => e)
+    expect(error.shortMessage).toBe('The network endpoint answered with an error (HTTP 502) and said: “insufficient funds for gas * price + value”.')
+    expect(error.broadcast.refused).toBe(false)
+  })
+
+  it('a read under the same failure still has the node’s own error', async () => {
+    saying('transaction underpriced')
+    const error = await getPublicClient(63).request({ method: 'eth_call', params: [] }).catch((e) => e)
+    expect(error).toMatchObject({ code: -32000, details: 'transaction underpriced' })
+    expect(error.shortMessage).not.toMatch(/HTTP 503/)
+    expect(error.endpointAnswer).toBeUndefined()
+  })
+
+  it('a send batched with a read leaves both with viem’s words', async () => {
+    saying('transaction underpriced')
+    saveEndpointSettings(1, { url: KEYED, authMode: AUTH_MODES.NONE })
+    const ask = (method) => getPublicClient(1).request({ method, params: ['0x01'] }).catch((e) => e)
+    const [sent, read] = await Promise.all([ask('eth_sendRawTransaction'), ask('eth_call')])
+    expect(JSON.parse(globalThis.fetch.mock.calls[0][1].body)).toHaveLength(2)
+    for (const error of [sent, read]) expect(error).toMatchObject({ status: 503, shortMessage: 'HTTP request failed.' })
+  })
+
+  it('repeats nothing the request carried, however the endpoint quotes it', async () => {
+    saveEndpointSettings(63, { url: `${KEYED}?token=query-credential`, authMode: AUTH_MODES.BEARER, authToken: 'member-header-key' })
+    saying(`bad key member-header-key (Bearer member-header-key) for ${KEYED} or fake-endpoint-key query-credential via https://up.example/secret-upstream ${'x'.repeat(500)}`)
+    // The endpoint that was given the credentials; the failover behind it never is.
+    const [primary] = getPublicClient(63).transport.transports
+    const error = await primary.request({ method: 'eth_sendRawTransaction', params: ['0x01'] }).catch((e) => e)
+    const headers = new Headers(globalThis.fetch.mock.calls[0][1].headers)
+    expect(headers.get('authorization')).toBe('Bearer member-header-key')
+    for (const text of [error.shortMessage, error.message, error.details]) {
+      expect(text).toContain('bad key')
+      expect(text).not.toMatch(/member-header-key|fake-endpoint-key|query-credential|secret-upstream/)
+    }
+    expect(error.shortMessage.length).toBeLessThan(320)
+  })
+
+  describe('with an endpoint the platform issued', () => {
+    beforeEach(async () => {
+      __resetIssuedAccessForTests()
+      vi.stubEnv('VITE_RELAYER_URL', 'https://relay.example')
+      ensureIssuedAccess(1, {
+        fetchImpl: async () => ({
+          ok: true, status: 200,
+          json: async () => ({ endpoint: 'https://issued.example', credential: 'issued-jwt', expiresAt: new Date(Date.now() + 300_000).toISOString(), permits: [], tier: 'anonymous', keyId: 'k' }),
+        }),
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    afterEach(() => {
+      __resetIssuedAccessForTests()
+      vi.unstubAllEnvs()
+    })
+    const sendIssued = (client) => client.request({ method: 'eth_sendRawTransaction', params: ['0x01'] }).catch((e) => e)
+
+    it('a failed send is an HTTP failure there too, and the token is in no sentence and at no other host', async () => {
+      const asked = []
+      globalThis.fetch = vi.fn(async (url, init) => {
+        // By origin, not by prefix: a prefix also matches https://issued.example.other
+        const issued = new URL(String(url)).origin === 'https://issued.example'
+        asked.push([issued, new Headers(init.headers).get('authorization')])
+        const message = issued ? 'transaction underpriced issued-jwt' : 'transaction underpriced'
+        return new Response(JSON.stringify([{ jsonrpc: '2.0', id: JSON.parse(init.body)[0].id, error: { code: -32000, message } }]), { status: issued ? 503 : 200 })
+      })
+      const client = getPublicClient(1)
+      const watch = watchBroadcast(client, () => '0x01')
+      expect(await sendIssued(client.transport.transports[0])).toMatchObject({ status: 503, shortMessage: ANSWER.replace('underpriced', 'underpriced …') })
+      await sendIssued(client)
+      watch.stop()
+      expect(asked).toEqual([[true, 'Bearer issued-jwt'], [true, 'Bearer issued-jwt'], [false, null]])
+      expect(watch.refused(), 'the issued endpoint failed, whatever the other one said').toBe(false)
+    })
+
+    it('a 429 there is tried again with the same request', async () => {
+      const bodies = []
+      globalThis.fetch = vi.fn(async (_url, init) => {
+        // The real fetch reads the body, and a stream can be read only once.
+        bodies.push(await new Response(init.body).text())
+        return bodies.length === 1 ? new Response('', { status: 429, headers: { 'retry-after': '1' } }) : new Response(bodies[0].replace('"method"', '"result":"0x2","was"'), { status: 200 })
+      })
+      expect(await sendIssued(getPublicClient(1))).toBe('0x2')
+      expect(bodies[1]).toBe(bodies[0])
+      expect(bodies[0]).toContain('eth_sendRawTransaction')
+    })
   })
 
   it.each([

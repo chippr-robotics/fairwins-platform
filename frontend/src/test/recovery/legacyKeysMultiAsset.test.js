@@ -14,7 +14,7 @@
  * decoded back through the ERC-20 ABI, the nonce and the fee fields come out of the signed
  * envelope, and a leg that "sent" produced a signature over exactly what is claimed.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPublicClient, custom, fallback, http, parseTransaction, decodeFunctionData, keccak256, encodeAbiParameters, parseAbi } from 'viem'
 import {
   quoteAllAssets,
@@ -23,6 +23,7 @@ import {
   supportedAssetsForChain,
   describeTransferFailure,
 } from '../../lib/recovery/legacyKeys'
+import { listUnconfirmed, rememberTransfer } from '../../lib/recovery/unconfirmedTransfers'
 
 const USDC = ('0x' + 'a'.repeat(40)).toLowerCase()
 const DAI = ('0x' + 'b'.repeat(40)).toLowerCase()
@@ -858,6 +859,8 @@ describe('a transfer an earlier sweep could not confirm', () => {
     ['there is no record of it and its nonce is free', {}, ['missing']],
     ['there is no record of it and its nonce is used', { used: 8 }, ['closed']],
     ['there is no record of it, but something holds its nonce', { pending: 8 }, ['waiting']],
+    ['there is no record of it and the network counts fewer than came before it', { used: 6 }, ['behind']],
+    ['the count is behind it but the pending one is not', { used: 5, pending: 8 }, ['waiting']],
     ['there is no record of it and the nonce cannot be read', { used: lost, pending: 7 }, ['unread']],
     ['there is no record of it and the pending count cannot be read', { pending: lost }, ['unread']],
   ])('%s', async (_what, says, states) => {
@@ -869,20 +872,61 @@ describe('a transfer an earlier sweep could not confirm', () => {
     return sweepAllAssets({ ...request, quoted: await quoteAllAssets(request), unconfirmed })
   }
 
-  it.each([['is still waiting', { found: pending }], ['is not found but something holds its nonce', { pending: 8 }], ['cannot be checked', { found: lost }]])(
+  it.each([['is still waiting', { found: pending }], ['is not found but something holds its nonce', { pending: 8 }],
+    ['is ahead of what the network counts', { used: 5 }], ['is ahead of what it counts, with others pending', { used: 5, pending: 7 }], ['cannot be checked', { found: lost }]])(
     'signs nothing while it %s', async (_what, says) => {
       const node = asked(says)
       await expect(retry(node)).rejects.toThrow('An earlier transfer is not confirmed yet. Nothing has been sent. Check balances again.')
       expect(node.sent).toEqual([])
     })
 
-  // A node behind a pool can count fewer than were sent. The transfer's own nonce is used, not the count.
-  it.each([[7, [EARLIER]], [5, [EARLIER]], [5, [{ ...EARLIER, txHash: '0x' + 'cd'.repeat(32), nonce: 8 }, EARLIER]]])(
+  // One further on does not hold it up: the sweep signs its way there from the lowest, with no gap.
+  it.each([[7, [EARLIER]], [7, [{ ...EARLIER, txHash: '0x' + 'cd'.repeat(32), nonce: 8 }, EARLIER]]])(
     'with no record of it and a count of %i, starts at the lowest nonce of %o', async (used, unconfirmed) => {
       const node = asked({ used })
       expect((await retry(node, unconfirmed)).map((o) => o.status)).toEqual(['sent', 'sent'])
       expect(node.sent.map((t) => t.nonce)).toEqual([7, 8])
     })
+
+  it('signs nothing when both of two are ahead of what the network counts', async () => {
+    const node = asked({ used: 5 })
+    await expect(retry(node, [{ ...EARLIER, txHash: '0x' + 'cd'.repeat(32), nonce: 8 }, EARLIER])).rejects.toThrow('Nothing has been sent.')
+    expect(node.sent).toEqual([])
+  })
+
+  describe('remembered by this browser', () => {
+    const OWNER = '0x' + 'e'.repeat(40)
+    beforeEach(() => localStorage.clear())
+    const mine = () => listUnconfirmed(OWNER, { account: LEGACY_ADDR, chainId: 1 })
+    const keep = (t) => rememberTransfer(OWNER, { ...t, account: LEGACY_ADDR, chainId: 1, to: TO })
+
+    it('is on disk before the node is asked to send it, with the hash and nonce that were signed', async () => {
+      const node = makeNode({ native: 10n ** 17n, [USDC]: 5n })
+      const inner = node.client.request
+      const onDisk = []
+      const request = async ({ method, params }) => {
+        if (method === 'eth_sendRawTransaction') onDisk.push([keccak256(params[0]), parseTransaction(params[0]).nonce, mine().at(-1)])
+        return inner({ method, params })
+      }
+      const client = createPublicClient({ chain: CHAIN, transport: custom({ request }, { retryCount: 0 }) })
+      await sweep({ ...node, client }, { onSigned: keep })
+      expect(onDisk).toHaveLength(2)
+      for (const [txHash, nonce, record] of onDisk) expect(record).toMatchObject({ txHash, nonce })
+    })
+
+    it('makes the next sweep sign at its nonce, not at the pending count', async () => {
+      const lostAnswer = asked({ refuse: 'internal error' })
+      const first = await sweepAllAssets({
+        kind: 'privateKey', secret: PK, to: TO, chainId: 1, client: lostAnswer.client, onSigned: keep,
+        quoted: await quoteAllAssets({ kind: 'privateKey', secret: PK, to: TO, chainId: 1, client: lostAnswer.client }),
+      })
+      expect(first[0].status).toBe('uncertain')
+      expect(mine()).toMatchObject([{ txHash: first[0].txHash, nonce: 7, asset: USDC_ASSET, to: TO }])
+      const node = asked({ used: 7 })
+      await retry(node, mine())
+      expect(node.sent.map((t) => t.nonce)).toEqual([7, 8])
+    })
+  })
 
   it('starts at the pending count when the earlier one has settled', async () => {
     const node = asked({ used: 8, pending: 9 })
@@ -951,5 +995,9 @@ describe('sweepAllAssets — what the endpoint URL holds', () => {
     expect(sends).toBe(1)
     expect(outcomes.map((o) => o.status)).toEqual(['uncertain', 'skipped'])
     expect(JSON.stringify(outcomes)).not.toContain(KEY)
+    // The member is told both that the endpoint failed and what it said (B-119).
+    expect(outcomes[0].error).toBe(
+      'We could not confirm whether this transfer went through. Check it in a block explorer before you try again. The network endpoint answered with an error (HTTP 503) and said: “transaction underpriced”.',
+    )
   })
 })

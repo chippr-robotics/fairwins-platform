@@ -49,7 +49,7 @@ import { getPublicClient } from './publicClient'
 import { providerLike, waitForReceipt } from './ethersCompat'
 import { primaryTypeOf } from '../evm/typedData'
 import { changedField } from './pinnedFields'
-import { watchBroadcast } from './broadcastOutcome'
+import { endpointAnswerOf, watchBroadcast } from './broadcastOutcome'
 
 /**
  * viem's nonce manager with the zero case closed (see the header).
@@ -219,8 +219,10 @@ export function localKeySigner({ account, chainId, client }) {
      *
      * An error thrown after the transaction was signed carries `broadcast: { hash, refused }`.
      * `refused` is false when the node may have the transaction all the same.
+     *
+     * `onSigned(hash)` is called once the transaction is signed and before any node is asked to send it.
      */
-    async sendTransaction(tx = {}) {
+    async sendTransaction(tx = {}, { onSigned } = {}) {
       const request = {
         chain,
         // Named here so viem has nothing to ask the node for when the caller pinned the rest.
@@ -238,11 +240,17 @@ export function localKeySigner({ account, chainId, client }) {
         ...(tx.gasPrice != null ? { gasPrice: BigInt(tx.gasPrice) } : {}),
       }
       let raw = null
-      const signingAccount = accountForSend(account, signingChainId, request, (signed) => { raw = signed })
+      const signingAccount = accountForSend(account, signingChainId, request, (signed) => {
+        raw = signed
+        onSigned?.(keccak256(signed))
+      })
       const watch = watchBroadcast(publicClient, () => raw)
       const hash = await walletClient.sendTransaction({ ...request, account: signingAccount }).catch((error) => {
         // viem wraps what the account threw as "An error occurred"; the member needs the sentence.
         if (refusals.has(error?.cause)) throw error.cause
+        // viem puts its own words on top, which leave out that the endpoint answered with an HTTP error.
+        const answer = endpointAnswerOf(error)
+        if (answer) error.shortMessage = answer
         if (raw) error.broadcast = { hash: keccak256(raw), refused: watch.refused(error) }
         throw error
       }).finally(watch.stop)

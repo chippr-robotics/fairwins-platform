@@ -10,6 +10,7 @@ gateway — that composes existing subsystems.
 | Concern | Module |
 |---|---|
 | Classify / encrypt / decrypt / vault / sweep | `frontend/src/lib/recovery/legacyKeys.js` |
+| Transfers signed and not yet seen to end | `frontend/src/lib/recovery/unconfirmedTransfers.js` |
 | Backup-synced encrypted store (ciphertext only) | `frontend/src/lib/recovery/legacyRecoveredKeysStore.js` |
 | BIP-39 word suggestions (typo help) | `frontend/src/lib/recovery/bip39Suggest.js` |
 | Audit ledger record (no secrets) | `frontend/src/data/ledger/sources/legacyRecoverySource.js` |
@@ -60,24 +61,43 @@ gateway — that composes existing subsystems.
   `TransactionNotFoundError`; any other answer to the lookup is not enough). `lib/chains/broadcastOutcome.js`
   lists the codes that are a reason by themselves. `-32000` is not one of them: nodes also use it for
   "request timed out", so it counts only with words that name a reason. An HTTP failure is never a
-  refusal, whatever its body says.
+  refusal, whatever its body says. When an endpoint answers a send with an HTTP error and a JSON-RPC body,
+  the member is told the status and the node's words, after the sentence that says it is not confirmed.
+  `lib/chains/publicClient.js#nodeFetch` writes that sentence once, for every send through
+  `getPublicClient` (B-119). It removes the URL path and every request header value from the node's words.
 - **An uncertain transfer ends the sweep**, unless it is known to be mined (a partly executed type 6
   transaction). The rest are `not-tried` and nothing is signed for them: a transfer at the next nonce
   could wait behind a gap and go through much later.
 - **Trying again after that** starts with "Check balances", which also asks about the unconfirmed
   transfer (`checkUnconfirmed`). While the network still has it, or will not say, nothing can be sent,
   and `sweepAllAssets` checks again itself before it signs. When the network has no record of it and
-  nothing holds its nonce (the `latest` and the `pending` counts are both at or below it), the next sweep
-  STARTS at that nonce, the lowest if there are several, never at the `pending` count. So at most one of
-  the two can be mined. Not found with the `pending` count past its nonce is `waiting`: something holds
-  that nonce in a mempool the lookup does not see, and it may be this transfer.
+  the `latest` count is exactly its nonce (and `pending` is not past it), the next sweep STARTS at that
+  nonce, the lowest if there are several, never at the `pending` count. So at most one of the two can be
+  mined. Not found with the `pending` count past its nonce is `waiting`: something holds that nonce in a
+  mempool the lookup does not see, and it may be this transfer.
+- **A `latest` count below the earlier transfer's nonce is `behind`, and nothing is signed** (B-118). Either
+  this node has not caught up, or a transaction before the earlier one was dropped. A transfer signed at
+  that nonce would wait behind the gap and could go through much later. The member is told to check again
+  shortly and, if that does not help, to try another endpoint. If a transaction before it really was dropped,
+  this does not clear by itself: the account has to send something at the missing nonce from another wallet.
 - **A retry refused as a replacement** means the earlier transfer is still held somewhere. That asset is
   `uncertain` with the EARLIER hash, not `failed`, and nothing after it is signed.
 - **An earlier transfer keeps its own destination.** The panel names it when the one entered now differs.
-  It says once how a settled transfer ended (went through, failed, or not readable), then forgets it. An
-  unsettled one is remembered when the sheet is closed, but not after the page is reloaded.
+  It says once how a settled transfer ended (went through, failed, or not readable), then forgets it. The
+  ending does not depend on the destination, so it stays on screen when that changes.
+- **A transfer is written down before it is sent** (B-118). `sweepAllAssets` calls `onSigned` with the hash
+  and nonce before any node sees the transaction, and the panel stores them (`unconfirmedTransfers.js`).
+  So a reload during the wait, or leaving the page, does not lose it. The record leaves the store when its
+  ending has been on screen, and not before: not when the balances could not be read, and not when the
+  sheet was closed during the check. The key is `legacy_sweep_unconfirmed_v1`, per signed-in wallet, on this
+  device. It holds public facts only: account, chain, hash, nonce, asset, destination, time. It is not in
+  `lib/backup/syncedObjects.js`, and a test asserts that.
 - **What is left to chance:** a transfer that this node dropped and another node still holds reads as
-  `missing`. It can still be mined, in place of the new one, to its own destination.
+  `missing`. It can still be mined, in place of the new one, to its own destination. And only this browser,
+  signed in with the same wallet, knows of an open transfer. Another device, another signed-in wallet, or
+  this browser after its data was cleared signs at the `pending` count, and both transfers can go through.
+  The panel says so while one is open. When the browser refuses to store the record, it is kept until a
+  reload, and the panel says that instead.
 - **"Transfer all" is offered when at least one asset can go.** Each quoted holding has `blocked`:
   `no-fee`, `below-fee` (the coin left after the fees of the assets before it does not cover that asset's
   fee), or `null`. Those fees are estimates and usually come out lower, so the sweep still tries, and

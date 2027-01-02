@@ -13,10 +13,10 @@ import { LEGAL_LINKS } from '../constants/legalLinks'
 const registerKeyNow = vi.fn()
 
 // Whether this build offers wagers (a tenant feature). Everything else answers as configured.
-const tenant = vi.hoisted(() => ({ wagers: true }))
+const tenant = vi.hoisted(() => ({ wagers: true, bitcoin: true }))
 vi.mock('../config/tenant', async (importOriginal) => {
   const actual = await importOriginal()
-  return { ...actual, isFeatureEnabled: (id) => (id === 'wagers' ? tenant.wagers : actual.isFeatureEnabled(id)) }
+  return { ...actual, isFeatureEnabled: (id) => tenant[id] ?? actual.isFeatureEnabled(id) }
 })
 
 // Stub heavy children that are irrelevant to the entry-point contract.
@@ -500,6 +500,36 @@ describe('WalletPage — creating a first encryption key', () => {
       expect(await ask()).toHaveTextContent(says)
       expect(screen.queryAllByText(/^Backup isn’t available on this network yet/)).toHaveLength(available ? 0 : 1)
     } finally {
+      backupOffered.value = true
+    }
+  })
+
+  // B-120: the sheets name only what the build offers, and read as they always have where it offers everything.
+  const PASSKEY = [{ code: 'passkey-key-asked' }, /use the key your passkey makes/i]
+  it('names every use where the build offers them all', async () => {
+    expect(await ask()).toHaveTextContent(
+      'This browser holds no encryption key for this account, and we found no sign of one elsewhere. We cannot see every use, such as a Bitcoin wallet you opened on another device.',
+    )
+  })
+
+  it('asks about the passkey’s key in the same words where the build offers them all', async () => {
+    const paragraphs = [...(await ask(...PASSKEY)).querySelectorAll('p')].map((p) => p.textContent)
+    expect(paragraphs).toEqual([
+      'Your passkey makes the same encryption key on every device. We found no registered key and no backup that would show whether you still use that one.',
+      'If you switched to another key on a different device, restore that one under Encryption key phrase instead. Otherwise this browser opens a different Bitcoin wallet from the one you use.',
+      'Anyone who has this passkey can open your Bitcoin wallet and encrypted data. Removing the passkey from your account does not undo that.',
+    ])
+  })
+
+  it.each([['the first-time question', []], ['the passkey question', PASSKEY]])('%s names neither Bitcoin nor backup where neither is offered', async (_which, about) => {
+    tenant.bitcoin = false
+    backupOffered.value = false
+    try {
+      const sheet = await ask(...about)
+      expect(sheet).not.toHaveTextContent(/bitcoin|backup/i)
+      if (about.length) expect(sheet).toHaveTextContent(/Anyone who has this passkey can open your encrypted data\./)
+    } finally {
+      tenant.bitcoin = true
       backupOffered.value = true
     }
   })

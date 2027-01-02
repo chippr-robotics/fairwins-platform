@@ -51,7 +51,7 @@ import { loadLegacyRecoveredKeys, saveLegacyRecoveredKeys } from './legacyRecove
 import { getAssertion } from '../passkey/credentials'
 import { prfSalt, EncryptionUnavailable, requirePrfHere } from '../passkey/prfKeys'
 import { incompleteOutcomeMessage, OUTCOME_KIND, readReceiptOutcome } from '../chains/receiptOutcome'
-import { isReplacementRefusal } from '../chains/broadcastOutcome'
+import { endpointAnswerOf, isReplacementRefusal } from '../chains/broadcastOutcome'
 import { waitForReceipt } from '../chains/ethersCompat'
 
 // PBKDF2 work factor. OWASP's 2023 floor for PBKDF2-HMAC-SHA256 is 600k; we sit
@@ -824,18 +824,21 @@ const failedLeg = (e) => ({ status: 'failed', ...readTransferFailure(e) })
  * when that is not known. An uncertain answer carries its hash and nonce, for `checkUnconfirmed`.
  * `nonceHeld` is set when the node refused because it has another transaction at this nonce.
  */
-async function deliver({ signer, client, request }) {
+async function deliver({ signer, client, request, onSigned }) {
   const unconfirmed = (txHash) => ({ status: 'uncertain', error: UNCONFIRMED, txHash, nonce: request.nonce, mined: false })
   let tx
   try {
-    tx = await signer.sendTransaction(request)
+    tx = await signer.sendTransaction(request, { onSigned })
   } catch (e) {
     const { hash, refused } = e?.broadcast ?? {}
     if (!hash) return failedLeg(e)
     // The answer may be lost and the transaction not, so a refusal alone is not believed.
     const { state } = await lookUp(client, hash)
     if (state === 'missing' && refused) return { ...failedLeg(e), nonceHeld: isReplacementRefusal(e) }
-    if (state !== 'found') return unconfirmed(hash)
+    if (state !== 'found') {
+      const answer = endpointAnswerOf(e)
+      return { ...unconfirmed(hash), ...(answer && { error: `${UNCONFIRMED} ${answer}` }) }
+    }
     tx = { hash, gasLimit: request.gasLimit, wait: () => waitForReceipt(client, hash) }
   }
   // A receipt for another hash is a transaction that took this one's place.
@@ -880,10 +883,15 @@ async function readEnding(client, hash, transaction) {
  *   account's pending count is past its nonce: something holds that nonce, and it may be this transfer. A
  *   new one at the same nonce would race it, and one at the pending count could be mined as well as it.
  * - `unread`: the network did not say.
+ * - `behind`: the network has no record of it, and counts fewer transactions from this account than came
+ *   before it. Either this node is behind, or one before it was dropped. A transfer signed at its nonce
+ *   would wait behind that gap and could go through much later.
  *
  * It can be sent again:
- * - `missing`: the network has no record of it and nothing holds its nonce. It could still turn up, so
- *   the next transfer is signed at that same nonce, and at most one of the two can go through.
+ * - `missing`: the network has no record of it, nothing holds its nonce, and its nonce is the next one. It
+ *   could still turn up, so the next transfer is signed at that same nonce, and at most one of the two can
+ *   go through. One further on is `missing` too when such a one is there: the sweep starts at the lowest
+ *   and signs one after another, so there is no gap before it.
  *
  * It is settled: `sent`, `reverted`, `mined` (its receipt does not say which), or `closed` (not found, and
  * its nonce is used, so if it is not mined already it never will be).
@@ -902,16 +910,21 @@ export async function checkUnconfirmed({ from, chainId, client, transfers }) {
         ['latest', 'pending'].map((blockTag) => publicClient.getTransactionCount({ address: from, blockTag })),
       )
       if (mined > nonce) return 'closed'
-      return pending > nonce ? 'waiting' : 'missing'
+      if (pending > nonce) return 'waiting'
+      return mined < nonce ? 'behind' : 'missing'
     } catch {
       return 'unread'
     }
   }
-  return Promise.all(transfers.map(async (t) => ({ ...t, state: await stateOf(t) })))
+  const checked = await Promise.all(transfers.map(async (t) => ({ ...t, state: await stateOf(t) })))
+  const startsAtTheCount = checked.some((t) => t.state === 'missing')
+  return checked.map((t) => (t.state === 'behind' && startsAtTheCount ? { ...t, state: 'missing' } : t))
 }
 
+const HOLDS_UP = new Set(['waiting', 'unread', 'behind'])
+
 /** Whether a transfer `checkUnconfirmed` answered for rules out sending anything now. */
-export const holdsUpTransfers = ({ state }) => state === 'waiting' || state === 'unread'
+export const holdsUpTransfers = ({ state }) => HOLDS_UP.has(state)
 
 /** Whether it can still go through, so it has to be remembered. */
 export const isUnsettled = (transfer) => holdsUpTransfers(transfer) || transfer.state === 'missing'
@@ -943,11 +956,14 @@ export const isUnsettled = (transfer) => holdsUpTransfers(transfer) || transfer.
  * @param {Array<{ asset: object, txHash: string, nonce: number }>} [args.unconfirmed] - transfers from this
  *   account that an earlier sweep left `uncertain`. Nothing is signed while one of them holds up the sweep,
  *   and the first transfer is signed at the lowest nonce of those that are `missing`
+ * @param {(signed: { asset: object, txHash: string, nonce: number }) => void} [args.onSigned] - called when a
+ *   transfer is signed, before it is sent, so that it can be written down first. The outcome of that same
+ *   asset is the next `onProgress`
  * @param {(outcome: object) => void} [args.onProgress] - called after each asset
  * @returns {Promise<Array<{ asset: object, status: 'sent'|'skipped'|'failed'|'uncertain', reason?: string,
  *   txHash?: string, error?: string, detail?: object }>>}
  */
-export async function sweepAllAssets({ kind, secret, to, chainId, client, registry, quoted, unconfirmed = [], onProgress }) {
+export async function sweepAllAssets({ kind, secret, to, chainId, client, registry, quoted, unconfirmed = [], onSigned, onProgress }) {
   if (!isAddress(to)) throw new Error('Enter a valid destination address.')
   const publicClient = client ?? getPublicClient(chainId)
   if (!publicClient) throw new Error('No network connection to read balances.')
@@ -1037,7 +1053,12 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
   let halted = false
   /** Send one leg and keep the sweep's own figures in step with what became of it. */
   const send = async (asset, request, l1Fee) => {
-    const { tx, receipt, mined, nonceHeld, ...outcome } = await deliver({ signer, client: publicClient, request: { ...request, nonce } })
+    const { tx, receipt, mined, nonceHeld, ...outcome } = await deliver({
+      signer,
+      client: publicClient,
+      request: { ...request, nonce },
+      onSigned: (txHash) => onSigned?.({ asset, txHash, nonce }),
+    })
     if (tx) {
       nonce += 1
       coinSpent += coinSpentBy(tx, receipt, price, l1Fee)
