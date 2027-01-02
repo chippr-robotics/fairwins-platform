@@ -412,7 +412,8 @@ describe('throttledFetch — ethers’ retry rule, not viem’s', () => {
     it('a failed send is an HTTP failure there too, and the token is in no sentence and at no other host', async () => {
       const asked = []
       globalThis.fetch = vi.fn(async (url, init) => {
-        const issued = String(url).startsWith('https://issued.example')
+        // By origin, not by prefix: a prefix also matches https://issued.example.other
+        const issued = new URL(String(url)).origin === 'https://issued.example'
         asked.push([issued, new Headers(init.headers).get('authorization')])
         const message = issued ? 'transaction underpriced issued-jwt' : 'transaction underpriced'
         return new Response(JSON.stringify([{ jsonrpc: '2.0', id: JSON.parse(init.body)[0].id, error: { code: -32000, message } }]), { status: issued ? 503 : 200 })
