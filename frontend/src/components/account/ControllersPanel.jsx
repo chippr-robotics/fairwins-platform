@@ -38,6 +38,7 @@ import AddressBookButton from '../ui/AddressBookButton'
 import QRScanner from '../ui/QRScanner'
 import { extractAddressFromScan } from '../../lib/addressBook/scanAddress'
 import ActionSheet from './ActionSheet'
+import { keyUseCopy } from './keyUseCopy'
 import AccordionSection from './AccordionSection'
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
@@ -154,9 +155,7 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
         if (!granted) {
           setNotice({
             kind: 'info',
-            text: passkeyKey
-              ? 'Passkey added. It does not hold your encryption key, so it cannot open your Bitcoin wallet, backup or private terms. Keep your first passkey, which can.'
-              : 'Passkey added. It does not hold your encryption key, so it cannot open your Bitcoin wallet, backup or private terms. Keep the device that can.',
+            text: keyUseCopy().added[passkeyKey ? 'firstPasskey' : 'thisDevice'],
           })
         }
       }),
@@ -476,17 +475,13 @@ function ControllersPanel({ deps = {}, defaultOpen = false }) {
         </p>
         {mayHoldOnlyKeyCopy(address, pendingRemoval?.credentialId, account.controllers, deps) && (
           <p className="action-sheet__warn">
-            This passkey may hold the only copy of your encryption key in this browser. Without it you may lose
-            access to your Bitcoin wallet, backup and private terms for good. First sign in with it and write the key
-            down under Encryption key phrase, or move your bitcoin out.
+            This passkey may hold the only copy of your encryption key in this browser. {keyUseCopy().onlyCopy}
           </p>
         )}
         {makesAccountKey(address, pendingRemoval, readSession(deps.storage)?.credentialId, deps.storage) && (
           <p className="action-sheet__warn" data-testid="removal-keeps-key">
-            This passkey makes an encryption key by itself, and removing it does not take that key back. Anyone who has
-            the passkey can still open that key’s Bitcoin wallet, and any data locked with it that they can get. Unless
-            you switched to another key, that is the wallet you use now. If someone else may have the passkey, move the
-            bitcoin out of that wallet.
+            This passkey makes an encryption key by itself, and removing it does not take that key back.{' '}
+            {keyUseCopy().removedKeyHolders}
           </p>
         )}
         {busy && <p className="action-sheet__progress">Removing… confirm any prompts.</p>}

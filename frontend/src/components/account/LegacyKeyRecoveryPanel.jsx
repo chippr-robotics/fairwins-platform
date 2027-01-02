@@ -45,14 +45,17 @@ import {
   isUnsettled,
   NOT_SENT,
 } from '../../lib/recovery/legacyKeys'
-import { listUnconfirmed, rememberTransfer, forgetTransfers } from '../../lib/recovery/unconfirmedTransfers'
+import { listUnconfirmed, rememberTransfer, forgetTransfers, setTransferAside } from '../../lib/recovery/unconfirmedTransfers'
+import { withSweepLock } from '../../lib/recovery/sweepLock'
 import { readSession } from '../../connectors/passkey'
 import { nativeCapability, NATIVE_CAPABILITIES } from '../../lib/native/runtime'
 import { suggestWords, applySuggestion, currentWord, unknownWordsIn } from '../../lib/recovery/bip39Suggest'
-import { describeSweep, describeEarlier, shortAddr } from './sweepCopy'
+import { describeSweep, describeEarlier, shortAddr, stopWaitingTerms, UNSAVED } from './sweepCopy'
 import './LegacyKeyRecoveryPanel.css'
 
 const KIND_LABEL = { privateKey: 'private key', mnemonic: 'word list' }
+/** What was pressed is gone; a screen reader goes on with what took its place. */
+const takeFocus = (el) => el?.focus()
 const kindNoun = (kind) => (kind === 'mnemonic' ? 'word list' : 'private key')
 
 function IconMove() {
@@ -135,6 +138,8 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   const [checked, setChecked] = useState(null) // { quote, earlier, owner, account, to, chainId } — what was asked, and the answer
   const checkId = useRef(0) // the newest balance check; an older one's answer is dropped
   const [outcomes, setOutcomes] = useState(null)
+  const [stillOut, setStillOut] = useState([]) // set aside before the sweep that just moved something, and not over
+  const [stopping, setStopping] = useState(null) // hash of the earlier transfer the member may stop waiting for
   // Whether an outcome can still be seen. A sweep goes on after the member leaves the page.
   const onScreen = useRef(false)
   useEffect(() => {
@@ -223,6 +228,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     setChecked(null)
     checkId.current += 1
     setOutcomes(null)
+    setStillOut([])
     setUnlockEntry(null)
     setUnlockPass('')
     setProtectMode(biometricAvailable ? 'passkey' : 'passphrase')
@@ -329,6 +335,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     setChecked(null)
     checkId.current += 1
     setOutcomes(null)
+    setStillOut([])
     const suggest = suggestedDest()
     setDestInput(suggest)
     setDestResolved(suggest)
@@ -339,6 +346,8 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     if (!active) return
     setNotice(null)
     setOutcomes(null)
+    setStillOut([])
+    setStopping(null)
     setPhase('quoting')
     const id = (checkId.current += 1)
     try {
@@ -359,19 +368,25 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
     }
   }, [active, chainId, deps.client, networkName, destTarget, sessionAddress])
 
-  const doSweep = useCallback(async () => {
-    if (!active || !destTarget || !quote) return
-    setNotice(null)
+  const stopWaiting = useCallback((txHash) => {
+    setTransferAside(checked.owner, txHash)
+    setStopping(null)
+    setChecked((was) => was && { ...was, earlier: was.earlier.map((t) => (t.txHash === txHash ? { ...t, setAside: true } : t)) })
+  }, [checked])
+
+  const sweep = useCallback(async () => {
+    // Read here, under the lock: another tab may have sent one since this check.
     const known = listUnconfirmed(sessionAddress, { account: active.address, chainId }).map((t) => t.txHash)
     if (known.some((hash) => !earlier.some((t) => t.txHash === hash))) {
-      // Another tab sent one since this check.
       setChecked(null)
       setNotice({ kind: 'warn', text: 'An earlier transfer from this account is not confirmed yet. Nothing has been sent. Check balances again.' })
       return
     }
-    setPhase('sweeping')
     setOutcomes([])
+    setStillOut([])
     let signed = null
+    let lastSigned = -1
+    let lastSent = -1
     /** Forget the transfer just signed once its ending is on screen, unless it is still open. */
     const settle = (outcome) => {
       const hash = signed
@@ -381,41 +396,65 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
       // The same transfer signed again has the same hash. Refused now, the first one may still be out there.
       if (outcome.status === 'sent' || !known.includes(hash)) forgetTransfers(sessionAddress, [hash])
     }
-    try {
-      const results = await sweepAllAssets({
-        kind: active.kind,
-        secret: active.secret,
-        to: destTarget,
-        chainId,
-        client: deps.client,
-        // What is on screen now is the limit on what gets signed.
-        quoted: quote,
-        unconfirmed: earlier.filter(isUnsettled),
-        // Written down before it is sent: a reload during the wait must not lose it.
-        onSigned: ({ asset, txHash, nonce }) => {
-          signed = txHash
-          rememberTransfer(sessionAddress, { account: active.address, chainId, asset, to: destTarget, txHash, nonce })
-        },
-        onProgress: (o) => {
-          setOutcomes((prev) => [...(prev || []), o])
-          settle(o)
-        },
-      })
-      setOutcomes(results)
-      setPhase('idle')
-      const unfinished = describeSweep(results, { coin: nativeSymbol, network: networkName })
-      if (!unfinished) {
-        setStep('done')
-        return
-      }
-      setNotice({ kind: 'warn', text: unfinished })
-      // The balances on screen are no longer what the account holds.
-      if (results.some((r) => r.status === 'sent' || r.status === 'uncertain')) setChecked(null)
-    } catch (e) {
-      setPhase('idle')
-      setNotice({ kind: 'error', text: `The transfer could not start: ${e.reason || e.shortMessage || e.message}` })
+    /** Whether a reload would forget an outcome that is still open. */
+    const noteUnsaved = (o) =>
+      o.status === 'uncertain' &&
+      listUnconfirmed(sessionAddress, { account: active.address, chainId }).some((t) => t.txHash === o.txHash && t.unsaved)
+        ? { ...o, unsaved: true }
+        : o
+    const results = await sweepAllAssets({
+      kind: active.kind,
+      secret: active.secret,
+      to: destTarget,
+      chainId,
+      client: deps.client,
+      // What is on screen now is the limit on what gets signed.
+      quoted: quote,
+      unconfirmed: earlier.filter(isUnsettled),
+      // Written down before it is sent: a reload during the wait must not lose it.
+      onSigned: ({ asset, txHash, nonce }) => {
+        signed = txHash
+        lastSigned = nonce
+        rememberTransfer(sessionAddress, { account: active.address, chainId, asset, to: destTarget, txHash, nonce })
+      },
+      onProgress: (o) => {
+        if (o.status === 'sent') lastSent = Math.max(lastSent, lastSigned)
+        setOutcomes((prev) => [...(prev || []), noteUnsaved(o)])
+        settle(o)
+      },
+    })
+    setOutcomes(results.map(noteUnsaved))
+    // The balance check that showed them is withdrawn below. One whose place a sent transfer took is over.
+    if (results.some((r) => r.status === 'sent' || r.status === 'uncertain')) {
+      setStillOut(listUnconfirmed(sessionAddress, { account: active.address, chainId }).filter((t) => t.setAside && t.nonce > lastSent))
     }
+    const unfinished = describeSweep(results, { coin: nativeSymbol, network: networkName })
+    if (!unfinished) {
+      setStep('done')
+      return
+    }
+    setNotice({ kind: 'warn', text: unfinished })
+    // The balances on screen are no longer what the account holds.
+    if (results.some((r) => r.status === 'sent' || r.status === 'uncertain')) setChecked(null)
   }, [active, destTarget, chainId, deps.client, quote, earlier, nativeSymbol, networkName, sessionAddress])
+
+  const doSweep = useCallback(async () => {
+    if (!active || !destTarget || !quote) return
+    setNotice(null)
+    setPhase('sweeping')
+    try {
+      await withSweepLock({ account: active.address, chainId, locks: deps.locks }, sweep)
+    } catch (e) {
+      if (e?.name === 'SweepBusy') {
+        setChecked(null)
+        setNotice({ kind: 'warn', text: e.message })
+      } else {
+        setNotice({ kind: 'error', text: `The transfer could not start: ${e.reason || e.shortMessage || e.message}` })
+      }
+    } finally {
+      setPhase('idle')
+    }
+  }, [active, destTarget, quote, chainId, deps.locks, sweep])
 
   const startTransferStored = useCallback((entry) => {
     resetWizard()
@@ -480,10 +519,30 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
   }
 
   const renderEarlier = (t) => (
-    <p key={t.txHash} className={`lkr-notice${t.state === 'sent' ? '' : ' lkr-notice--warn'}`}>
-      {describeEarlier(t, destTarget)} {renderTxLink(t.txHash)}
-    </p>
+    <div key={t.txHash} className={`lkr-notice${t.state === 'sent' ? '' : ' lkr-notice--warn'}`}>
+      <p>{describeEarlier(t, destTarget)} {renderTxLink(t.txHash)}</p>
+      {t.state === 'behind' && !t.setAside && stopping !== t.txHash && (
+        <button type="button" className="lkr-linkbtn" onClick={() => setStopping(t.txHash)}>
+          Stop waiting for this transfer
+        </button>
+      )}
+      {stopping === t.txHash && (
+        <div role="group" aria-label="Before you stop waiting">
+          <ul tabIndex={-1} ref={takeFocus}>
+            {stopWaitingTerms(t).map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <div className="recover-step__actions">
+            <button type="button" className="btn" onClick={() => setStopping(null)}>Keep waiting</button>
+            <button type="button" className="btn btn-danger" onClick={() => stopWaiting(t.txHash)}>Stop waiting</button>
+          </div>
+        </div>
+      )}
+    </div>
   )
+
+  // Nobody has asked the network since, so each is said as it was when the member set it aside.
+  const renderStillOut = () =>
+    stillOut.length > 0 && <div role="note" aria-label="Still open">{stillOut.map((t) => renderEarlier({ ...t, state: 'behind' }))}</div>
 
   const renderOutcomes = () =>
     outcomes && outcomes.length > 0 && (
@@ -500,6 +559,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
                     ? o.error
                     : `failed${o.error ? ` — ${o.error}` : ''}`}
               {o.status === 'uncertain' && o.txHash && <> {renderTxLink(o.txHash)}</>}
+              {o.unsaved && <> {UNSAVED}</>}
             </span>
           </li>
         ))}
@@ -943,6 +1003,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
             </p>
 
             {renderOutcomes()}
+            {renderStillOut()}
             {noticeEl}
 
             <div className="recover-step__actions">
@@ -968,6 +1029,7 @@ function LegacyKeyRecoveryPanel({ deps = {}, defaultOpen = false }) {
           <div className="recover-step">
             <p role="status" className="recover-step__ok">✓ Funds moved to your smart account.</p>
             {renderOutcomes()}
+            {renderStillOut()}
             <p>
               Your legacy key stays encrypted on this device in case you need it again — remove it from the Recovery
               list once you&apos;re sure it&apos;s empty.

@@ -100,6 +100,49 @@ function requestsIn(body) {
   }
 }
 
+const SEND = 'eth_sendRawTransaction'
+const isRpcError = (e) => typeof e?.code === 'number' && typeof e.message === 'string'
+
+/**
+ * A failed body that answers each request of a batch by id, as viem can read it: every read gets its own
+ * entry, and whatever has none gets the HTTP failure. So does a send, whatever its entry says, because an
+ * endpoint that failed may have passed it on first. `null` when the body holds no read's answer.
+ *
+ * viem throws one error for a whole batch under an HTTP failure. The code here is the one for "the
+ * endpoint's own failure", which is never a verdict on a transaction, and the status travels with it.
+ */
+function answersById(requests, answers, failureOf) {
+  const own = ({ id }) => answers.find((a) => a?.id === id)
+  const isOwnAnswer = (a) => a != null && ('result' in a || isRpcError(a.error))
+  if (!requests.some((r) => r.method !== SEND && isOwnAnswer(own(r)))) return null
+  return requests.map((r) => {
+    const answer = own(r)
+    if (r.method !== SEND && isOwnAnswer(answer)) return answer
+    const { status, details, endpointAnswer } = failureOf(isRpcError(answer?.error) ? answer.error.message : '')
+    return { jsonrpc: '2.0', id: r.id, error: { code: -32603, message: details || `HTTP ${status}`, status, endpointAnswer } }
+  })
+}
+
+/**
+ * A body that arrived well, with the words of each error a send got put beside that error as
+ * `endpointAnswer`, safe to show. Nothing else in it changes, so a refusal still reads as one. `null` when no
+ * send got an error.
+ */
+function withNodeWords(requests, body, wordsOf) {
+  const isSend = ({ id }) => requests.every((r) => r.method === SEND) || requests.find((r) => r.id === id)?.method === SEND
+  const answers = [body].flat()
+  if (!answers.some((a) => a?.error && isSend(a))) return null
+  const marked = answers.map((a) => {
+    if (!a?.error || !isSend(a)) return a
+    const words = isRpcError(a.error) ? wordsOf(a.error.message) : ''
+    // Always written, so that one the node put there itself is never shown.
+    return { ...a, error: { ...a.error, endpointAnswer: words ? `The network endpoint said: “${words}”.` : undefined } }
+  })
+  return Array.isArray(body) ? marked : marked[0]
+}
+
+const asResponse = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+
 /**
  * `throttledFetch`, keeping the HTTP status of a failed send.
  *
@@ -110,28 +153,39 @@ function requestsIn(body) {
  *
  * viem calls every such failure "HTTP request failed." The member is shown `shortMessage`, so it says here
  * what the status was and what the node said (B-119). `endpointAnswer` is the same sentence, for a caller
- * with a sentence of its own to put it after. A send batched with reads keeps viem's words, because the reads
- * get this error too.
+ * with a sentence of its own to put it after. Where reads share the body, each gets its own answer if the
+ * body has one (`answersById`). Otherwise they all get this one error, which then keeps viem's words on top.
+ * An error that came with HTTP 200 keeps its code and its message, and gets an `endpointAnswer` too.
  */
 export async function nodeFetch(input, init) {
   const response = await throttledFetch(input, init)
-  if (response.ok || !String(init?.body ?? '').includes('"eth_sendRawTransaction"')) return response
-  const answer = await response.clone().json().catch(() => null)
-  const onlySends = requestsIn(init.body).every(({ method }) => method === 'eth_sendRawTransaction')
-  const answers = onlySends ? [answer].flat() : [answer]
-  const error = answers.map((a) => a?.error).find((e) => typeof e?.code === 'number' && typeof e.message === 'string')
+  if (!String(init?.body ?? '').includes(`"${SEND}"`)) return response
+  const body = await response.clone().json().catch(() => null)
+  const requests = requestsIn(init.body)
+  if (response.ok) {
+    const marked = withNodeWords(requests, body, (words) => withoutCredentials(words, input, init))
+    return marked ? asResponse(marked) : response
+  }
+  const answers = [body].flat()
+  const onlySends = requests.every(({ method }) => method === SEND)
+  const failureOf = (words) => {
+    const details = withoutCredentials(words, input, init)
+    const endpointAnswer = `The network endpoint answered with an error (HTTP ${response.status})${details ? ` and said: “${details}”.` : '.'}`
+    return { status: response.status, details, endpointAnswer }
+  }
+  const batch = onlySends ? null : answersById(requests, answers, failureOf)
+  if (batch) return asResponse(batch)
+  const error = answers.map((a) => a?.error).find(isRpcError)
   if (!error) return response
-  const details = withoutCredentials(error.message, input, init)
+  const { details, endpointAnswer } = failureOf(error.message)
   const failure = new HttpRequestError({
     details,
     headers: response.headers,
     status: response.status,
     url: redactRpcUrl(String(input)),
   })
-  if (onlySends) {
-    failure.endpointAnswer = `The network endpoint answered with an error (HTTP ${response.status})${details ? ` and said: “${details}”.` : '.'}`
-    failure.shortMessage = failure.endpointAnswer
-  }
+  failure.endpointAnswer = endpointAnswer
+  if (onlySends) failure.shortMessage = endpointAnswer
   throw failure
 }
 

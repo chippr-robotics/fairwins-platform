@@ -8,7 +8,9 @@ import {
   NonceTooLowError,
   TipAboveFeeCapError,
   TransactionTypeNotSupportedError,
+  keccak256,
 } from 'viem'
+import { OUTCOME_UNRESOLVED } from './receiptOutcome'
 
 /**
  * Did a send that threw leave a transaction behind?
@@ -74,7 +76,7 @@ export function isNodeRefusal(error) {
   return VERDICTS.has(code) || (code === SERVER_ERROR && says(REASONS))
 }
 
-/** The sentence `nodeFetch` wrote for an endpoint that answered a send with an HTTP error, if that is what happened. */
+/** The sentence `nodeFetch` wrote for what an endpoint said when it answered a send with an error, if it did. */
 export const endpointAnswerOf = (error) => causesOf(error).find((e) => e.endpointAnswer)?.endpointAnswer ?? null
 
 /** transport -> the functions told about each answer. viem keeps ONE listener per transport. */
@@ -104,4 +106,40 @@ export function watchBroadcast(publicClient, rawTransaction) {
     if (status === 'error' && method === 'eth_sendRawTransaction' && params?.[0] === rawTransaction()) errors.push(error)
   })
   return { refused: () => errors.length > 0 && errors.every(isNodeRefusal), stop }
+}
+
+/**
+ * What to throw when handing over a signed transaction failed: the ONE place a send error gets its words,
+ * for every signer that broadcasts bytes of ours (a recovered key, a hardware wallet, an ethers signer on
+ * our provider).
+ *
+ * A refusal goes on as it is. Anything else may have left a transaction behind, so it must not read as a
+ * failure. It carries `OUTCOME_UNRESOLVED`, which every send screen already treats as "do not call this
+ * failed and do not send again" (`isIncompleteOutcome`), and one sentence under each name a screen reads.
+ * The sentence holds the whole hash, because no screen shows `broadcast.hash` and it is all there is to look
+ * the transaction up by.
+ * Both carry `broadcast: { hash, refused }`.
+ */
+export function sendFailure(error, { rawTransaction, refused }) {
+  const hash = keccak256(rawTransaction)
+  if (refused) return Object.assign(error, { broadcast: { hash, refused } })
+  const said = endpointAnswerOf(error)
+  const message =
+    'We could not confirm whether this transaction went through. ' +
+    `Look for transaction ${hash} in a block explorer before you try again.${said ? ` ${said}` : ''}`
+  return Object.assign(new Error(message, { cause: error }), {
+    code: OUTCOME_UNRESOLVED, shortMessage: message, userMessage: message, reason: null, broadcast: { hash, refused },
+  })
+}
+
+/** Send a signed transaction through a viem client. Returns its hash, or throws `sendFailure`. */
+export async function broadcastSigned(publicClient, rawTransaction) {
+  const watch = watchBroadcast(publicClient, () => rawTransaction)
+  try {
+    return await publicClient.sendRawTransaction({ serializedTransaction: rawTransaction })
+  } catch (error) {
+    throw sendFailure(error, { rawTransaction, refused: watch.refused(error) })
+  } finally {
+    watch.stop()
+  }
 }

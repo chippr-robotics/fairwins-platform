@@ -12,6 +12,7 @@
 import { applySwitch, KeySwitchRefused, planSwitch } from './prfKeys'
 import { announceSeedChange } from './seedChange'
 import { checkSeed, publicKeyOf } from './seedChecks'
+import { offeredKeyUses } from './keyUses'
 import { planRegistration, registerKey, registrationStore, rememberOpenedKeys } from './keyRegistration'
 import { checkPendingSends, pendingSendStore } from '../bitcoin/pendingSends'
 import { createBitcoinGatewayClient } from '../bitcoin/gatewayClient'
@@ -29,6 +30,8 @@ const UNSETTLED = {
  * they were told about, so one that appears later stops the switch again.
  */
 async function requireSendsAccepted(account, accepted, deps) {
+  // With neither the feature nor a gateway there is no Bitcoin wallet here, and nobody to ask.
+  if (!offeredKeyUses().bitcoin) return
   const { state, txids } = await checkPendingSends({
     account,
     gateway: deps.gateway ?? createBitcoinGatewayClient(),

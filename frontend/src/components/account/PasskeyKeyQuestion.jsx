@@ -1,5 +1,4 @@
-import { isFeatureEnabled } from '../../config/tenant'
-import { isBackupAvailable } from '../../lib/backup/backupRegistry'
+import { offeredKeyUses } from '../../lib/passkey/keyUses'
 import ActionSheet from './ActionSheet'
 import { passkeyKeyCopy } from './firstKeyCopy'
 
@@ -9,7 +8,7 @@ import { passkeyKeyCopy } from './firstKeyCopy'
  * the member switched to another key on another device, and only they can say.
  */
 export default function PasskeyKeyQuestion({ open, onClose, onUse }) {
-  const copy = passkeyKeyCopy({ bitcoin: isFeatureEnabled('bitcoin'), backup: isBackupAvailable() })
+  const copy = passkeyKeyCopy(offeredKeyUses())
   return (
     <ActionSheet open={open} onClose={onClose} title="Use the key your passkey makes?">
       <p className="action-sheet__text">

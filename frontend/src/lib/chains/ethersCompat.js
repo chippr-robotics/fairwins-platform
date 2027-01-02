@@ -17,6 +17,7 @@
  * surface is theirs, not the app's, and leaving it out is what broke the acting-account purchase
  * on the on-chain tier (spec 110, divergence 27b).
  */
+import { broadcastSigned } from './broadcastOutcome'
 import { estimateFeeData } from './feeData'
 import { assertCompleteOutcome } from './receiptOutcome'
 
@@ -147,7 +148,7 @@ export function providerLike(publicClient, { chain = null, account } = {}) {
     getTransactionCount: (addr, blockTag = 'latest') =>
       publicClient.getTransactionCount({ address: addr, blockTag }),
     broadcastTransaction: async (signedTx) => {
-      const hash = await publicClient.sendRawTransaction({ serializedTransaction: signedTx })
+      const hash = await broadcastSigned(publicClient, signedTx)
       return {
         hash,
         async wait(confirmations = 1) {

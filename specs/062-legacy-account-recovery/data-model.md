@@ -103,9 +103,10 @@ Produced by `quoteAllAssets` and consumed by `sweepAllAssets`.
 | `asset` | `{ kind: 'native'|'erc20', address|null, symbol }` |
 | `to` | where that transfer sends it |
 | `at` | when it was signed, in milliseconds |
+| `setAside` | `true` when the member stopped waiting for it while it was `behind` (B-121); otherwise absent |
 
-Written when the transfer is signed, before it is sent. Removed when its ending has been shown. At most 50,
-the newest. **Invariants**: no key material and no amount; absent from `lib/backup/syncedObjects.js`.
+Written when the transfer is signed, before it is sent. Removed when its ending has been shown, and
+for no other reason: there is no limit that drops one (B-121). **Invariants**: no key material and no amount; absent from `lib/backup/syncedObjects.js`.
 
 ## State transitions (import wizard)
 

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useWallet } from '../../hooks/useWalletManagement'
 import { keyName } from '../../lib/passkey/keyName'
 import { planRegistration, registeredKeyStatus, registerKey, stopShowingSent } from '../../lib/passkey/keyRegistration'
+import { offeredKeyUses } from '../../lib/passkey/keyUses'
 import ActionSheet from './ActionSheet'
+import { keyUseCopy } from './keyUseCopy'
 import { registerLabel } from './registerLabel'
 
 /** An app version from before registered switches looks at the registry only where it holds no key. */
@@ -20,6 +22,7 @@ function feeLine({ sponsored, empty, symbol }) {
 /** What the member signs, what it shows the world, and who pays. Shown before every registration. */
 export function RegistrationTerms({ registration, seedId, done = [] }) {
   const next = registration.targets.filter((t) => !done.includes(t.chainId))
+  const copy = keyUseCopy()
   return (
     <>
       <p className="action-sheet__text">What is sent to a network:</p>
@@ -38,18 +41,20 @@ export function RegistrationTerms({ registration, seedId, done = [] }) {
           </li>
         ))}
         <li>
-          Registering is public. Anyone can see the public part of this key, and that your account registered it. It does
-          not show your Bitcoin addresses or your data. The same transaction records, for anyone to see, the date and
-          the version of our Terms that apply, as your acknowledgment of them.
+          Registering is public. Anyone can see the public part of this key, and that your account registered it.{' '}
+          {copy.notShown} The same transaction records, for anyone to see, the date and the version of our Terms that
+          apply, as your acknowledgment of them.
         </li>
-        <li>
-          Private terms: from then on, other members lock new ones with this key. A device that does not have this key
-          cannot open those.
-        </li>
+        {offeredKeyUses().wagers && (
+          <li>
+            Private terms: from then on, other members lock new ones with this key. A device that does not have this key
+            cannot open those.
+          </li>
+        )}
         <li>
           Your other devices do not switch by themselves. Those with this version of FairWins or a later one notice that
-          another key is registered, and warn you or stop to ask. One with an older version can go on opening the earlier
-          key and its Bitcoin wallet without a warning. To use this key there, restore it from its phrase.
+          another key is registered, and warn you or stop to ask. One with an older version can go on {copy.usingEarlier}{' '}
+          without a warning. To use this key there, restore it from its phrase.
         </li>
         {registration.left.length > 0 && <LeftBehind networks={registration.left} />}
       </ul>
@@ -72,7 +77,8 @@ function otherKeyLine({ network, seedId }, saved) {
   const which = seedId ? `${keyName(seedId)} is` : 'Another encryption key is'
   const here = saved.some((k) => k.seedId === seedId && seedId)
   return (
-    `${which} registered for your account on ${network}. Other members lock private terms with that one. ` +
+    `${which} registered for your account on ${network}. ` +
+    (offeredKeyUses().wagers ? 'Other members lock private terms with that one. ' : '') +
     (here
       ? 'To use it here, choose Switch beside it.'
       : 'If you switched on another device, restore that key here from its phrase.')
@@ -139,7 +145,7 @@ export default function KeyRegistrationStatus({ account, keys, switchedAway }) {
     ...sent.map((s) => sentLine(s, { checks, inUse })),
     ...where('differs').map((c) => otherKeyLine(c, keys.saved)),
     ...(status && nowhere && switchedAway && unread.length === 0
-      ? ['The key in use here is not registered, so your other devices do not know about it. They may open another key and its Bitcoin wallet.']
+      ? [`The key in use here is not registered, so your other devices do not know about it. They may ${keyUseCopy().useAnother}.`]
       : []),
     ...(unchecked ? [unchecked] : []),
     ...(unread.length > 0 ? [`We could not check which key is registered on ${list(unread)}.`] : []),

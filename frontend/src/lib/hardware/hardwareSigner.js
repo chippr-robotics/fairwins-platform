@@ -54,6 +54,7 @@ import {
 } from 'viem'
 import { getAddress } from '../evm/address'
 import { primaryTypeOf } from '../evm/typedData'
+import { broadcastSigned } from '../chains/broadcastOutcome'
 import { getPublicClient } from '../chains/publicClient'
 import { providerLike, waitForReceipt } from '../chains/ethersCompat'
 import { changedField } from '../chains/pinnedFields'
@@ -307,7 +308,7 @@ export class HardwareSigner {
       )
     }
     const serialized = await this.signTransaction({ ...request, from: undefined })
-    const hash = await this.client.sendRawTransaction({ serializedTransaction: serialized })
+    const hash = await broadcastSigned(this.client, serialized)
     // Spec 111: a vendor that keeps its own signing log (Sigil's disk usage log) is told which
     // transaction the signature became. Best-effort and not awaited: it can never delay or undo
     // a broadcast that has already happened.

@@ -78,8 +78,9 @@ vi.mock('../../../lib/recovery/legacyKeys', async (importOriginal) => ({
 }))
 
 import LegacyKeyRecoveryPanel from '../LegacyKeyRecoveryPanel'
-import { describeEarlier, shortAddr } from '../sweepCopy'
-import { STORE_KEY, listUnconfirmed, rememberTransfer } from '../../../lib/recovery/unconfirmedTransfers'
+import { describeEarlier, shortAddr, stopWaitingTerms, UNSAVED } from '../sweepCopy'
+import { webLocks } from '../../../test/fixtures/webLocks'
+import { STORE_KEY, forgetTransfers, listUnconfirmed, rememberTransfer } from '../../../lib/recovery/unconfirmedTransfers'
 
 /** A quote as the library answers it. `fee: null` is an asset the network gave no usable fee for; a fourth entry is its `blocked`. */
 const quoteOf = (...rows) => {
@@ -154,10 +155,28 @@ describe('describeEarlier — another destination is entered now', () => {
     expect(say('sent', '')).toBe(`${SENT} It went to 0xABAB…ABAB.`)
   })
 
-  it('says a transfer the browser could not save is lost on a reload', () => {
-    const said = describeEarlier({ asset: { symbol: 'USDC' }, state: 'waiting', to, unsaved: true }, to)
-    expect(said).toMatch(/this page will not remember it after a reload/)
-    expect(said).not.toMatch(/only this browser remembers/i)
+  const unsaved = (state, over) => describeEarlier({ asset: { symbol: 'USDC' }, state, to, unsaved: true, ...over }, to)
+  it.each([['waiting'], ['behind'], ['unread'], ['missing'], ['behind', { setAside: true }]])('says a transfer the browser could not save is lost on a reload: %s %o', (state, over) => {
+    expect(unsaved(state, over)).toContain(UNSAVED)
+    expect(unsaved(state, over)).not.toMatch(/only this browser remembers/i)
+  })
+  it.each(['sent', 'reverted', 'mined', 'closed'])('does not ask for the page to stay open once it is settled: %s', (state) => {
+    expect(unsaved(state)).not.toContain('reload')
+  })
+
+  it('always says where one goes that the member stopped waiting for', () => {
+    const said = describeEarlier({ asset: { symbol: 'USDC' }, state: 'behind', to, setAside: true }, to)
+    expect(said).toMatch(/^You stopped waiting for an earlier USDC transfer\. It can still go through, so do not send more USDC to this account/)
+    expect(said).toMatch(/ If the earlier one goes through, it goes to 0xABAB…ABAB\.$/)
+  })
+
+  it('tells what stopping means before it is done: where it goes, a fee, more funds, and another asset', () => {
+    const terms = stopWaitingTerms({ asset: { symbol: 'USDC' }, to }).join('\n')
+    for (const said of [/may still go through later\. If it does, it goes to 0xABAB…ABAB/, /and the new transfer goes through, it takes all the USDC this account holds\. The earlier one then finds nothing to move\. It can still cost this account a network fee\. If the new one does not go through, the earlier one can still move the USDC\./,
+      /If more USDC arrives .*can send it to 0xABAB…ABAB\. Do not send more USDC/, /take the place of one of the new ones/, /We keep the record/]) expect(terms).toMatch(said)
+    expect(terms).not.toMatch(/nonce/i)
+    const coin = stopWaitingTerms({ asset: { symbol: 'POL', kind: 'native' }, to }).join('\n')
+    expect(coin).toContain('and the new transfer goes through, it takes all the POL this account holds, except what is kept for the network fee. The earlier one then usually finds too little to move. If the new one does not go through')
   })
 })
 
@@ -375,9 +394,9 @@ describe('LegacyKeyRecoveryPanel', () => {
   })
 
   let panel
-  const checkBalances = async (user) => {
+  const checkBalances = async (user, props) => {
     lib.encryptLegacySecret.mockResolvedValue({ v: 1, address: LEGACY_ADDR, importedAt: 1, ct: 'x' })
-    panel = renderPanel()
+    panel = renderPanel(props)
     await importToSaved(user)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move funds' }))
     await user.click(screen.getByRole('button', { name: 'Check balances' }))
@@ -778,6 +797,152 @@ describe('LegacyKeyRecoveryPanel', () => {
         answers('waiting')
         await check()
         expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
+      })
+
+      describe('with another tab at work on the same account', () => {
+        const NAME = `fairwins:legacy-sweep:${LEGACY_ADDR}:137`
+        const ready = async (locks) => {
+          lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+          await checkBalances(userEvent.setup(), { deps: { locks } })
+          await screen.findByText('Network fee limit')
+          await userEvent.click(screen.getByRole('button', { name: 'Transfer all' }))
+        }
+
+        it('signs nothing while that one is sending, and says so', async () => {
+          const locks = webLocks()
+          locks.held.add(NAME)
+          await ready(locks)
+          expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Another transfer from this account is under way in this browser, maybe in another tab or window. Nothing has been sent from here. Wait until that one has finished, then check balances again.')
+          expect(lib.sweepAllAssets).not.toHaveBeenCalled()
+          expect(screen.getByRole('button', { name: 'Transfer all' })).toBeDisabled()
+        })
+
+        it('reads what is remembered only once it has the lock', async () => {
+          const locks = webLocks()
+          const request = locks.request.bind(locks)
+          // The other tab finished between this tap and the lock.
+          locks.request = async (...args) => { rememberTransfer(DEST, fact); return request(...args) }
+          await ready(locks)
+          expect(await screen.findByRole('alert')).toHaveTextContent('An earlier transfer from this account is not confirmed yet. Nothing has been sent.')
+          expect(lib.sweepAllAssets).not.toHaveBeenCalled()
+        })
+
+        it('holds the lock until its own sweep is over', async () => {
+          const locks = webLocks()
+          let finish
+          lib.sweepAllAssets.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+          await ready(locks)
+          expect([...locks.held]).toEqual([NAME])
+          await act(async () => finish([]))
+          expect(locks.held.size).toBe(0)
+        })
+      })
+
+      it('says at the uncertain outcome that the browser could not save it', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const full = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem').mockImplementation(() => { throw new Error('full') })
+        const own = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full') })
+        const hash = '0x' + '5a'.repeat(32)
+        await transfer([{ ...open, txHash: hash }])
+        expect(await screen.findByText(/could not tell/)).toHaveTextContent(UNSAVED)
+        full.mockRestore()
+        own.mockRestore()
+        forgetTransfers(DEST, [hash]) // kept in the page's memory, which outlives a test
+      })
+
+      it('does not say so of one it saved', async () => {
+        await transfer([open])
+        expect(await screen.findByText(/could not tell/)).not.toHaveTextContent('reload')
+        expect(screen.queryByText(/earlier USDC transfer/), 'it is this one, and not an earlier one').not.toBeInTheDocument()
+      })
+
+      describe('the way out of one that stays behind', () => {
+        const STOP = { name: 'Stop waiting for this transfer' }
+        const behind = async (hash) => {
+          rememberTransfer(DEST, { ...fact, txHash: hash })
+          answers('behind')
+          lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+          await checkBalances(userEvent.setup())
+          return screen.findByRole('button', STOP)
+        }
+        const sweepButton = () => screen.getByRole('button', { name: 'Transfer all' })
+
+        it('asks first, and changes nothing when the member keeps waiting', async () => {
+          await userEvent.click(await behind('0x' + '61'.repeat(32)))
+          const terms = screen.getByRole('group', { name: 'Before you stop waiting' })
+          expect(terms).toHaveTextContent(`it goes to ${shortAddr(DEST)}`)
+          expect(within(terms).getByRole('list')).toHaveFocus()
+          expect(sweepButton()).toBeDisabled()
+          await userEvent.click(within(terms).getByRole('button', { name: 'Keep waiting' }))
+          expect(sweepButton()).toBeDisabled()
+          expect(remembered()[0]).not.toHaveProperty('setAside')
+        })
+
+        it('then offers the transfer, keeps the record, and goes on checking it after a reload', async () => {
+          const hash = '0x' + '62'.repeat(32)
+          await userEvent.click(await behind(hash))
+          await userEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+          expect(screen.getByText(/^You stopped waiting for an earlier USDC transfer/)).toBeInTheDocument()
+          expect(sweepButton()).toBeEnabled()
+          expect(remembered()).toMatchObject([{ txHash: hash, setAside: true }])
+          lib.sweepAllAssets.mockResolvedValue([])
+          await userEvent.click(sweepButton())
+          expect(lib.sweepAllAssets).toHaveBeenLastCalledWith(expect.objectContaining({ unconfirmed: [expect.objectContaining({ txHash: hash, setAside: true })] }))
+          expect(remembered(), 'not forgotten by sending').toHaveLength(1)
+          cleanup()
+          lib.store.clear()
+          await checkBalances(userEvent.setup())
+          expect(await screen.findByText(/^You stopped waiting for an earlier USDC transfer/)).toBeInTheDocument()
+          expect(screen.queryByRole('button', STOP)).not.toBeInTheDocument()
+          answers('waiting')
+          await check()
+          expect(await screen.findByText(/^An earlier USDC transfer is not confirmed yet/)).toBeInTheDocument()
+          expect(sweepButton(), 'it turned up, so it holds up the next one again').toBeDisabled()
+        })
+
+        // `sent` holds the nonces the new sweep's transfers went through at.
+        it.each([
+          ['says so once more', [5, 6], 'sent', 1, 'c5'],
+          ['says nothing when one of them took its place', [6, 7], 'sent', 0, 'c6'],
+          ['says so beside a result that is not complete', [5], 'failed', 1, 'c7'],
+        ])('after a sweep that moved something, %s', async (_what, nonces, last, times, byte) => {
+          const hash = '0x' + byte.repeat(32) // its own: a mark outlives a test
+          await userEvent.click(await behind(hash))
+          await userEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+          const results = nonces.map((nonce) => ({ asset: COIN, status: 'sent', txHash: `0x${String(nonce).repeat(64)}`, nonce }))
+          if (last === 'failed') results.push({ asset: USDC, status: 'failed', reason: 'failed' })
+          lib.sweepAllAssets.mockImplementation(async ({ onSigned, onProgress }) => {
+            for (const o of results) { if (o.txHash) onSigned(o); onProgress(o) }
+            return results
+          })
+          await userEvent.click(sweepButton())
+          if (last === 'sent') await screen.findByText('✓ Funds moved to your smart account.')
+          else await screen.findByText(/^Not everything was moved/)
+          const said = screen.queryAllByText(/^You stopped waiting for an earlier USDC transfer\. It can still go through/)
+          expect(said).toHaveLength(times)
+          if (times) expect(said[0]).toHaveTextContent(`it goes to ${shortAddr(DEST)}.`)
+        })
+
+        it.each(['waiting', 'unread', 'missing'])('is not offered while it is %s', async (state) => {
+          rememberTransfer(DEST, { ...fact, txHash: '0x' + '63'.repeat(32) })
+          answers(state)
+          lib.quoteAllAssets.mockResolvedValue(quoteOf(['MATIC', 10n ** 17n, 1n]))
+          await checkBalances(userEvent.setup())
+          await screen.findByText(/earlier USDC transfer/)
+          expect(screen.queryByRole('button', STOP)).not.toBeInTheDocument()
+        })
+
+        it('has no accessibility violations while it asks', async () => {
+          await userEvent.click(await behind('0x' + '64'.repeat(32)))
+          expect(await axe(document.body)).toHaveNoViolations()
+        })
+      })
+
+      it('says nothing of an earlier transfer when funds moved and none was set aside', async () => {
+        await transfer([{ ...open, status: 'sent' }])
+        await screen.findByText('✓ Funds moved to your smart account.')
+        expect(screen.queryByText(/earlier USDC transfer/)).not.toBeInTheDocument()
       })
 
       it('says nothing when the store is damaged', async () => {

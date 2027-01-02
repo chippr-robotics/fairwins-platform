@@ -14,6 +14,8 @@ import NativeCapabilityNotice from '../native/NativeCapabilityNotice'
 import AccordionSection from './AccordionSection'
 import ActionSheet from './ActionSheet'
 import KeyRegistrationStatus, { LeftBehind, RegistrationTerms, SEEN_BY } from './KeyRegistrationStatus'
+import { keyUseCopy } from './keyUseCopy'
+import { offeredKeyUses } from '../../lib/passkey/keyUses'
 import { registerLabel } from './registerLabel'
 import './EncryptionPhrasePanel.css'
 
@@ -71,17 +73,16 @@ function messageFor(err) {
  */
 const takeFocus = (el) => el?.focus()
 
-const NO_BITCOIN_CHECK = 'We cannot check your Bitcoin wallet. Compare its addresses with ones you know.'
-
 function CheckLines({ checks }) {
   return checks.map((c) => <li key={`${c.kind}:${c.network ?? ''}`}>{checkLine(c)}</li>)
 }
 
 function Checks({ checks }) {
+  const { bitcoinUnchecked } = keyUseCopy()
   return (
     <ul className="action-sheet__list">
       <CheckLines checks={checks} />
-      <li>{NO_BITCOIN_CHECK}</li>
+      {bitcoinUnchecked && <li>{bitcoinUnchecked}</li>}
     </ul>
   )
 }
@@ -107,13 +108,12 @@ function UnregisteredTerms({ prepared }) {
       <p className="action-sheet__text">If you do:</p>
       <ul className="action-sheet__list">
         <li>
-          Your other devices do not learn of it. They may still open the earlier key and its Bitcoin wallet, without a
-          warning.
+          Your other devices do not learn of it. They may still {keyUseCopy().useEarlier}, without a warning.
         </li>
         {other.length > 0 && (
           <li>
-            The key registered on {other.join(' and ')} stays registered. Other members keep locking private terms with
-            that one.
+            The key registered on {other.join(' and ')} stays registered.
+            {offeredKeyUses().wagers && ' Other members keep locking private terms with that one.'}
           </li>
         )}
         <li>When this key can be registered, you can do it on the Encryption key phrase card.</li>
@@ -150,7 +150,7 @@ function SavedKeys({ keys, onSwitch }) {
   if (keys.saved.length === 0) return null
   // The key a passkey makes is set aside unused when it does not fit what the account shows (B-040).
   const intro = keys.inUse
-    ? 'This passkey has more than one encryption key here. The one in use locks new things and opens your Bitcoin wallet.'
+    ? `This passkey has more than one encryption key here. ${keyUseCopy().inUse}`
     : 'No key is in use here yet. Choose Switch to compare a saved key with what your account has published. You decide after that.'
   return (
     <div className="encryption-phrase__saved">
@@ -205,6 +205,8 @@ function SwitchSide({ title, side, children }) {
 
 function SwitchReview({ prepared, registered }) {
   const { registration } = prepared
+  const { bitcoin, backup, wagers } = offeredKeyUses()
+  const copy = keyUseCopy()
   return (
     <>
       <p key="review" className="action-sheet__text" role="status" tabIndex={-1} ref={takeFocus}>
@@ -222,19 +224,27 @@ function SwitchReview({ prepared, registered }) {
       </div>
       <p className="action-sheet__text">What changes in this browser:</p>
       <ul className="action-sheet__list">
-        <li>
-          Bitcoin: your wallet closes. Unlock it again to open the other key’s wallet. Any bitcoin in the current
-          wallet stays there. Switch back to use it.{' '}
-          {NO_BITCOIN_CHECK}
-        </li>
-        <li>
-          Backup: new backups are locked with the other key. It cannot replace a backup it does not open.
-        </li>
-        <li>
-          Private terms and saved codes: new ones you lock use the other key. Older ones still open while both keys are
-          saved here.
-        </li>
-        <li>FairWins tabs already open in this browser close their Bitcoin wallet and ask for your passkey again.</li>
+        {bitcoin && (
+          <li>
+            Bitcoin: your wallet closes. Unlock it again to open the other key’s wallet. Any bitcoin in the current
+            wallet stays there. Switch back to use it. {copy.bitcoinUnchecked}
+          </li>
+        )}
+        {backup && (
+          <li>
+            Backup: new backups are locked with the other key. It cannot replace a backup it does not open.
+          </li>
+        )}
+        {wagers && (
+          <li>
+            Private terms and saved codes: new ones you lock use the other key. Older ones still open while both keys are
+            saved here.
+          </li>
+        )}
+        {!bitcoin && !backup && !wagers && (
+          <li>New data you lock uses the other key. Older data still opens while both keys are saved here.</li>
+        )}
+        <li>{copy.tabs}</li>
         {registration.state === 'registered' && registration.left.length > 0 && <LeftBehind networks={registration.left} />}
       </ul>
       {registration.state === 'needed' && (
@@ -259,13 +269,13 @@ function switchedLine({ prepared, registered, unsettled }) {
   }
   if (unsettled) {
     return (
-      ' We do not know yet whether it was registered. Until it is, your other devices may still open the earlier key and ' +
-      'its Bitcoin wallet. The Encryption key phrase card shows when it is confirmed.'
+      ` We do not know yet whether it was registered. Until it is, your other devices may still ${keyUseCopy().useEarlier}. ` +
+      'The Encryption key phrase card shows when it is confirmed.'
     )
   }
   return (
-    ' It is not registered, so your other devices do not know about it. They may still open the earlier key and its ' +
-    'Bitcoin wallet. When it can be registered, you can do it on the Encryption key phrase card.'
+    ` It is not registered, so your other devices do not know about it. They may still ${keyUseCopy().useEarlier}. ` +
+    'When it can be registered, you can do it on the Encryption key phrase card.'
   )
 }
 
@@ -301,6 +311,7 @@ export default function EncryptionPhrasePanel() {
   const setAside = Boolean(madeKey) && !keys?.inUse && Boolean(keys?.saved.some((k) => k.seedId === madeKey))
   const makesKeyInUse = makes && Boolean(keys) && !setAside && (!keys.inUse || (Boolean(madeKey) && keys.inUse.seedId === madeKey))
   const differs = checks?.some((c) => c.state === 'differs')
+  const copy = keyUseCopy()
 
   const close = () => {
     setSheet(null)
@@ -373,11 +384,11 @@ export default function EncryptionPhrasePanel() {
     <>
       <AccordionSection id="encryption-phrase" title="Encryption key phrase" summary="Move your encryption key to another device">
         <p className="section-description">
-          Your encryption key opens your Bitcoin wallet, your encrypted backup and your private wager terms.{' '}
+          {copy.opens}{' '}
           {makesKeyInUse
-            ? 'Your passkey makes it, on any device where the passkey syncs and that supports this. Anyone who has the ' +
-              'passkey can open them too, and removing the passkey from your account does not undo that. Write the key ' +
-              'down as 28 words in case you lose the passkey.'
+            ? `Your passkey makes it, on any device where the passkey syncs and that supports this. ${copy.holders}, ` +
+              'and removing the passkey from your account does not undo that. Write the key down as 28 words in case ' +
+              'you lose the passkey.'
             : setAside
               ? 'This browser has none in use. Your account may use a different key from the one your passkey makes, so ' +
                 'that one was not used. Restore the other key from its phrase, or compare the saved key below.'
@@ -386,9 +397,8 @@ export default function EncryptionPhrasePanel() {
         </p>
         {makes && !makesKeyInUse && (
           <p className="section-description">
-            Your passkey also makes a key by itself{madeKey ? `, ${keyName(madeKey)}` : ''}. Anyone who has the passkey can
-            open that key’s Bitcoin wallet and the data locked with it, and removing the passkey from your account does
-            not undo that.
+            Your passkey also makes a key by itself{madeKey ? `, ${keyName(madeKey)}` : ''}. {copy.madeKeyHolders}, and
+            removing the passkey from your account does not undo that.
           </p>
         )}
         {makesKeyInUse && keys.inUse && (
@@ -461,8 +471,7 @@ export default function EncryptionPhrasePanel() {
         ) : (
           <>
             <p className="action-sheet__warn">
-              Anyone with these words can take your Bitcoin and, with a copy of your encrypted data, read it. Make sure
-              nobody can see your screen. We never ask you for them.
+              {copy.words} Make sure nobody can see your screen. We never ask you for them.
             </p>
             <p className="action-sheet__text">
               They do not restore your passkey or the account itself. For that, add a second passkey or link a wallet.
@@ -513,9 +522,8 @@ export default function EncryptionPhrasePanel() {
             <Checks checks={checks} />
             {differs && (
               <p className="action-sheet__warn">
-                This account has also used another encryption key. If you restore this one here, this browser uses it for
-                Bitcoin, backup and private terms, unless it already uses another. What the other key locked stays
-                locked.
+                This account has also used another encryption key. If you restore this one here, {copy.restoreOther},
+                unless it already uses another. What the other key locked stays locked.
               </p>
             )}
             {problem}
@@ -609,7 +617,7 @@ export default function EncryptionPhrasePanel() {
               <p className="action-sheet__warn" role="alert" tabIndex={-1} ref={takeFocus}>
                 {notRegistered.message} This browser has not switched.
                 {notRegistered.code !== 'changed' &&
-                  ' You can also switch this browser only. Your other devices may then still open the earlier key and its Bitcoin wallet, without a warning.'}
+                  ` You can also switch this browser only. Your other devices may then still ${copy.useEarlier}, without a warning.`}
               </p>
             )}
             {unsettled && (

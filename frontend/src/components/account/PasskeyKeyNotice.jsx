@@ -3,6 +3,7 @@ import { useNotification } from '../../hooks/useUI'
 import { keyName } from '../../lib/passkey/keyName'
 import { onOtherKeyRegistered } from '../../lib/passkey/keyRegistration'
 import { onPasskeyKeyUsed } from '../../lib/passkey/passkeyKeyEvents'
+import { keyUseCopy } from './keyUseCopy'
 
 const madeByPasskey = ({ seedId }) => ({
   type: 'info',
@@ -14,8 +15,7 @@ const otherRegistered = ({ seedId, networks }) => ({
   type: 'warning',
   text:
     `Another encryption key is registered for your account on ${networks.join(' and ')}. This browser still uses ` +
-    `${keyName(seedId)}, so its Bitcoin wallet may not be the one you use on your other devices. To compare the ` +
-    'keys, open Recovery ▸ Encryption key phrase.',
+    `${keyName(seedId)}${keyUseCopy().notRegisteredHere} To compare the keys, open Recovery ▸ Encryption key phrase.`,
 })
 
 /**

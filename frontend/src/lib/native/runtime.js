@@ -13,6 +13,8 @@
  * the plugin is exactly how a dead button ships (constitution III).
  */
 import { Capacitor } from '@capacitor/core'
+import { isFeatureEnabled } from '../../config/tenant'
+import { opensBitcoin } from '../passkey/bitcoinUse'
 
 export const RUNTIMES = Object.freeze({
   WEB: 'web',
@@ -67,11 +69,22 @@ const NATIVE_PLUGIN_FOR = Object.freeze({
   [NATIVE_CAPABILITIES.DEEP_LINKS]: 'App',
 })
 
+/**
+ * What a passkey would unlock in this build. Nothing the tenant does not offer is named (B-123). Wagers are
+ * read from the tenant feature, which is what `keyUses.js` gets through the navigation: that is too much
+ * to load into this seam.
+ */
+function passkeyUnlocks() {
+  const named = [opensBitcoin() && 'Bitcoin', isFeatureEnabled('wagers') && 'private wagers'].filter(Boolean)
+  return named.length > 0 ? `${named.join(', ')} or encrypted data` : 'encrypted data'
+}
+
 const NATIVE_GAP_REASON = Object.freeze({
   [NATIVE_CAPABILITIES.PASSKEY_CEREMONY]:
     'This device cannot run the passkey sign-in ceremony (no platform passkey support in this app build or OS version).',
-  [NATIVE_CAPABILITIES.PASSKEY_PRF]:
-    'This app build cannot use a passkey to unlock Bitcoin, private wagers or encrypted data.',
+  get [NATIVE_CAPABILITIES.PASSKEY_PRF]() {
+    return `This app build cannot use a passkey to unlock ${passkeyUnlocks()}.`
+  },
   [NATIVE_CAPABILITIES.BLE]:
     'Bluetooth is not available in this app build on this device.',
   [NATIVE_CAPABILITIES.DEEP_LINKS]:
@@ -82,9 +95,9 @@ const NATIVE_GAP_REASON = Object.freeze({
  * The passkey plugin's iOS side has no PRF at all (read in 8.5.1, pinned by passkeyBridge.test.js), so
  * there it is a gap of the APP, whatever the passkey can do. Remove this when the plugin has it.
  */
-const IOS_PRF_GAP =
-  'In the iPhone and iPad app, a passkey cannot unlock Bitcoin, private wagers or encrypted data yet. Use the ' +
-  'website for these, in a browser and with a passkey that support them.'
+const iosPrfGap = () =>
+  `In the iPhone and iPad app, a passkey cannot unlock ${passkeyUnlocks()} yet. Use the website for ` +
+  (passkeyUnlocks() === 'encrypted data' ? 'this, in a browser and with a passkey that support it.' : 'these, in a browser and with a passkey that support them.')
 
 /**
  * Three-state capability read: `{ state: 'available' }` or
@@ -115,7 +128,7 @@ export function nativeCapability(name, {
     return available()
   }
 
-  if (name === NATIVE_CAPABILITIES.PASSKEY_PRF && getRuntime() === RUNTIMES.NATIVE_IOS) return unavailable(IOS_PRF_GAP)
+  if (name === NATIVE_CAPABILITIES.PASSKEY_PRF && getRuntime() === RUNTIMES.NATIVE_IOS) return unavailable(iosPrfGap())
 
   return isPluginAvailable(NATIVE_PLUGIN_FOR[name])
     ? available()

@@ -1,6 +1,6 @@
 import { inIosApp } from './native/support/iosApp'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import WalletPage from '../pages/WalletPage'
 import { WalletContext, UIContext } from '../contexts'
@@ -521,7 +521,24 @@ describe('WalletPage — creating a first encryption key', () => {
     ])
   })
 
+  it.each([['the first-time question', []], ['the passkey question', PASSKEY]])('%s names Bitcoin without the feature where a gateway is set', async (_which, about) => {
+    const words = (sheet) => [...sheet.querySelectorAll('p')].map((p) => p.textContent)
+    const offered = words(await ask(...about))
+    cleanup()
+    tenant.bitcoin = false
+    vi.stubEnv('VITE_BITCOIN_GATEWAY_URL', 'https://gateway.example')
+    try {
+      expect(words(await ask(...about))).toEqual(offered)
+      expect(offered.join(' ')).toMatch(/Bitcoin wallet/)
+    } finally {
+      tenant.bitcoin = true
+      vi.unstubAllEnvs()
+    }
+  })
+
   it.each([['the first-time question', []], ['the passkey question', PASSKEY]])('%s names neither Bitcoin nor backup where neither is offered', async (_which, about) => {
+    vi.stubEnv('VITE_BITCOIN_GATEWAY_URL', '')
+    vi.stubEnv('VITE_RELAYER_URL', '')
     tenant.bitcoin = false
     backupOffered.value = false
     try {
@@ -529,6 +546,7 @@ describe('WalletPage — creating a first encryption key', () => {
       expect(sheet).not.toHaveTextContent(/bitcoin|backup/i)
       if (about.length) expect(sheet).toHaveTextContent(/Anyone who has this passkey can open your encrypted data\./)
     } finally {
+      vi.unstubAllEnvs()
       tenant.bitcoin = true
       backupOffered.value = true
     }

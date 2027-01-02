@@ -885,13 +885,16 @@ async function readEnding(client, hash, transaction) {
  * - `unread`: the network did not say.
  * - `behind`: the network has no record of it, and counts fewer transactions from this account than came
  *   before it. Either this node is behind, or one before it was dropped. A transfer signed at its nonce
- *   would wait behind that gap and could go through much later.
+ *   would wait behind that gap and could go through much later. If one before it was dropped, this never
+ *   clears by itself, so the member can set such a transfer aside (`setAside`). Then it holds nothing up
+ *   while it is `behind`, and the sweep starts at the network's own count. Any other answer about it counts
+ *   as it does for the rest.
  *
  * It can be sent again:
  * - `missing`: the network has no record of it, nothing holds its nonce, and its nonce is the next one. It
  *   could still turn up, so the next transfer is signed at that same nonce, and at most one of the two can
- *   go through. One further on is `missing` too when such a one is there: the sweep starts at the lowest
- *   and signs one after another, so there is no gap before it.
+ *   go through. One further on is `missing` too when every nonce from there up to it belongs to one that
+ *   is: the sweep starts at the lowest and signs one after another, so there is no gap before it.
  *
  * It is settled: `sent`, `reverted`, `mined` (its receipt does not say which), or `closed` (not found, and
  * its nonce is used, so if it is not mined already it never will be).
@@ -917,17 +920,20 @@ export async function checkUnconfirmed({ from, chainId, client, transfers }) {
     }
   }
   const checked = await Promise.all(transfers.map(async (t) => ({ ...t, state: await stateOf(t) })))
-  const startsAtTheCount = checked.some((t) => t.state === 'missing')
-  return checked.map((t) => (t.state === 'behind' && startsAtTheCount ? { ...t, state: 'missing' } : t))
+  const noGapBefore = new Set(checked.filter((t) => t.state === 'missing').map((t) => t.nonce))
+  for (const { nonce } of checked.filter((t) => t.state === 'behind').sort((a, b) => a.nonce - b.nonce)) {
+    if (noGapBefore.has(nonce - 1)) noGapBefore.add(nonce)
+  }
+  return checked.map((t) => (t.state === 'behind' && noGapBefore.has(t.nonce) ? { ...t, state: 'missing' } : t))
 }
 
 const HOLDS_UP = new Set(['waiting', 'unread', 'behind'])
 
 /** Whether a transfer `checkUnconfirmed` answered for rules out sending anything now. */
-export const holdsUpTransfers = ({ state }) => HOLDS_UP.has(state)
+export const holdsUpTransfers = ({ state, setAside }) => HOLDS_UP.has(state) && !(state === 'behind' && setAside)
 
 /** Whether it can still go through, so it has to be remembered. */
-export const isUnsettled = (transfer) => holdsUpTransfers(transfer) || transfer.state === 'missing'
+export const isUnsettled = ({ state }) => HOLDS_UP.has(state) || state === 'missing'
 
 /**
  * Sweep ALL supported assets held by the legacy key to `to`. Transfers each
@@ -953,9 +959,9 @@ export const isUnsettled = (transfer) => holdsUpTransfers(transfer) || transfer.
  *
  * @param {object} args
  * @param {object} args.quoted - the quote on screen when the member confirmed
- * @param {Array<{ asset: object, txHash: string, nonce: number }>} [args.unconfirmed] - transfers from this
- *   account that an earlier sweep left `uncertain`. Nothing is signed while one of them holds up the sweep,
- *   and the first transfer is signed at the lowest nonce of those that are `missing`
+ * @param {Array<{ asset: object, txHash: string, nonce: number, setAside?: boolean }>} [args.unconfirmed] -
+ *   transfers from this account that an earlier sweep left `uncertain`. Nothing is signed while one of them
+ *   holds up the sweep, and the first transfer is signed at the lowest nonce of those that are `missing`
  * @param {(signed: { asset: object, txHash: string, nonce: number }) => void} [args.onSigned] - called when a
  *   transfer is signed, before it is sent, so that it can be written down first. The outcome of that same
  *   asset is the next `onProgress`
@@ -1028,6 +1034,8 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
    * is what makes the new transfer and the earlier one unable to both go through.
    */
   const missing = earlier.filter((t) => t.state === 'missing')
+  // These can turn up while we send. One `behind` is here only when the member set it aside.
+  const mayTurnUp = earlier.filter(isUnsettled)
   let nonce = missing.length
     ? Math.min(...missing.map((t) => t.nonce))
     : await publicClient.getTransactionCount({ address: from, blockTag: 'pending' })
@@ -1064,10 +1072,10 @@ export async function sweepAllAssets({ kind, secret, to, chainId, client, regist
       coinSpent += coinSpentBy(tx, receipt, price, l1Fee)
     }
     if (outcome.status === 'uncertain' && !mined) halted = true
-    if (nonceHeld && missing.length) {
+    if (nonceHeld && mayTurnUp.length) {
       // An earlier transfer turned up after all. Those below this nonce have been replaced by this sweep.
       halted = true
-      const held = missing.find((t) => t.nonce >= nonce && isSameAsset(t.asset, asset))
+      const held = mayTurnUp.find((t) => t.nonce >= nonce && isSameAsset(t.asset, asset))
       if (held) return { status: 'uncertain', error: EARLIER_HELD, txHash: held.txHash, nonce: held.nonce }
     }
     return outcome

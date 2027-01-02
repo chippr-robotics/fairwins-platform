@@ -894,6 +894,58 @@ describe('a transfer an earlier sweep could not confirm', () => {
     expect(node.sent).toEqual([])
   })
 
+  const at = (nonce, over = {}) => ({ ...EARLIER, nonce, txHash: `0x${String(nonce).padStart(2, '0').repeat(32)}`, ...over })
+
+  it('sends again only where there is no gap: with 7 and 10 open and a count of 7, 10 holds it up', async () => {
+    const node = asked({ used: 7 })
+    const states = await checkUnconfirmed({ from: LEGACY_ADDR, chainId: 1, client: node.client, transfers: [at(10), at(7)] })
+    expect(states.map((t) => [t.nonce, t.state])).toEqual([[10, 'behind'], [7, 'missing']])
+    await expect(retry(node, [at(10), at(7)])).rejects.toThrow('Nothing has been sent.')
+    expect(node.sent).toEqual([])
+  })
+
+  it('follows a whole run of them, in any order, up to the first gap', async () => {
+    const transfers = [at(9), at(11), at(7), at(8)]
+    const states = await checkUnconfirmed({ from: LEGACY_ADDR, chainId: 1, client: asked({ used: 7 }).client, transfers })
+    expect(states.map((t) => t.state)).toEqual(['missing', 'behind', 'missing', 'missing'])
+  })
+
+  describe('the member stopped waiting for one that is behind', () => {
+    const aside = (nonce, over) => at(nonce, { setAside: true, ...over })
+
+    it('starts at the network’s own count, and takes all there is of the asset', async () => {
+      const node = asked({ used: 5 })
+      expect((await retry(node, [aside(7)])).map((o) => o.status)).toEqual(['sent', 'sent'])
+      expect(node.sent.map((t) => t.nonce)).toEqual([5, 6])
+      expect(node.sent[0].call.args[1]).toBe(5n)
+      expect(node.balances[USDC], 'nothing is left for the earlier one to move').toBe(0n)
+    })
+
+    it.each([
+      ['it turns up, not mined', { found: pending }, [{ ...EARLIER, setAside: true }]],
+      ['something holds its nonce', { used: 5, pending: 8 }, [aside(7)]],
+      ['the network does not answer', { used: lost }, [aside(7)]],
+      ['another one was not set aside', { used: 5 }, [aside(7), at(9)]],
+    ])('still signs nothing when %s', async (_why, says, transfers) => {
+      const node = asked(says)
+      await expect(retry(node, transfers)).rejects.toThrow('Nothing has been sent.')
+      expect(node.sent).toEqual([])
+    })
+
+    it('takes its place instead once its nonce is the next one', async () => {
+      const node = asked({ used: 7 })
+      await retry(node, [aside(7)])
+      expect(node.sent.map((t) => t.nonce)).toEqual([7, 8])
+    })
+
+    it('is uncertain, with the earlier hash, when it turns up as the sweep reaches its nonce', async () => {
+      const node = asked({ used: 5, refuse: 'replacement transaction underpriced', refuseFrom: 1, balances: { [DAI]: 5n } })
+      const outcomes = await retry(node, [aside(6, { asset: { kind: 'erc20', address: DAI, symbol: 'DAI' } })])
+      expect(outcomes.map((o) => o.status)).toEqual(['sent', 'uncertain', 'skipped'])
+      expect(outcomes[1]).toMatchObject({ txHash: at(6).txHash, nonce: 6 })
+    })
+  })
+
   describe('remembered by this browser', () => {
     const OWNER = '0x' + 'e'.repeat(40)
     beforeEach(() => localStorage.clear())

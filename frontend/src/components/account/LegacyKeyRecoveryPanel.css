@@ -243,6 +243,15 @@
   margin: 0 0 12px;
 }
 
+.lkr-notice p {
+  margin: 0;
+}
+
+.lkr-notice ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
 .lkr-notice--error {
   border: 1px solid var(--danger-color);
   color: var(--danger-color);

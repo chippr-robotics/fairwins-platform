@@ -1,7 +1,7 @@
 /** What a browser remembers of a recovered account's unfinished transfers (B-118). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { STORE_KEY, MAX_TRANSFERS, listUnconfirmed, rememberTransfer, forgetTransfers } from '../../lib/recovery/unconfirmedTransfers'
+import { STORE_KEY, listUnconfirmed, rememberTransfer, forgetTransfers, setTransferAside } from '../../lib/recovery/unconfirmedTransfers'
 
 const OWNER = '0x' + 'A1'.repeat(20)
 const ACCOUNT = '0x' + 'f'.repeat(40)
@@ -65,24 +65,56 @@ describe('the store of unfinished transfers', () => {
     expect(listUnconfirmed(OWNER, AT).map((t) => t.txHash)).toEqual([hash(2)])
   })
 
-  it('is bounded, and the newest stay', () => {
-    const many = Array.from({ length: MAX_TRANSFERS + 3 }, (_, i) => fact({ txHash: hash(i + 1) }))
-    localStorage.setItem(DISK, JSON.stringify({ v: 1, transfers: many }))
-    expect(listUnconfirmed(OWNER, AT)).toHaveLength(MAX_TRANSFERS)
-    rememberTransfer(OWNER, fact({ txHash: hash(999) }))
-    expect(JSON.parse(localStorage.getItem(DISK)).transfers).toHaveLength(MAX_TRANSFERS)
-    expect(listUnconfirmed(OWNER, AT).at(-1).txHash).toBe(hash(999))
+  // A regular expression reads a list of one address as that address.
+  it.each(['account', 'to', 'txHash', 'token address', 'symbol'].flatMap((field) =>
+    [['a list', (v) => [v]], ['an object', (v) => ({ toString: () => v })], ['a number', () => 7]].map(([what, of]) => [field, what, of]),
+  ))('drops a record whose %s is %s', (field, _what, of) => {
+    const good = fact()
+    const asset = { ...USDC, ...(field === 'token address' && { address: of(USDC.address) }), ...(field === 'symbol' && { symbol: of('USDC') }) }
+    const bad = { ...good, asset, ...(field in good && { [field]: of(good[field]) }) }
+    localStorage.setItem(DISK, JSON.stringify({ v: 1, transfers: [bad, fact({ txHash: hash(2) })] }))
+    expect(listUnconfirmed(OWNER, AT).map((t) => t.txHash)).toEqual([hash(2)])
+    // Handed over directly, where an object still has its own way of becoming text.
+    rememberTransfer(OWNER, { ...bad, ...(field !== 'txHash' && { txHash: hash(3) }) })
+    expect(JSON.parse(localStorage.getItem(DISK)).transfers.filter((t) => t.txHash === hash(3))).toEqual([])
+  })
+
+  it('drops none, however many accounts and networks they are from', () => {
+    for (let i = 1; i <= 120; i += 1) rememberTransfer(OWNER, fact({ txHash: hash(i), chainId: i % 2 ? 1 : 137 }))
+    expect(listUnconfirmed(OWNER, { ...AT, chainId: 1 })).toHaveLength(60)
+    expect(listUnconfirmed(OWNER, AT)).toHaveLength(60)
+    expect(listUnconfirmed(OWNER, { ...AT, chainId: 1 })[0].txHash).toBe(hash(1))
+  })
+
+  it('keeps one the member stopped waiting for, marked, and the others unmarked', () => {
+    rememberTransfer(OWNER, fact({ txHash: hash(501) }))
+    rememberTransfer(OWNER, fact({ txHash: hash(502) }))
+    setTransferAside(OWNER, hash(501))
+    expect(JSON.parse(localStorage.getItem(DISK)).transfers.map((t) => t.setAside)).toEqual([true, undefined])
+    expect(listUnconfirmed(OWNER, AT).map((t) => t.setAside)).toEqual([true, undefined])
+  })
+
+  it('still knows after a reload that the member stopped waiting', () => {
+    localStorage.setItem(DISK, JSON.stringify({ v: 1, transfers: [{ ...fact({ txHash: hash(505) }), setAside: true }] }))
+    expect(listUnconfirmed(OWNER, AT)[0].setAside).toBe(true)
+  })
+
+  it.each([['"yes"'], ['1']])('takes no mark but true: %s', (mark) => {
+    localStorage.setItem(DISK, JSON.stringify({ v: 1, transfers: [{ ...fact({ txHash: hash(503) }), setAside: JSON.parse(mark) }] }))
+    expect(listUnconfirmed(OWNER, AT)[0]).not.toHaveProperty('setAside')
   })
 
   it('still remembers until a reload, and says so, when the browser will not store it', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem').mockImplementation(() => { throw new Error('full') })
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('full') })
-    rememberTransfer(OWNER, fact())
-    rememberTransfer(OWNER, fact())
+    rememberTransfer(OWNER, fact({ txHash: hash(504) }))
+    rememberTransfer(OWNER, fact({ txHash: hash(504) }))
     expect(localStorage.getItem(DISK)).toBeNull()
-    expect(listUnconfirmed(OWNER, AT)).toMatchObject([{ txHash: hash(1), unsaved: true }])
-    forgetTransfers(OWNER, [hash(1)])
+    expect(listUnconfirmed(OWNER, AT)).toMatchObject([{ txHash: hash(504), unsaved: true }])
+    setTransferAside(OWNER, hash(504))
+    expect(listUnconfirmed(OWNER, AT)).toMatchObject([{ txHash: hash(504), unsaved: true, setAside: true }])
+    forgetTransfers(OWNER, [hash(504)])
     expect(listUnconfirmed(OWNER, AT)).toEqual([])
   })
 

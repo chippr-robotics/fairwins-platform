@@ -15,6 +15,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { Wallet, Transaction, TypedDataEncoder, getAddress } from 'ethers'
 import { createPublicClient, custom, parseTransaction, keccak256, recoverTransactionAddress } from 'viem'
 import { HardwareSigner, yParityFrom, transactionTypeOf } from '../../lib/hardware/hardwareSigner'
+import { isIncompleteOutcome } from '../../lib/chains/receiptOutcome'
 import { HardwareWalletError } from '../../lib/hardware/errors'
 
 // Well-known hardhat test keys — nothing secret.
@@ -312,6 +313,28 @@ describe('sendTransaction', () => {
     expect(parsed.maxFeePerGas).toBeGreaterThan(0n)
     expect(tx.hash).toBe(keccak256(sent[0]))
     await expect(recoverTransactionAddress({ serializedTransaction: sent[0] })).resolves.toBe(wallet.address)
+  })
+
+  it.each([
+    ['the answer is lost', new Error('socket hang up'), false],
+    ['the node refuses it', Object.assign(new Error('transaction underpriced'), { code: -32000 }), true],
+  ])('says whether it may have gone out when %s', async (_what, thrown, refused) => {
+    const wallet = new Wallet(PK_A)
+    const { client } = makeNode()
+    const request = client.request
+    let raw
+    client.request = async (args, options) => {
+      if (args.method !== 'eth_sendRawTransaction') return request(args, options)
+      raw = args.params[0]
+      throw thrown
+    }
+    client.sendRawTransaction = ({ serializedTransaction }) => client.request({ method: 'eth_sendRawTransaction', params: [serializedTransaction] })
+    const signer = new HardwareSigner(sessionFor(wallet), { path: PATH, address: wallet.address }, { chainId: 137, client })
+    const error = await signer.sendTransaction({ to: TO, value: 5n, data: '0x' }).catch((e) => e)
+    expect(error.broadcast).toEqual({ hash: keccak256(raw), refused })
+    expect(isIncompleteOutcome(error)).toBe(!refused)
+    expect(error.message).toBe(refused ? 'transaction underpriced'
+      : `We could not confirm whether this transaction went through. Look for transaction ${keccak256(raw)} in a block explorer before you try again.`)
   })
 
   it('passes a pinned nonce and fee schedule through untouched', async () => {
