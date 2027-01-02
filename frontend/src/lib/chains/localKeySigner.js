@@ -42,13 +42,14 @@
  * with whatever produced the fixtures. The one-off probe that preceded it ran 300 phrases and
  * 500 keys; the committed suite is sized to stay a gate rather than a benchmark.
  */
-import { createWalletClient, custom, toHex } from 'viem'
+import { createWalletClient, custom, keccak256, toHex } from 'viem'
 import { privateKeyToAccount, mnemonicToAccount, createNonceManager } from 'viem/accounts'
 import { getTransactionCount } from 'viem/actions'
 import { getPublicClient } from './publicClient'
 import { providerLike, waitForReceipt } from './ethersCompat'
 import { primaryTypeOf } from '../evm/typedData'
 import { changedField } from './pinnedFields'
+import { watchBroadcast } from './broadcastOutcome'
 
 /**
  * viem's nonce manager with the zero case closed (see the header).
@@ -117,9 +118,9 @@ const refuse = (message) => {
  * `chainId` over the one asked for; it compares the two only for a wallet that signs for itself,
  * never for a local key. An answer can also replace gas and fees the caller pinned
  * (`pinnedFields.js`). So what is passed to `sendTransaction` is a request, and the transaction
- * handed here is the fact.
+ * handed here is the fact. `onSigned` is told the signed transaction, before it goes anywhere.
  */
-function accountForSend(account, chainId, asked) {
+function accountForSend(account, chainId, asked, onSigned) {
   const remedy = `so nothing has been signed. Check the RPC endpoint for chain ${chainId} in Network settings, then try again.`
   return {
     ...account,
@@ -131,7 +132,9 @@ function accountForSend(account, chainId, asked) {
       }
       const changed = changedField(asked, tx)
       if (changed) refuse(`The network connection changed the ${changed} of this transaction on chain ${chainId}, ${remedy}`)
-      return account.signTransaction(tx, options)
+      const raw = await account.signTransaction(tx, options)
+      onSigned(raw)
+      return raw
     },
   }
 }
@@ -213,6 +216,9 @@ export function localKeySigner({ account, chainId, client }) {
      * and its own fee schedule precisely so that what a leg can cost is knowable before it is
      * sent, and a populator that re-read either would undo the reserve those numbers were sized
      * from (spec 062, issues #1301/#1327).
+     *
+     * An error thrown after the transaction was signed carries `broadcast: { hash, refused }`.
+     * `refused` is false when the node may have the transaction all the same.
      */
     async sendTransaction(tx = {}) {
       const request = {
@@ -231,11 +237,15 @@ export function localKeySigner({ account, chainId, client }) {
           : {}),
         ...(tx.gasPrice != null ? { gasPrice: BigInt(tx.gasPrice) } : {}),
       }
-      const signingAccount = accountForSend(account, signingChainId, request)
+      let raw = null
+      const signingAccount = accountForSend(account, signingChainId, request, (signed) => { raw = signed })
+      const watch = watchBroadcast(publicClient, () => raw)
       const hash = await walletClient.sendTransaction({ ...request, account: signingAccount }).catch((error) => {
         // viem wraps what the account threw as "An error occurred"; the member needs the sentence.
-        throw refusals.has(error?.cause) ? error.cause : error
-      })
+        if (refusals.has(error?.cause)) throw error.cause
+        if (raw) error.broadcast = { hash: keccak256(raw), refused: watch.refused(error) }
+        throw error
+      }).finally(watch.stop)
       return {
         hash,
         // Carried so a caller can price what it sent without a receipt (`coinSpentBy`).

@@ -89,8 +89,8 @@ Produced by `quoteAllAssets` and consumed by `sweepAllAssets`.
 - **Holding** `{ asset, balance }` — `asset` is a `getPortfolioRegistry` descriptor
   (`{ kind, address|null, symbol, decimals, chainId }`); only non-zero balances are included.
 - **Quote** `{ holdings: Holding[], nativeGasReserve: bigint, hasNative: boolean }`.
-- **Outcome** `{ asset, status: 'sent'|'skipped'|'failed', txHash?, error? }[]` — one per holding,
-  order = ERC-20s then native.
+- **Outcome** `{ asset, status: 'sent'|'skipped'|'failed'|'uncertain', reason?, txHash?, error? }[]` — one
+  per holding, order = ERC-20s then native. `reason` codes: see `contracts/legacyKeys.md`.
 
 ## State transitions (import wizard)
 

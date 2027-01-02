@@ -2,22 +2,24 @@ import { describe, it, expect } from 'vitest'
 import { firstKeyWarning } from '../components/account/firstKeyCopy'
 
 describe('the new-key warning names only what the build offers', () => {
-  it('reads as it always has where Bitcoin and wagers are offered', () => {
-    expect(firstKeyWarning({ bitcoin: true, wagers: true })).toBe(
+  it('reads as it always has where everything is offered', () => {
+    expect(firstKeyWarning({ bitcoin: true, backup: true, wagers: true })).toBe(
       'If you have used Bitcoin, backup or private wagers with this account before, restore your key under Encryption key phrase, or go back to that device or browser. A new key opens a different, empty Bitcoin wallet and cannot read your earlier data.',
     )
   })
 
-  it('names no wager where none is offered', () => {
-    const text = firstKeyWarning({ bitcoin: true, wagers: false })
-    expect(text).toMatch(/^If you have used Bitcoin or backup with this account before/)
-    expect(text).not.toMatch(/wager/i)
-  })
-
-  it('names no Bitcoin wallet where Bitcoin is not offered', () => {
-    expect(firstKeyWarning({ bitcoin: false, wagers: false })).toBe(
-      'If you have used backup with this account before, restore your key under Encryption key phrase, or go back to that device or browser. A new key cannot read your earlier data.',
+  it.each([
+    [{ bitcoin: true, backup: true, wagers: false }, 'Bitcoin or backup'],
+    [{ bitcoin: true, backup: false, wagers: true }, 'Bitcoin or private wagers'],
+    [{ bitcoin: true, backup: false, wagers: false }, 'Bitcoin'],
+    [{ bitcoin: false, backup: true, wagers: true }, 'backup or private wagers'],
+    [{ bitcoin: false, backup: true, wagers: false }, 'backup'],
+    [{ bitcoin: false, backup: false, wagers: true }, 'private wagers'],
+    [{ bitcoin: false, backup: false, wagers: false }, 'an encryption key'],
+  ])('%o names %s', (offered, uses) => {
+    const loss = offered.bitcoin ? 'opens a different, empty Bitcoin wallet and cannot' : 'cannot'
+    expect(firstKeyWarning(offered)).toBe(
+      `If you have used ${uses} with this account before, restore your key under Encryption key phrase, or go back to that device or browser. A new key ${loss} read your earlier data.`,
     )
-    expect(firstKeyWarning({ bitcoin: false, wagers: true })).toMatch(/^If you have used backup or private wagers with/)
   })
 })

@@ -44,6 +44,44 @@ gateway — that composes existing subsystems.
   them, so the panel does not say the account has none. The sweep reads balances again: an asset that
   cannot be read then is a `failed` outcome, and the other assets still move. So "Funds moved" never
   appears over an asset nobody could read.
+- **"Funds moved" means everything that had a balance moved.** Every asset that was not sent carries a
+  code from `NOT_SENT` (`reason` on a `skipped` or `failed` outcome), and `components/account/sweepCopy.js`
+  turns the outcomes into the closing sentence: success, a partial result that names what stayed and
+  why, or "Nothing was moved". Do not read the `error` sentence to decide anything. An asset the
+  quote showed and that is empty when the sweep starts is `gone`: it is named, and the result is
+  partial. The quote is withdrawn once anything was sent, because its balances are no longer true.
+- **A transaction the node may have is never "failed".** After it is handed over there are three
+  answers. `sent`: its own receipt says success. `failed`: its own receipt says it reverted, or it was
+  refused. `uncertain`: everything else, such as a wait that timed out, a lost connection, "already
+  known", or another transaction mined at that nonce. The outcome carries `txHash` and `nonce`, and the
+  panel links to the transaction.
+- **A refusal takes two facts.** Every endpoint that was asked named a reason to refuse this
+  transaction, AND the node says it does not know the hash of what was signed (viem's
+  `TransactionNotFoundError`; any other answer to the lookup is not enough). `lib/chains/broadcastOutcome.js`
+  lists the codes that are a reason by themselves. `-32000` is not one of them: nodes also use it for
+  "request timed out", so it counts only with words that name a reason. An HTTP failure is never a
+  refusal, whatever its body says.
+- **An uncertain transfer ends the sweep**, unless it is known to be mined (a partly executed type 6
+  transaction). The rest are `not-tried` and nothing is signed for them: a transfer at the next nonce
+  could wait behind a gap and go through much later.
+- **Trying again after that** starts with "Check balances", which also asks about the unconfirmed
+  transfer (`checkUnconfirmed`). While the network still has it, or will not say, nothing can be sent,
+  and `sweepAllAssets` checks again itself before it signs. When the network has no record of it and
+  nothing holds its nonce (the `latest` and the `pending` counts are both at or below it), the next sweep
+  STARTS at that nonce, the lowest if there are several, never at the `pending` count. So at most one of
+  the two can be mined. Not found with the `pending` count past its nonce is `waiting`: something holds
+  that nonce in a mempool the lookup does not see, and it may be this transfer.
+- **A retry refused as a replacement** means the earlier transfer is still held somewhere. That asset is
+  `uncertain` with the EARLIER hash, not `failed`, and nothing after it is signed.
+- **An earlier transfer keeps its own destination.** The panel names it when the one entered now differs.
+  It says once how a settled transfer ended (went through, failed, or not readable), then forgets it. An
+  unsettled one is remembered when the sheet is closed, but not after the page is reloaded.
+- **What is left to chance:** a transfer that this node dropped and another node still holds reads as
+  `missing`. It can still be mined, in place of the new one, to its own destination.
+- **"Transfer all" is offered when at least one asset can go.** Each quoted holding has `blocked`:
+  `no-fee`, `below-fee` (the coin left after the fees of the assets before it does not cover that asset's
+  fee), or `null`. Those fees are estimates and usually come out lower, so the sweep still tries, and
+  the panel says "may" while anything can go. When the coin was not read, tokens are not blocked on it.
 - **The gas for sending coin is known or it is not sent.** An address with no code takes 21,000. A
   contract (a deployed passkey account is one) needs the network's estimate. If the estimate or the
   code read fails, the coin has no fee and stays. Arbitrum always needs the estimate, because its gas

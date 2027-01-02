@@ -43,6 +43,7 @@ import RecoveryCodesPanel from '../components/account/RecoveryCodesPanel'
 import TaxReportsPanel from '../components/wallet/TaxReportsPanel'
 import SectionIconNav from '../components/nav/SectionIconNav'
 import { firstKeyWarning } from '../components/account/firstKeyCopy'
+import { isBackupAvailable } from '../lib/backup/backupRegistry'
 import { isFeatureEnabled } from '../config/tenant'
 import {
   groupForTab,
@@ -635,7 +636,7 @@ function WalletPage() {
                           </p>
                           <FirstKeyDoubt doubt={confirmFirstKey?.doubt} />
                           <p>
-                            {firstKeyWarning({ bitcoin: isFeatureEnabled('bitcoin'), wagers: wagersEnabled })}
+                            {firstKeyWarning({ bitcoin: isFeatureEnabled('bitcoin'), backup: isBackupAvailable(), wagers: wagersEnabled })}
                           </p>
                           <div className="key-actions">
                             <button type="button" className="key-action-btn secondary" onClick={() => setConfirmFirstKey(null)}>

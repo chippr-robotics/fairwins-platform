@@ -20,6 +20,12 @@ vi.mock('../config/tenant', async (importOriginal) => {
 })
 
 // Stub heavy children that are irrelevant to the entry-point contract.
+const backupOffered = vi.hoisted(() => ({ value: true }))
+vi.mock('../lib/backup/backupRegistry', async (importOriginal) => ({
+  ...(await importOriginal()),
+  isBackupAvailable: () => backupOffered.value,
+  readPointer: async () => '',
+}))
 vi.mock('../components/fairwins/TradePanel', () => ({
   default: () => <div data-testid="trade-panel" />,
 }))
@@ -482,6 +488,20 @@ describe('WalletPage — creating a first encryption key', () => {
     registerKeyNow.mockResolvedValueOnce({ alreadyRegistered: false })
     fireEvent.click(within(again).getByRole('button', { name: /use my passkey.s key/i }))
     await waitFor(() => expect(registerKeyNow).toHaveBeenLastCalledWith({ createSeed: true, allowElsewhere: false }))
+  })
+
+  // The Backup card says "not available" by the same check.
+  it.each([
+    [true, 'If you have used Bitcoin, backup or private wagers with this account before'],
+    [false, 'If you have used Bitcoin or private wagers with this account before'],
+  ])('names backup only when the Backup card offers it (%s)', async (available, says) => {
+    backupOffered.value = available
+    try {
+      expect(await ask()).toHaveTextContent(says)
+      expect(screen.queryAllByText(/^Backup isn’t available on this network yet/)).toHaveLength(available ? 0 : 1)
+    } finally {
+      backupOffered.value = true
+    }
   })
 
   it('asks, and "used it before" creates nothing', async () => {

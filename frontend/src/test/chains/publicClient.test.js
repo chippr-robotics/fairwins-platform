@@ -21,6 +21,7 @@ const { readContract, NoRpcEndpointError, normalizeAbi } = await import(
   '../../lib/chains/readContract'
 )
 const { NETWORKS } = await import('../../config/networks')
+const { isNodeRefusal, watchBroadcast } = await import('../../lib/chains/broadcastOutcome')
 const publicClientModule = await import('../../lib/chains/publicClient')
 
 const MEMBER_RPC = 'https://polygon-mainnet.g.alchemy.com/v2/member-key'
@@ -290,6 +291,54 @@ describe('throttledFetch — ethers’ retry rule, not viem’s', () => {
     await vi.advanceTimersByTimeAsync(2)
     await expect(pending).resolves.toMatchObject({ status: 200 })
     expect(attempts).toBe(2)
+  })
+
+  // Mordor is unbatched, which is where viem reads a JSON-RPC error out of an HTTP failure.
+  it.each([
+    ['eth_sendRawTransaction', { status: 503, details: 'transaction underpriced' }],
+    ['eth_call', { code: -32000 }],
+  ])('a JSON-RPC error under an HTTP 503, for %s, reads as %o', async (method, expected) => {
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'transaction underpriced' } })
+    globalThis.fetch = vi.fn(async () => new Response(body, { status: 503, headers: { 'Content-Type': 'application/json' } }))
+    const error = await getPublicClient(63).request({ method, params: ['0x01'] }).catch((e) => e)
+    expect(error).toMatchObject(expected)
+    expect(isNodeRefusal(error)).toBe(method === 'eth_call')
+  })
+
+  const SAID = JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'transaction underpriced' } })
+  const KEYED = 'https://keyed.example/v2/fake-endpoint-key'
+  const send = () => getPublicClient(63).request({ method: 'eth_sendRawTransaction', params: ['0x01'] }).catch((e) => e)
+
+  // Spec 069: each endpoint of a failover keeps its status too, whichever of them is behind a bad gateway.
+  it.each([
+    ['the first', [503, 200], false],
+    ['the failover', [200, 503], false],
+    ['neither', [200, 200], true],
+  ])('with a failover, a JSON-RPC error under an HTTP 503 from %s', async (_which, statuses, refused) => {
+    saveEndpointSettings(63, { url: KEYED, failoverUrl: 'https://second.example/rpc', authMode: AUTH_MODES.NONE })
+    const replies = [...statuses]
+    globalThis.fetch = vi.fn(async () => new Response(SAID, { status: replies.shift(), headers: { 'Content-Type': 'application/json' } }))
+    const watch = watchBroadcast(getPublicClient(63), () => '0x01')
+    await send()
+    watch.stop()
+    expect(globalThis.fetch.mock.calls.map(([url]) => String(url))).toEqual([KEYED, 'https://second.example/rpc'])
+    expect(watch.refused()).toBe(refused)
+  })
+
+  it('a failed send does not carry the endpoint path, which can hold a key', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(SAID, { status: 503 }))
+    const error = await publicClientModule.nodeFetch(KEYED, { body: '{"method":"eth_sendRawTransaction"}' }).catch((e) => e)
+    expect(error).toMatchObject({ status: 503, url: 'https://keyed.example/…' })
+    expect(error.message).not.toContain('fake-endpoint-key')
+  })
+
+  it.each([
+    ['plain text', 'upstream unavailable', 'text/plain', /upstream unavailable/],
+    ['JSON that is not JSON-RPC', '{"error":"quota used up"}', 'application/json', /quota used up/],
+    ['an error with no code', '{"error":{"message":"quota used up"}}', 'application/json', /quota used up/],
+  ])('a failed send keeps the words of %s', async (_what, body, type, words) => {
+    globalThis.fetch = vi.fn(async () => new Response(body, { status: 503, headers: { 'Content-Type': type } }))
+    expect(await send()).toMatchObject({ status: 503, details: expect.stringMatching(words) })
   })
 
   it('a dead endpoint costs ONE request through the REAL transport, not four', async () => {

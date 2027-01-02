@@ -64,6 +64,8 @@ function toEthersReceipt(receipt) {
     // ethers: 1 | 0. viem: 'success' | 'reverted'. A caller testing `status === 1` would read
     // EVERY successful receipt as a failure if this were passed through.
     status: receipt.status === 'success' ? 1 : 0,
+    // That 0 also covers a receipt that states no status. This is true only when the node said so.
+    reverted: receipt.status === 'reverted',
     blockNumber: receipt.blockNumber == null ? receipt.blockNumber : Number(receipt.blockNumber),
     // gasUsed stays a bigint, as ethers returned it — callers `.toString()` it.
   }
